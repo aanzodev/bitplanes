@@ -8,6 +8,7 @@
     <title>BitPlanes – Browser Flight Activity</title>
     <link href="css/base.css" rel="stylesheet">
     <link href="css/menu.css" rel="stylesheet">
+    <link href="css/lobby.css" rel="stylesheet">
     <link href="css/aircraft.css" rel="stylesheet">
     <link href="css/online.css" rel="stylesheet">
     <link href="css/activity.css" rel="stylesheet">
@@ -34,9 +35,30 @@
 
         <div class="lobby-profile">
             <button type="button" class="lobby-level" title="Pilot Level"><small>LV</small><b>1</b><span class="level-track"><span class="level-fill"></span></span></button>
+            <button type="button" class="lobby-account open-account" title="Account: log in on any device and keep your progress"><span class="acct-ico">👤</span><span class="account-label">Sign in</span></button>
             <span class="lobby-coins" title="Credits"><i class="coin"></i> <span class="coin-short">0</span></span>
             <button type="button" class="lobby-avatar open-customization" title="Your pilot (Aircraft Customization)"><img alt="Your pilot"></button>
+            <button type="button" class="lobby-menu open-friends-menu" title="Friends: add friends and see what they are flying" aria-label="Friends"><i class="nav-dot friend-dot" hidden></i><span></span><span></span><span></span></button>
         </div>
+
+        <aside class="lobby-side">
+            <div class="side-card side-level">
+                <div class="side-head">Pilot Career</div>
+                <div class="side-level-body">
+                    <div class="side-badge"><span>LV</span><b class="side-lv">1</b></div>
+                    <div class="side-level-info">
+                        <div class="side-level-title">Level <b class="side-lv">1</b></div>
+                        <div class="side-xp-num">0 / 400 XP</div>
+                        <div class="side-xp"><span class="side-xp-fill"></span></div>
+                        <div class="side-next"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="side-card side-challenges">
+                <div class="side-head">Daily Flight Challenges <button type="button" class="side-all open-challenges">View all</button></div>
+                <div class="side-list"></div>
+            </div>
+        </aside>
 
         <form id="activity">
             <div class="lobby-center">
@@ -48,6 +70,8 @@
                     </span>
                     <i class="name-edit" aria-hidden="true">✎</i>
                 </label>
+                <button type="button" class="invite-slot invite-left" title="Friends: add friends and invite them" aria-label="Friends">+</button>
+                <button type="button" class="invite-slot invite-right" title="Friends: add friends and invite them" aria-label="Friends">+</button>
                 <button type="button" class="lobby-hero open-customization" title="Change your appearance"><img alt="Your pilot"></button>
                 <div class="lobby-pad"></div>
                 <div class="lobby-hero-name"></div>
@@ -55,6 +79,7 @@
             </div>
 
             <div class="lobby-mode">
+                <div class="mode-strip">Activity Mode</div>
                 <h2 class="mode-title">Combat Mode</h2>
                 <button type="button" class="mode-switch" title="Change activity mode">
                     <b>Mode: <span class="mode-name">Combat Mode</span> ▸</b>
@@ -73,10 +98,16 @@
                     <div>
                         <label title="3D flights over real terrain (beta)."><input type="radio" name="mode" value="flightmode"> 3D Flight Mode (Beta)</label>
                     </div>
+                    <div>
+                        <label title="Time trial through 12 rings over real terrain (beta)."><input type="radio" name="mode" value="flightrace"> 3D Ring Race (Beta)</label>
+                    </div>
                 </div>
             </div>
 
             <div class="lobby-corner">
+                <span class="lobby-bar-left"><span class="bar-tip"></span></span>
+                <button type="button" class="pill open-spin" title="Daily Spin: one free spin every day"><i class="nav-dot spin-dot" hidden></i>🎡 Daily Spin</button>
+                <button type="button" class="pill open-friends-list" title="Friends: add friends with a friend code, see who is online, join them"><i class="nav-dot friend-dot" hidden></i>👥 Friends</button>
                 <button type="button" class="pill open-settings" title="Settings">⚙</button>
                 <button type="button" class="pill open-controls">Controls</button>
                 <button type="button" class="pill open-servers" title="Multiplayer server browser: choose a server by ping or find friends">Multiplayer Servers</button>
@@ -172,6 +203,7 @@
             <button type="button" class="btn resume-activity">▶ Resume</button>
             <button type="button" class="btn leave-activity">Return to Lobby</button>
             <button type="button" class="btn open-settings">⚙ Settings</button>
+            <button type="button" class="btn open-friends-list">👥 Friends</button>
         </div>
         <h3>Selected Aircraft</h3>
         <p class="pause-hint"></p>
@@ -196,6 +228,8 @@
 <script src="js/statistics.js"></script>
 <script src="js/daily.js"></script>
 <script src="js/challenges.js"></script>
+<script src="js/lobby.js"></script>
+<script src="js/spin.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/customization.js"></script>
 <script src="js/console.js"></script>
@@ -210,6 +244,8 @@
 <script src="js/online/guest.js"></script>
 <script src="js/online/multiplayer.js"></script>
 <script src="js/online/lobby.js"></script>
+<script src="js/social.js"></script>
+<script src="js/account.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/flightmode/maps.js"></script>
 <script src="js/flightmode/erosion.js"></script>
@@ -224,6 +260,7 @@
 <script src="js/flightmode/audio.js"></script>
 <script src="js/flightmode/hud.js"></script>
 <script src="js/flightmode/session.js"></script>
+<script src="js/flightmode/race.js"></script>
 <script src="js/flightmode/mode.js"></script>
 <script src="js/engine/registry.js"></script>
 <script src="js/engine/00-vector.js"></script>

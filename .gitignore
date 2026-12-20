@@ -1,3 +1,7 @@
 node_modules/
 .DS_Store
 *.log
+server/data.json
+server/data.json.tmp
+server/accounts.json
+server/accounts.json.tmp
