@@ -618,6 +618,10 @@ async function run() {
         await b.evaluate(() => BitSocial.openFriends());
         await b.click(".friend-accept");
         await a.waitForFunction(() => BitSocial.friends().some(f => f.name === "Ben"), null, {timeout: 10000});
+        await a.click(".open-friends-menu");
+        await a.waitForFunction(() => /Ben/.test(document.querySelector(".friends-menu").textContent) && /In the lobby/.test(document.querySelector(".friends-menu").textContent), null, {timeout: 10000});
+        const labels = await a.evaluate(() => ["combat", "race", "flightmode", "multiplayer", "room"].map(mode => BitSocial.modeOf({online: true, room: {mode}}).label));
+        check(labels.join() === "Combat Mode,3D Ring Race,3D Flight Mode,Online Multiplayer,Private Multiplayer Room", labels.join());
     });
 }
 

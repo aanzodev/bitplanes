@@ -188,10 +188,10 @@ window.BitSocial = (function () {
         const df = window.BitFlightMode && window.BitFlightMode.state && window.BitFlightMode.state();
         const ui = document.querySelector(".ui"), flying = ui && ui.style.display === "block";
         let w = {};
-        if (df) w = {mode: "flightmode"};
+        if (df) w = {mode: df.race ? "race" : "flightmode"};
         else if (O.role === "host" && O.hostState && O.hostState.code) w = {mode: O.mode === "multiplayer" ? "multiplayer" : "room", room: O.hostState.code};
         else if (O.role === "guest" && O.guestState && O.guestState.code) w = {mode: O.mode === "multiplayer" ? "multiplayer" : "room", room: O.guestState.code};
-        else if (flying) w = {mode: "solo"};
+        else if (flying) w = {mode: "combat"};
         const key = JSON.stringify(w);
         if (!force && key === lastWhere) return;
         lastWhere = key;
@@ -238,15 +238,31 @@ window.BitSocial = (function () {
         });
     }
 
+    const MODES = {
+        lobby: ["🏠", "In the lobby"],
+        combat: ["🎯", "Combat Mode"],
+        solo: ["🎯", "Combat Mode"],
+        multiplayer: ["🌐", "Online Multiplayer"],
+        room: ["👥", "Private Multiplayer Room"],
+        flightmode: ["✈", "3D Flight Mode"],
+        race: ["🏁", "3D Ring Race"],
+    };
+
+    function modeOf(f) {
+        if (!f.online) return null;
+        const m = MODES[(f.room && f.room.mode) || "lobby"] || ["✈", "Flying"];
+        return {icon: m[0], label: m[1]};
+    }
+
+    function offlineText(f) {
+        if (!f.seen) return "Offline";
+        const mins = Math.round((Date.now() - f.seen) / 60000);
+        return "Offline · " + (mins < 60 ? `${Math.max(1, mins)} min ago` : mins < 1440 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} d ago`);
+    }
+
     function statusText(f) {
-        if (!f.online) {
-            if (!f.seen) return "Offline";
-            const mins = Math.round((Date.now() - f.seen) / 60000);
-            return "Offline · " + (mins < 60 ? `${Math.max(1, mins)} min ago` : mins < 1440 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} d ago`);
-        }
-        const r = f.room;
-        if (!r) return "Online · in the lobby";
-        return "Online · " + ({multiplayer: "in a Multiplayer session", room: "in a private room", flightmode: "in 3D Flight Mode", solo: "flying solo"}[r.mode] || "playing");
+        const m = modeOf(f);
+        return m ? `Online · ${m.label}` : offlineText(f);
     }
 
     function myRoom() {
@@ -260,9 +276,60 @@ window.BitSocial = (function () {
         return skin ? S.image(skin, true) : "";
     }
 
+    let menuEl;
+
+    function friendRows(room, compact) {
+        const sorted = friends.slice().sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || String(a.name).localeCompare(b.name));
+        if (!sorted.length) return `<p class="fmenu-empty">No friends yet. Share your code, or add a friend's code above.</p>`;
+        return sorted.map(f => {
+            const m = modeOf(f);
+            const canJoin = f.online && f.room && f.room.room && f.room.room !== room;
+            return `<div class="fmenu-row${f.online ? " on" : ""}"><img src="${skinImg(f.skin)}" alt="">
+                <div class="fmenu-who"><b>${esc(f.name)}</b><span class="fmenu-lv">LV ${f.level || 1}</span>
+                    ${m ? `<span class="fmenu-mode"><i>${m.icon}</i>${m.label}</span>` : `<span class="fmenu-off">${offlineText(f)}</span>`}</div>
+                ${canJoin ? `<button type="button" class="btn friend-join" data-room="${f.room.room}" data-mode="${f.room.mode}">Join</button>` : ""}
+                ${!compact && f.online && room && !(f.room && f.room.room === room) ? `<button type="button" class="pill friend-invite" data-code="${esc(f.code)}">Invite</button>` : ""}
+            </div>`;
+        }).join("");
+    }
+
+    function renderMenu() {
+        if (!menuEl || menuEl.hidden) return;
+        const online = friends.filter(f => f.online).length;
+        menuEl.innerHTML = `
+            <div class="fmenu-head"><b>Friends</b><span>${online} online · ${friends.length}</span></div>
+            ${!serverUrl() ? `<p class="fmenu-note">Friends need the online server.</p>` : ""}
+            ${notice ? `<p class="fmenu-note">${notice}</p>` : ""}
+            <div class="fmenu-code"><span>Your code</span><b>${myCode || load("friendCode", "") || "······"}</b>
+                <button type="button" class="pill copy-code"${myCode ? "" : " disabled"}>Copy</button>
+                <i class="${ready ? "net-on" : "net-off"}">${ready ? "● Online" : ws ? "Connecting…" : "● Offline"}</i></div>
+            <form class="friend-add fmenu-add">
+                <input type="text" class="friend-code" maxlength="6" placeholder="Friend's code" autocomplete="off" spellcheck="false">
+                <button class="btn"${ready ? "" : " disabled"}>Add</button>
+            </form>
+            ${requests.length ? `<div class="fmenu-sub">Friend requests</div>${requests.map(r => `
+                <div class="fmenu-row on"><img src="${skinImg("")}" alt=""><div class="fmenu-who"><b>${esc(r.name)}</b><span class="fmenu-lv">LV ${r.level || 1}</span></div>
+                    <button type="button" class="btn friend-accept" data-code="${esc(r.from)}">Accept</button>
+                    <button type="button" class="pill friend-decline" data-code="${esc(r.from)}">✕</button></div>`).join("")}` : ""}
+            <div class="fmenu-list">${friendRows(myRoom(), true)}</div>
+            <div class="fmenu-foot">
+                <button type="button" class="pill fmenu-all">All friends</button>
+                <button type="button" class="pill fmenu-settings">⚙ Settings</button>
+            </div>`;
+    }
+
+    function toggleMenu(open) {
+        if (!menuEl) return;
+        menuEl.hidden = open === undefined ? !menuEl.hidden : !open;
+        if (!menuEl.hidden) {
+            refresh();
+            renderMenu();
+        }
+    }
+
     function render() {
-        const dot = document.querySelector(".friend-dot");
-        if (dot) dot.hidden = !requests.length;
+        document.querySelectorAll(".friend-dot").forEach(dot => (dot.hidden = !requests.length));
+        renderMenu();
         if (!friendsEl || friendsEl.hidden) return;
         const room = myRoom();
         const online = friends.filter(f => f.online).length;
@@ -353,11 +420,41 @@ window.BitSocial = (function () {
         document.body.appendChild(friendsEl);
         document.body.appendChild(boardEl);
 
+        menuEl = document.createElement("div");
+        menuEl.className = "friends-menu";
+        menuEl.hidden = true;
+        document.body.appendChild(menuEl);
+        document.querySelectorAll(".open-friends-menu").forEach(b => b.addEventListener("click", ev => {
+            ev.stopPropagation();
+            toggleMenu();
+        }));
+        document.addEventListener("click", ev => {
+            if (menuEl.hidden || menuEl.contains(ev.target)) return;
+            toggleMenu(false);
+        });
+        menuEl.addEventListener("click", ev => {
+            const b = ev.target.closest("button");
+            if (!b) return;
+            if (b.classList.contains("fmenu-all")) {
+                toggleMenu(false);
+                return openFriends();
+            }
+            if (b.classList.contains("fmenu-settings")) {
+                toggleMenu(false);
+                return window.BitSettings && window.BitSettings.show("general");
+            }
+            act(b);
+        });
+        menuEl.addEventListener("submit", ev => addFrom(ev));
+
         friendsEl.addEventListener("click", ev => {
             const t = ev.target;
             if (t === friendsEl || t.closest(".social-close")) return hide();
             const b = t.closest("button");
-            if (!b) return;
+            if (b) act(b);
+        });
+
+        function act(b) {
             const code = b.dataset.code;
             if (b.classList.contains("copy-code") && myCode) {
                 (navigator.clipboard ? navigator.clipboard.writeText(myCode) : Promise.reject()).then(() => say("Code copied!"), () => say("Your code: " + myCode));
@@ -383,21 +480,27 @@ window.BitSocial = (function () {
                 b.textContent = "Invited ✓";
                 b.disabled = true;
             }
-        });
-        friendsEl.addEventListener("submit", ev => {
+        }
+
+        function addFrom(ev) {
             ev.preventDefault();
-            const input = friendsEl.querySelector(".friend-code");
+            const input = ev.target.querySelector(".friend-code");
             const code = input.value.trim().toUpperCase();
             if (!/^[A-Z0-9]{6}$/.test(code)) return say("Friend codes have 6 letters and numbers.");
             send({op: "fadd", code});
             input.value = "";
-        });
+        }
+        friendsEl.addEventListener("submit", addFrom);
         boardEl.addEventListener("click", ev => {
             if (ev.target === boardEl || ev.target.closest(".social-close")) return hide();
             const t = ev.target.closest(".set-tab");
             if (t) openBoard(t.dataset.by);
         });
-        document.addEventListener("keydown", ev => ev.key === "Escape" && hide());
+        document.addEventListener("keydown", ev => {
+            if (ev.key !== "Escape") return;
+            hide();
+            toggleMenu(false);
+        });
         document.querySelectorAll(".open-friends-list").forEach(b => b.addEventListener("click", openFriends));
         document.querySelectorAll(".open-leaderboard").forEach(b => b.addEventListener("click", () => openBoard()));
         setInterval(() => {
@@ -427,6 +530,8 @@ window.BitSocial = (function () {
         friends: () => friends.slice(),
         code: () => myCode,
         openFriends: () => openFriends(),
+        openMenu: () => toggleMenu(true),
+        modeOf,
         openBoard: by => openBoard(by),
         connected: () => ready,
         _send: send,

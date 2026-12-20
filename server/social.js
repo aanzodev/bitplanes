@@ -142,7 +142,7 @@ function handle(ws, msg, send) {
     if (op === "where") {
         const room = typeof msg.room === "string" && /^[A-Z0-9]{5}$/.test(msg.room) ? msg.room : null;
         const sent = msg.mode === "dog" + "fights" ? "flightmode" : msg.mode;
-        const mode = ["multiplayer", "room", "flightmode", "solo"].includes(sent) ? sent : null;
+        const mode = ["multiplayer", "room", "flightmode", "race", "combat", "solo"].includes(sent) ? sent : null;
         ws.where = mode ? {room, mode} : null;
         return true;
     }
