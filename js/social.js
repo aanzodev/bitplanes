@@ -276,45 +276,88 @@ window.BitSocial = (function () {
         return skin ? S.image(skin, true) : "";
     }
 
-    let menuEl;
+    let menuEl, menuTab = "friends";
+    const collapsed = new Set(["offline"]);
 
-    function friendRows(room, compact) {
-        const sorted = friends.slice().sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || String(a.name).localeCompare(b.name));
-        if (!sorted.length) return `<p class="fmenu-empty">No friends yet. Share your code, or add a friend's code above.</p>`;
-        return sorted.map(f => {
-            const m = modeOf(f);
-            const canJoin = f.online && f.room && f.room.room && f.room.room !== room;
-            return `<div class="fmenu-row${f.online ? " on" : ""}"><img src="${skinImg(f.skin)}" alt="">
-                <div class="fmenu-who"><b>${esc(f.name)}</b><span class="fmenu-lv">LV ${f.level || 1}</span>
-                    ${m ? `<span class="fmenu-mode"><i>${m.icon}</i>${m.label}</span>` : `<span class="fmenu-off">${offlineText(f)}</span>`}</div>
-                ${canJoin ? `<button type="button" class="btn friend-join" data-room="${f.room.room}" data-mode="${f.room.mode}">Join</button>` : ""}
-                ${!compact && f.online && room && !(f.room && f.room.room === room) ? `<button type="button" class="pill friend-invite" data-code="${esc(f.code)}">Invite</button>` : ""}
-            </div>`;
-        }).join("");
+    function planeName(id) {
+        const p = window.BitMarket && window.BitMarket.planes.find(x => x.id === id);
+        return p ? p.name : "";
+    }
+
+    function myAvatar() {
+        const S = window.BitCustomization;
+        return S ? S.image(S.selected(), true) : "";
+    }
+
+    function friendRow(f, room) {
+        const m = modeOf(f), inLobby = f.online && !(f.room && f.room.mode);
+        const state = !f.online ? "off" : inLobby ? "lobby" : "on";
+        const canJoin = f.online && f.room && f.room.room && f.room.room !== room;
+        const chips = [`<i>LV ${f.level || 1}</i>`];
+        if (planeName(f.plane)) chips.push(`<i>${esc(planeName(f.plane))}</i>`);
+        if (canJoin) chips.push(`<button type="button" class="sd-chip friend-join" data-room="${f.room.room}" data-mode="${f.room.mode}">Join</button>`);
+        if (f.online && room && !(f.room && f.room.room === room)) chips.push(`<button type="button" class="sd-chip friend-invite" data-code="${esc(f.code)}">Invite</button>`);
+        return `<div class="sd-row ${state}">
+            <span class="sd-av"><img src="${skinImg(f.skin)}" alt=""><i class="sd-st"></i></span>
+            <div class="sd-who"><b>${esc(f.name)}</b>
+                <span class="sd-status">${m ? `${m.icon} ${m.label}` : offlineText(f)}</span>
+                <span class="sd-chips">${chips.join("")}</span></div>
+            <button type="button" class="sd-x friend-remove" data-code="${esc(f.code)}" title="Remove friend">×</button>
+        </div>`;
+    }
+
+    function section(id, title, list, room, empty) {
+        const open = !collapsed.has(id);
+        return `<button type="button" class="sd-sec${open ? " open" : ""}" data-sec="${id}"><span>${title}</span><em>👤 ${list.length}</em><b>${open ? "▾" : "▸"}</b></button>
+            ${open ? (list.length ? list.map(f => friendRow(f, room)).join("") : `<p class="sd-empty">${empty}</p>`) : ""}`;
     }
 
     function renderMenu() {
         if (!menuEl || menuEl.hidden) return;
-        const online = friends.filter(f => f.online).length;
+        const room = myRoom(), byName = (a, b) => String(a.name).localeCompare(b.name);
+        const playing = friends.filter(f => f.online && f.room && f.room.mode).sort(byName);
+        const lobby = friends.filter(f => f.online && !(f.room && f.room.mode)).sort(byName);
+        const offline = friends.filter(f => !f.online).sort((a, b) => (b.seen || 0) - (a.seen || 0));
+        const online = playing.length + lobby.length;
+        let body;
+        if (menuTab === "add") {
+            body = `
+                <div class="sd-card">
+                    <small>Your friend code</small>
+                    <div class="sd-code"><b>${myCode || load("friendCode", "") || "······"}</b><button type="button" class="sd-chip copy-code"${myCode ? "" : " disabled"}>Copy</button></div>
+                    <span class="${ready ? "net-on" : "net-off"}">${ready ? "● Online" : ws ? "Connecting…" : "● Offline"}</span>
+                </div>
+                <form class="friend-add sd-add">
+                    <input type="text" class="friend-code" maxlength="6" placeholder="Friend's code (6 letters)" autocomplete="off" spellcheck="false">
+                    <button class="btn"${ready ? "" : " disabled"}>Add friend</button>
+                </form>
+                <button type="button" class="sd-sec open"><span>Friend requests</span><em>👤 ${requests.length}</em><b>▾</b></button>
+                ${requests.length ? requests.map(r => `<div class="sd-row on">
+                    <span class="sd-av"><img src="${skinImg("")}" alt=""><i class="sd-st"></i></span>
+                    <div class="sd-who"><b>${esc(r.name)}</b><span class="sd-status">Wants to be friends</span>
+                        <span class="sd-chips"><i>LV ${r.level || 1}</i><button type="button" class="sd-chip go friend-accept" data-code="${esc(r.from)}">Accept</button><button type="button" class="sd-chip friend-decline" data-code="${esc(r.from)}">Decline</button></span></div>
+                </div>`).join("") : `<p class="sd-empty">No requests right now.</p>`}
+                ${outgoing.length ? `<p class="sd-empty">Waiting for ${outgoing.length} request${outgoing.length === 1 ? "" : "s"} to be accepted.</p>` : ""}`;
+        } else {
+            body = (requests.length ? `<button type="button" class="sd-alert-row sd-tab" data-tab="add">✉ ${requests.length} friend request${requests.length === 1 ? "" : "s"} waiting</button>` : "")
+                + section("playing", "Online", playing, room, "Nobody is flying right now.")
+                + section("lobby", "In the lobby", lobby, room, "Nobody is in the lobby.")
+                + section("offline", "Offline", offline, room, friends.length ? "Everyone is online!" : "No friends yet. Tap the add-friend icon to add one.")
+                + `<button type="button" class="sd-more fmenu-all">Open full friends list ›</button>`;
+        }
         menuEl.innerHTML = `
-            <div class="fmenu-head"><b>Friends</b><span>${online} online · ${friends.length}</span></div>
-            ${!serverUrl() ? `<p class="fmenu-note">Friends need the online server.</p>` : ""}
-            ${notice ? `<p class="fmenu-note">${notice}</p>` : ""}
-            <div class="fmenu-code"><span>Your code</span><b>${myCode || load("friendCode", "") || "······"}</b>
-                <button type="button" class="pill copy-code"${myCode ? "" : " disabled"}>Copy</button>
-                <i class="${ready ? "net-on" : "net-off"}">${ready ? "● Online" : ws ? "Connecting…" : "● Offline"}</i></div>
-            <form class="friend-add fmenu-add">
-                <input type="text" class="friend-code" maxlength="6" placeholder="Friend's code" autocomplete="off" spellcheck="false">
-                <button class="btn"${ready ? "" : " disabled"}>Add</button>
-            </form>
-            ${requests.length ? `<div class="fmenu-sub">Friend requests</div>${requests.map(r => `
-                <div class="fmenu-row on"><img src="${skinImg("")}" alt=""><div class="fmenu-who"><b>${esc(r.name)}</b><span class="fmenu-lv">LV ${r.level || 1}</span></div>
-                    <button type="button" class="btn friend-accept" data-code="${esc(r.from)}">Accept</button>
-                    <button type="button" class="pill friend-decline" data-code="${esc(r.from)}">✕</button></div>`).join("")}` : ""}
-            <div class="fmenu-list">${friendRows(myRoom(), true)}</div>
-            <div class="fmenu-foot">
-                <button type="button" class="pill fmenu-all">All friends</button>
-                <button type="button" class="pill fmenu-settings">⚙ Settings</button>
+            <nav class="sd-rail">
+                <button type="button" class="sd-me" title="You (${ready ? "online" : "offline"})"><img src="${myAvatar()}" alt=""><i class="sd-st ${ready ? "on" : "off"}"></i></button>
+                <button type="button" class="sd-tab${menuTab === "friends" ? " active" : ""}" data-tab="friends" title="Friends">👥<b>${online}</b></button>
+                <button type="button" class="sd-tab${menuTab === "add" ? " active" : ""}" data-tab="add" title="Add friends and requests">➕${requests.length ? `<i class="sd-bang">!</i>` : ""}</button>
+                <span class="sd-gap"></span>
+                <button type="button" class="sd-tab fmenu-settings" title="Settings">⚙</button>
+            </nav>
+            <div class="sd-body">
+                <div class="sd-head"><h2>Social</h2><button type="button" class="sd-close" aria-label="Close">×</button></div>
+                ${!serverUrl() ? `<p class="sd-note">Friends need the online server.</p>` : ""}
+                ${notice ? `<p class="sd-note">${notice}</p>` : ""}
+                ${body}
             </div>`;
     }
 
@@ -421,7 +464,7 @@ window.BitSocial = (function () {
         document.body.appendChild(boardEl);
 
         menuEl = document.createElement("div");
-        menuEl.className = "friends-menu";
+        menuEl.className = "friends-menu social-drawer";
         menuEl.hidden = true;
         document.body.appendChild(menuEl);
         document.querySelectorAll(".open-friends-menu").forEach(b => b.addEventListener("click", ev => {
@@ -433,8 +476,18 @@ window.BitSocial = (function () {
             toggleMenu(false);
         });
         menuEl.addEventListener("click", ev => {
+            ev.stopPropagation();
             const b = ev.target.closest("button");
             if (!b) return;
+            if (b.classList.contains("sd-close")) return toggleMenu(false);
+            if (b.dataset.tab) {
+                menuTab = b.dataset.tab;
+                return renderMenu();
+            }
+            if (b.dataset.sec) {
+                collapsed.has(b.dataset.sec) ? collapsed.delete(b.dataset.sec) : collapsed.add(b.dataset.sec);
+                return renderMenu();
+            }
             if (b.classList.contains("fmenu-all")) {
                 toggleMenu(false);
                 return openFriends();
