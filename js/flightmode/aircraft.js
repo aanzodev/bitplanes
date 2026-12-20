@@ -59,8 +59,16 @@
         navs.forEach(l => g.add(l));
         let helmet = null;
         if (m.helmetPos) {
-            helmet = new T.Mesh(new T.SphereGeometry(0.26, 12, 10), lambert(0x333333));
+            helmet = new T.Mesh(new T.SphereGeometry(0.24, 18, 14), D.pbr ? new T.MeshStandardMaterial({color: 0x333333, roughness: 0.35, metalness: 0.1}) : lambert(0x333333));
             helmet.position.set(...m.helmetPos);
+            const visor = new T.Mesh(new T.SphereGeometry(0.245, 18, 10, Math.PI * 1.15, Math.PI * 0.7, Math.PI * 0.32, Math.PI * 0.3),
+                D.pbr ? new T.MeshStandardMaterial({color: 0x8a6a1a, roughness: 0.05, metalness: 1, envMapIntensity: 2}) : lambert(0x6a5a2a));
+            helmet.add(visor);
+            const shoulders = new T.Mesh(new T.CapsuleGeometry(0.17, 0.42, 4, 12), D.pbr ? new T.MeshStandardMaterial({color: 0x556b2f, roughness: 0.85}) : lambert(0x556b2f));
+            shoulders.rotation.z = Math.PI / 2;
+            shoulders.position.set(0, -0.36, 0.05);
+            helmet.add(shoulders);
+            helmet.userData.body = shoulders;
             g.add(helmet);
         }
         return Object.assign(m, {navs, helmet});
@@ -131,6 +139,7 @@
         setPilot(skin) {
             this.skin = skin;
             if (this.helmet && skin && skin.capColor) this.helmet.material.color.set(skin.capColor);
+            if (this.helmet && skin && skin.jacket && this.helmet.userData.body) this.helmet.userData.body.material.color.set(skin.jacket);
             if (this._cockpit) this._cockpit.setSkin(skin);
         }
 
@@ -257,12 +266,19 @@
                 gl.material.color.set(glowColor(this.boosting ? 0xffc890 : 0xff6a20, this.boosting ? 1.4 : 0.3 + this.throttle * 0.5));
                 gl.material.opacity = 0.55 + 0.45 * this.throttle;
             }
+            this.flameT = (this.flameT || 0) + dt;
             for (const b of this.burners) {
-                const s = (this.boosting ? 1.3 : 0.25 + this.throttle * 0.3) + Math.random() * 0.12;
+                const s = (this.boosting ? 1.35 : 0.3 + this.throttle * 0.35) + Math.random() * 0.06;
                 b.scale.y = s;
                 b.position.z = b.userData.z + 1.5 * s;
-                b.material.opacity = this.boosting ? 0.85 : 0.35;
-                b.material.color.set(glowColor(this.boosting ? 0xffb070 : 0xff8a40, this.boosting ? 1.2 : 0.25));
+                if (b.material.uniforms) {
+                    b.material.uniforms.time.value = this.flameT;
+                    const u = b.material.uniforms.power;
+                    u.value += ((this.boosting ? 1 : this.throttle * 0.25) - u.value) * Math.min(1, dt * 8);
+                } else {
+                    b.material.opacity = this.boosting ? 0.85 : 0.35;
+                    b.material.color.set(glowColor(this.boosting ? 0xffb070 : 0xff8a40, this.boosting ? 1.2 : 0.25));
+                }
             }
             this.navT += dt;
             if (this.navs[2]) this.navs[2].visible = this.navT % 1.2 < 0.12;
