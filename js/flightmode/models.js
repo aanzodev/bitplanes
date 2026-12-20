@@ -77,7 +77,7 @@
         const key = "glass|" + (D.pbr ? 1 : 0);
         if (matCache.has(key)) return matCache.get(key);
         const m = D.pbr
-            ? new T.MeshPhysicalMaterial({color: 0x26394a, roughness: 0.03, metalness: 0.15, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.02,
+            ? new T.MeshPhysicalMaterial({color: 0x26394a, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.08,
                 envMapIntensity: 3.2, depthWrite: false, side: T.DoubleSide})
             : new T.MeshPhongMaterial({color: 0x6fa8c8, shininess: 120, specular: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false});
         matCache.set(key, m);

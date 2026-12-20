@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const store = require("./store");
 
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "data.json");
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -30,28 +31,39 @@ function cleanName(v) {
     return String(v || "").replace(/[<>&"'`\u0000-\u001f]/g, "").trim().slice(0, 16) || "Pilot";
 }
 
-function load() {
+function use(data) {
+    for (const p of (data && data.profiles) || []) if (p && p.code) profiles.set(p.code, p);
+    pending = new Map(Object.entries((data && data.pending) || {}));
+}
+
+async function load() {
     try {
-        const data = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
-        for (const p of data.profiles || []) if (p && p.code) profiles.set(p.code, p);
-        pending = new Map(Object.entries(data.pending || {}));
-        console.log(`Loaded ${profiles.size} players from ${DATA_FILE}`);
+        if (store.usingDb()) {
+            use(await store.get("social"));
+            console.log(`Loaded ${profiles.size} players from the database`);
+        } else {
+            use(JSON.parse(fs.readFileSync(DATA_FILE, "utf8")));
+            console.log(`Loaded ${profiles.size} players from ${DATA_FILE}`);
+        }
     } catch (e) {}
 }
 
-function saveNow() {
+async function saveNow() {
     if (!dirty) return;
     dirty = false;
+    const data = {profiles: [...profiles.values()], pending: Object.fromEntries(pending)};
     try {
-        const data = {profiles: [...profiles.values()], pending: Object.fromEntries(pending)};
-        fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(data));
-        fs.renameSync(DATA_FILE + ".tmp", DATA_FILE);
+        if (store.usingDb()) await store.put("social", data);
+        else {
+            fs.writeFileSync(DATA_FILE + ".tmp", JSON.stringify(data));
+            fs.renameSync(DATA_FILE + ".tmp", DATA_FILE);
+        }
     } catch (e) {
+        dirty = true;
         console.log("Couldn't save player data:", e.message);
     }
 }
 
-load();
 setInterval(saveNow, 30000).unref();
 
 function trim() {
@@ -142,7 +154,7 @@ function handle(ws, msg, send) {
     if (op === "where") {
         const room = typeof msg.room === "string" && /^[A-Z0-9]{5}$/.test(msg.room) ? msg.room : null;
         const sent = msg.mode === "dog" + "fights" ? "flightmode" : msg.mode;
-        const mode = ["multiplayer", "room", "flightmode", "race", "combat", "solo"].includes(sent) ? sent : null;
+        const mode = ["multiplayer", "room", "flightmode", "race", "skyonline", "combat", "solo"].includes(sent) ? sent : null;
         ws.where = mode ? {room, mode} : null;
         return true;
     }
@@ -216,4 +228,4 @@ function summary() {
     return `Pilots: ${profiles.size}, online: ${online.size}.`;
 }
 
-module.exports = {handle, closed, summary, saveNow, codeOf};
+module.exports = {handle, closed, summary, saveNow, codeOf, load};

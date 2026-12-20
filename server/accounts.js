@@ -1,32 +1,60 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const store = require("./store");
 
 const FILE = process.env.ACCOUNTS_FILE || path.join(path.dirname(process.env.DATA_FILE || path.join(__dirname, "data.json")), "accounts.json");
 const MAX_SAVE = 256 * 1024, MAX_TOKENS = 10;
 const accounts = new Map();
-let dirty = false;
+const changed = new Set();
+let dirty = false, soon = null;
 
-function load() {
+async function load() {
     try {
-        const data = JSON.parse(fs.readFileSync(FILE, "utf8"));
-        for (const a of data.accounts || []) accounts.set(a.key, a);
-        console.log(`Loaded ${accounts.size} accounts from ${FILE}`);
+        if (store.usingDb()) {
+            for (const row of await store.getAll("acct:")) if (row.data && row.data.key) accounts.set(row.data.key, row.data);
+            console.log(`Loaded ${accounts.size} accounts from the database`);
+        } else {
+            const data = JSON.parse(fs.readFileSync(FILE, "utf8"));
+            for (const a of data.accounts || []) accounts.set(a.key, a);
+            console.log(`Loaded ${accounts.size} accounts from ${FILE}`);
+        }
     } catch (e) {}
 }
 
-function saveNow() {
+async function saveNow() {
+    clearTimeout(soon);
+    soon = null;
     if (!dirty) return;
     dirty = false;
     try {
-        fs.writeFileSync(FILE + ".tmp", JSON.stringify({accounts: [...accounts.values()]}));
-        fs.renameSync(FILE + ".tmp", FILE);
+        if (store.usingDb()) {
+            const keys = [...changed];
+            changed.clear();
+            for (const k of keys) {
+                const a = accounts.get(k);
+                if (a) await store.put("acct:" + k, a).catch(e => {
+                    changed.add(k);
+                    dirty = true;
+                    throw e;
+                });
+            }
+        } else {
+            fs.writeFileSync(FILE + ".tmp", JSON.stringify({accounts: [...accounts.values()]}));
+            fs.renameSync(FILE + ".tmp", FILE);
+        }
     } catch (e) {
+        dirty = true;
         console.log("Could not save accounts:", e.message);
     }
 }
 
-load();
+function touch(a) {
+    changed.add(a.key);
+    dirty = true;
+    if (!soon) soon = setTimeout(saveNow, 2000);
+}
+
 setInterval(saveNow, 15000).unref();
 
 const sha = s => crypto.createHash("sha256").update(s).digest("hex");
@@ -44,7 +72,7 @@ function byToken(token) {
 function newToken(a) {
     const token = crypto.randomBytes(32).toString("hex");
     a.tokens = [sha(token)].concat(a.tokens).slice(0, MAX_TOKENS);
-    dirty = true;
+    touch(a);
     return token;
 }
 
@@ -97,11 +125,11 @@ function handle(ws, msg, send) {
         if (typeof msg.base === "number" && a.savedAt > msg.base + 1000) return send(ws, {op: "acct-stale", savedAt: a.savedAt}), true;
         a.save = msg.save;
         a.savedAt = Date.now();
-        dirty = true;
+        touch(a);
         send(ws, {op: "saved", savedAt: a.savedAt});
     } else if (op === "logout") {
         a.tokens = a.tokens.filter(t => t !== sha(msg.token));
-        dirty = true;
+        touch(a);
         send(ws, {op: "logged-out"});
     }
     return true;
@@ -111,4 +139,4 @@ function summary() {
     return `Accounts: ${accounts.size}.`;
 }
 
-module.exports = {handle, saveNow, summary};
+module.exports = {handle, saveNow, summary, load};

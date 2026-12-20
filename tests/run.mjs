@@ -42,7 +42,7 @@ async function relayServer() {
     if (!fs.existsSync(path.join(ROOT, "server/node_modules/ws"))) return null;
     const port = 20000 + Math.floor(Math.random() * 20000);
     const data = path.join(os.tmpdir(), `bitplanes-test-${process.pid}.json`);
-    const proc = spawn(process.execPath, ["index.js"], {cwd: path.join(ROOT, "server"), env: {...process.env, PORT: String(port), DATA_FILE: data, ACCOUNTS_FILE: data.replace(/\.json$/, "-accounts.json")}, stdio: "ignore"});
+    const proc = spawn(process.execPath, ["index.js"], {cwd: path.join(ROOT, "server"), env: {...process.env, PORT: String(port), DATA_FILE: data, ACCOUNTS_FILE: data.replace(/\.json$/, "-accounts.json"), ADMIN_CODE: "test-admin-code"}, stdio: "ignore"});
     for (let i = 0; i < 50; i++) {
         await new Promise(r => setTimeout(r, 100));
         const ok = await new Promise(r => http.get(`http://127.0.0.1:${port}/`, res => r(res.statusCode === 200)).on("error", () => r(false)));
@@ -111,8 +111,8 @@ async function run() {
 
     await test("lobby", "every panel opens and closes", async open => {
         const p = await open();
-        for (const sel of [".nav-tab.open-statistics", ".nav-tab.open-market", ".nav-tab.open-customization", ".open-challenges",
-            ".lobby-corner .open-settings", ".lobby-corner .open-friends-list", ".open-controls"]) {
+        for (const sel of [".nav-tab.open-locker", ".nav-tab.open-battlepass", ".nav-tab.open-market", ".nav-tab.open-customization", ".open-challenges",
+            ".lobby-corner .open-statistics", ".lobby-corner .open-leaderboard", ".lobby-corner .open-settings", ".lobby-corner .open-friends-list", ".open-controls"]) {
             await p.click(sel);
             await p.waitForTimeout(150);
             const shown = await p.evaluate(() => [...document.querySelectorAll(".panel-backdrop, .shop")].some(e => !e.hidden));
@@ -123,15 +123,24 @@ async function run() {
         }
     });
 
-    await test("lobby", "the mode card cycles through every mode", async open => {
+    await test("lobby", "the mode picker shows every mode and Accept picks one", async open => {
         const p = await open();
-        const seen = new Set();
         const total = await p.evaluate(() => document.querySelectorAll('input[name="mode"]').length);
-        for (let i = 0; i <= total; i++) {
-            seen.add(await p.evaluate(() => document.querySelector('input[name="mode"]:checked').value));
+        const seen = new Set();
+        for (const id of ["flightmode", "flightrace", "combat", "multiplayer", "flightonline"]) {
             await p.click(".mode-switch");
+            const cards = await p.evaluate(() => [...document.querySelectorAll(".mp-card")].map(c => c.dataset.id));
+            check(cards.length === 5, "cards: " + cards);
+            await p.click(`.mp-card[data-id="${id}"]`);
+            await p.click(".mp-accept");
+            const r = await p.evaluate(() => ({mode: document.querySelector('input[name="mode"]:checked').value, closed: document.querySelector(".mode-picker").hidden}));
+            check(r.mode === id && r.closed, JSON.stringify(r));
+            seen.add(r.mode);
         }
-        check(total === 4 && seen.size === total, "modes seen: " + [...seen]);
+        await p.click(".mode-switch");
+        await p.click(".mp-back");
+        check(await p.evaluate(() => document.querySelector(".mode-picker").hidden), "Back closes the picker");
+        check(total === 5 && seen.size === total, "modes seen: " + [...seen]);
     });
 
     async function oneLine(blockFlightMode) {
@@ -155,7 +164,7 @@ async function run() {
         try {
             const r = await p.evaluate(() => ({failed: document.body.textContent.includes("could not load"), shop: !!window.BitMarket,
                 flightMode: !!(window.BitFlightMode && window.BitFlightMode.open), modes: document.querySelectorAll('input[name="mode"]').length}));
-            check(!r.failed && r.shop && r.flightMode && r.modes === 4 && !p.errors.length, JSON.stringify(r) + p.errors);
+            check(!r.failed && r.shop && r.flightMode && r.modes === 5 && !p.errors.length, JSON.stringify(r) + p.errors);
         } finally {
             await p.context().close();
         }
@@ -193,7 +202,7 @@ async function run() {
         try {
             const r = await p.evaluate(() => ({failed: document.body.textContent.includes("could not load"), shop: !!window.BitMarket,
                 modes: [...document.querySelectorAll('input[name="mode"]')].map(x => x.value), note: document.querySelector(".online-status").textContent}));
-            check(!r.failed && r.shop && !r.modes.includes("flightmode") && !r.modes.includes("flightrace") && /3D Flight Mode/.test(r.note), JSON.stringify(r));
+            check(!r.failed && r.shop && !r.modes.includes("flightmode") && !r.modes.includes("flightrace") && !r.modes.includes("flightonline") && /3D Flight Mode/.test(r.note), JSON.stringify(r));
             await p.click(".play-btn");
             await p.waitForTimeout(800);
             check(await p.evaluate(() => document.querySelector(".ui").style.display === "block"), "BitPlanes didn't start");
@@ -473,6 +482,44 @@ async function run() {
         check(r.others === 0 && r.count === 12 && r.afterTwo === 2 && r.done && r.best && r.results, JSON.stringify(r));
     });
 
+    await test("lobby", "battle pass: XP fills tiers, unlocking pays out season skins and paints", async open => {
+        const p = await open({storage: {shop: {coins: 5200, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});
+        const before = await p.evaluate(() => ({
+            shopSkins: BitCustomization.shopList.some(s => s.season), seasonPaints: BitMarket.paints.some(x => x.season),
+            buySeason: BitCustomization.buy("stormchaser"),
+        }));
+        check(!before.shopSkins && !before.seasonPaints && !before.buySeason, "season items are for sale: " + JSON.stringify(before));
+        await p.evaluate(() => BitProgress.addXp(4200));
+        const free = await p.evaluate(() => ({tier: BitBattlePass.tier(), claimed: BitBattlePass.state().claimed.slice()}));
+        check(free.tier === 4 && free.claimed.join() === "1,3", "free tiers: " + JSON.stringify(free));
+        await p.click(".open-battlepass");
+        await p.click(".bp-buy");
+        const r = await p.evaluate(() => ({
+            owned: BitBattlePass.owned(), claimed: BitBattlePass.state().claimed.slice().sort((a, b) => a - b),
+            skin: BitCustomization.state().owned.includes("stormchaser"), paint: BitMarket.paints.some(x => x.name === "Storm Violet"),
+            unlockAllKeepsOut: (BitCustomization.unlockAll(), BitCustomization.state().owned.includes("thunderbolt")),
+        }));
+        check(r.owned && r.claimed.join() === "1,2,3,4" && r.skin && r.paint && !r.unlockAllKeepsOut, JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
+    await test("lobby", "locker: pick pilot, plane, paint and pattern", async open => {
+        const p = await open({storage: {shop: {coins: 0, owned: ["classic", "mig21"], selected: "classic", upgrades: {}, paint: {}, pattern: {}},
+            skins: {owned: ["rookie", "ace"], selected: "rookie"}}});
+        await p.click(".lobby-nav .open-locker");
+        await p.click('.lk-item[data-id="ace"]');
+        await p.click('.lk-tab[data-tab="plane"]');
+        await p.click('.lk-item[data-id="mig21"]');
+        await p.click('.lk-tab[data-tab="paint"]');
+        await p.click('.lk-item[data-id="#e8202e"]');
+        await p.click('.lk-tab[data-tab="pattern"]');
+        await p.click('.lk-item[data-id="tiger"]');
+        const r = await p.evaluate(() => ({skin: BitCustomization.selected().id, plane: BitMarket.selected().id,
+            paint: BitMarket.colorOf(BitMarket.selected()), pattern: BitMarket.patternOf(BitMarket.selected()), items: document.querySelectorAll(".lk-item").length}));
+        check(r.skin === "ace" && r.plane === "mig21" && r.paint === "#e8202e" && r.pattern === "tiger", JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
     await test("lobby", "daily spin pays once a day", async open => {
         const p = await open();
         const c0 = await p.evaluate(() => BitMarket.state().coins);
@@ -643,6 +690,21 @@ async function run() {
         check(await a.evaluate(() => BitMarket.state().coins) === 5000, "the first device didn't pick up the newer save");
     });
 
+    await test("online", "setlevel needs the admin code from the server", async open => {
+        const p = await open({query: q});
+        const last = () => p.evaluate(() => [...document.querySelectorAll(".con-line")].pop().textContent);
+        await p.evaluate(() => BitConsole.run("setlevel 40"));
+        check(/Admin only/.test(await last()), "setlevel worked without a code");
+        await p.evaluate(() => BitConsole.run("admin nope-nope"));
+        await p.waitForFunction(() => /Wrong admin code/.test(document.querySelector(".activity-console").textContent), null, {timeout: 15000});
+        await p.evaluate(() => BitConsole.run("admin test-admin-code"));
+        await p.waitForFunction(() => /unlocked on this device/.test(document.querySelector(".activity-console").textContent), null, {timeout: 15000});
+        await p.evaluate(() => BitConsole.run("setlevel 40"));
+        await p.waitForFunction(() => BitProgress.levelInfo().level === 40, null, {timeout: 15000});
+        const r = await p.evaluate(() => ({coins: BitMarket.state().coins, pass: BitBattlePass.state().xp}));
+        check(r.coins === 0 && r.pass === 0, "setlevel paid out: " + JSON.stringify(r));
+    });
+
     await test("online", "friends: request, accept, see each other online", async open => {
         const a = await open({query: q, storage: {nickname: "Ann"}}), b = await open({query: q, storage: {nickname: "Ben"}});
         await a.waitForFunction(() => BitSocial.connected(), null, {timeout: 15000});
@@ -655,8 +717,41 @@ async function run() {
         await a.waitForFunction(() => BitSocial.friends().some(f => f.name === "Ben"), null, {timeout: 10000});
         await a.click(".open-friends-menu");
         await a.waitForFunction(() => /Ben/.test(document.querySelector(".friends-menu").textContent) && /In the lobby/.test(document.querySelector(".friends-menu").textContent), null, {timeout: 10000});
-        const labels = await a.evaluate(() => ["combat", "race", "flightmode", "multiplayer", "room"].map(mode => BitSocial.modeOf({online: true, room: {mode}}).label));
-        check(labels.join() === "Combat Mode,3D Ring Race,3D Flight Mode,Online Multiplayer,Private Multiplayer Room", labels.join());
+        const labels = await a.evaluate(() => ["combat", "race", "flightmode", "skyonline", "multiplayer", "room"].map(mode => BitSocial.modeOf({online: true, room: {mode}}).label));
+        check(labels.join() === "Combat Mode,3D Ring Race,3D Flight Mode,3D Flight Mode Online,Online Multiplayer,Private Multiplayer Room", labels.join());
+    });
+
+    await test("online", "3D Flight Mode Online: two pilots share a sky, hits and kills count", async open => {
+        const storage = name => ({nickname: name, progress: JSON.stringify({xp: 999999}), settings: JSON.stringify({dfQuality: "low"})});
+        const a = await open({query: q, storage: storage("Ana")}), b = await open({query: q, storage: storage("Bo")});
+        for (const p of [a, b]) {
+            await p.evaluate(() => {
+                document.querySelector('input[value="flightonline"]').checked = true;
+                document.querySelector(".play-btn").click();
+            });
+            await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 180000});
+        }
+        await a.waitForFunction(() => BitFlightMode.state().planes.some(x => x.remote && x.name === "Bo" && x.alive), null, {timeout: 15000});
+        const maps = await Promise.all([a, b].map(p => p.evaluate(() => BitFlightMode.state().map.id)));
+        check(maps[0] === maps[1], "different maps: " + maps);
+        const aim = await a.evaluate(() => {
+            const p = BitFlightMode.state().player, t = p.pos.clone().addScaledVector(p.forward, 90);
+            return {t: [t.x, t.y, t.z], q: [p.quat.x, p.quat.y, p.quat.z, p.quat.w]};
+        });
+        await b.evaluate(({t, q}) => {
+            const p = BitFlightMode.state().player;
+            p.pos.set(...t);
+            p.quat.set(...q);
+            p.health = 15;
+        }, aim);
+        await a.waitForTimeout(1200);
+        await a.evaluate(() => BitFlightMode.state().held.add("fire"));
+        await b.waitForFunction(() => BitFlightMode.state().player.deaths === 1, null, {timeout: 10000});
+        await a.evaluate(() => BitFlightMode.state().held.delete("fire"));
+        await a.waitForFunction(() => BitFlightMode.state().player.kills === 1, null, {timeout: 5000});
+        await b.evaluate(() => BitFlightMode.stop());
+        await a.waitForFunction(() => !BitFlightMode.state().planes.some(x => x.remote), null, {timeout: 5000});
+        check(!a.errors.length && !b.errors.length, a.errors.concat(b.errors).join(" | "));
     });
 }
 

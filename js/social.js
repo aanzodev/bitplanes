@@ -188,7 +188,7 @@ window.BitSocial = (function () {
         const df = window.BitFlightMode && window.BitFlightMode.state && window.BitFlightMode.state();
         const ui = document.querySelector(".ui"), flying = ui && ui.style.display === "block";
         let w = {};
-        if (df) w = {mode: df.race ? "race" : "flightmode"};
+        if (df) w = {mode: df.race ? "race" : df.online ? "skyonline" : "flightmode"};
         else if (O.role === "host" && O.hostState && O.hostState.code) w = {mode: O.mode === "multiplayer" ? "multiplayer" : "room", room: O.hostState.code};
         else if (O.role === "guest" && O.guestState && O.guestState.code) w = {mode: O.mode === "multiplayer" ? "multiplayer" : "room", room: O.guestState.code};
         else if (flying) w = {mode: "combat"};
@@ -246,6 +246,7 @@ window.BitSocial = (function () {
         room: ["👥", "Private Multiplayer Room"],
         flightmode: ["✈", "3D Flight Mode"],
         race: ["🏁", "3D Ring Race"],
+        skyonline: ["🛩", "3D Flight Mode Online"],
     };
 
     function modeOf(f) {
@@ -414,7 +415,12 @@ window.BitSocial = (function () {
         if (version && version < 5) return (body.innerHTML = `<p class="social-note">${notice}</p>`);
         if (!board.rows) return (body.innerHTML = `<p class="shop-note">${ready ? "Loading…" : "Connecting to the online server… (it can take up to a minute to wake up)"}</p>`);
         const val = r => (def.id === "xp" ? `<b>LV ${r.level}</b> <small>${Number(r.value).toLocaleString()} XP</small>` : `<b>${Number(r.value).toLocaleString()}</b>`);
+        const top3 = board.rows.slice(0, 3);
+        const podium = top3.length ? `<div class="board-podium">${[top3[1], top3[0], top3[2]].map((r, i) => r ? `<div class="p${r.rank}">
+            <img src="${skinImg(r.skin)}" alt=""><b>${esc(r.name)}</b><small>${def.id === "xp" ? "LV " + r.level : Number(r.value).toLocaleString() + " " + def.unit}</small>
+            <span class="step">${r.rank}</span></div>` : "<div></div>").join("")}</div>` : "";
         body.innerHTML = `
+            ${podium}
             ${board.me ? `<p class="board-me">Your rank: <b>${board.me.rank ? "#" + board.me.rank.toLocaleString() : "not ranked yet"}</b> of ${board.total.toLocaleString()} pilots</p>` : ""}
             ${board.rows.length ? `<table class="board-table"><tr><th>#</th><th></th><th>Pilot</th><th>${def.name}</th></tr>
             ${board.rows.map(r => `<tr class="${r.code === myCode ? "me" : friendCodes.has(r.code) ? "friend" : ""}">
@@ -457,7 +463,7 @@ window.BitSocial = (function () {
         boardEl.className = "leaderboard panel-backdrop";
         boardEl.hidden = true;
         boardEl.innerHTML = `<div class="panel" role="dialog" aria-label="Rankings">
-            <div class="shop-header"><h2>Global rankings</h2><button type="button" class="close-shop social-close" aria-label="Close">×</button></div>
+            <div class="shop-header"><h2>Leaderboard</h2><button type="button" class="close-shop social-close" aria-label="Close">×</button></div>
             <div class="set-tabs">${BOARDS.map(b => `<button type="button" class="set-tab" data-by="${b.id}">${b.name}</button>`).join("")}</div>
             <div class="board-body"></div></div>`;
         document.body.appendChild(friendsEl);
@@ -591,6 +597,7 @@ window.BitSocial = (function () {
         modeOf,
         openBoard: by => openBoard(by),
         connected: () => ready,
+        refreshMe: () => hi(true),
         _send: send,
     };
 })();

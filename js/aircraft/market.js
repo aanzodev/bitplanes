@@ -3,6 +3,13 @@
     const COINS_PER_KILL = 50;
     const BASE_THRUST = 17;
     const {planes: PLANES, upgrades: UPGRADES, paints: PAINTS, patterns: PATTERNS} = window.BitCatalog;
+    const SEASON_PAINTS = window.BitCatalog.seasonPaints || [];
+
+    // Regular paints, plus the season paints this pilot has unlocked.
+    function paints() {
+        const B = window.BitBattlePass;
+        return PAINTS.concat(SEASON_PAINTS.filter(p => B && B.ownsPaint(p.color)));
+    }
 
     let state = {coins: 0, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}};
     try {
@@ -180,7 +187,7 @@
 
     function setPaint(color) {
         const p = selectedPlane();
-        if (color !== null && !PAINTS.some(x => x.color === color)) return;
+        if (color !== null && !paints().some(x => x.color === color)) return;
         state.paint = state.paint || {};
         if (color) state.paint[p.id] = color;
         else delete state.paint[p.id];
@@ -240,7 +247,10 @@
         buyPlane, selectPlane, buyUpgrade, setPaint, colorOf, setPattern, patternOf, level, upgradeCost, maxOf, give, unlockAll, resetShop,
         planes: PLANES,
         upgrades: UPGRADES,
-        paints: PAINTS,
+        get paints() {
+            return paints();
+        },
+        seasonPaints: SEASON_PAINTS,
         patterns: PATTERNS,
         selected: selectedPlane,
         state: () => state,

@@ -178,8 +178,15 @@
                 hud.classList.toggle("in-cockpit", !!s.cockpit);
                 const m = s.match;
                 const clock = Math.max(0, Math.ceil(m.timeLeft));
-                $(".fm-clock").textContent = `${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, "0")}`;
-                if (m.teams) {
+                $(".fm-clock").textContent = isFinite(clock) ? `${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, "0")}` : "LIVE";
+                if (!isFinite(m.goal)) {
+                    const top = Math.max(1, p.kills, m.leader);
+                    $(".fm-blue").textContent = p.kills;
+                    $(".fm-red").textContent = m.leader;
+                    $(".fm-blue-bar").style.width = 100 * p.kills / top + "%";
+                    $(".fm-red-bar").style.width = 100 * m.leader / top + "%";
+                    $(".fm-goal").textContent = `Online sky · ${planes.length} pilot${planes.length > 1 ? "s" : ""}`;
+                } else if (m.teams) {
                     $(".fm-blue").textContent = m.blue;
                     $(".fm-red").textContent = m.red;
                     $(".fm-blue-bar").style.width = Math.min(100, 100 * m.blue / m.goal) + "%";
