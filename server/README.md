@@ -30,11 +30,8 @@ up to 10 real players each).
 And it keeps **friends** (friend codes, requests, who is online and in which
 room, invites) and the **global leaderboard**. That data is saved to
 `server/data.json` (or the file in `$DATA_FILE`) every 30 seconds. On Render's
-free plan that file is wiped when the server restarts; browsers send their
-stats again every time they connect, so the leaderboard fills back up as
-players come back, and friend codes never change (they're made from each
-browser's secret id). To keep friend lists across restarts, add a Render disk
-(paid) and set `DATA_FILE` to a path on it.
+free plan that file is wiped when the server restarts, so set up the free
+database below to keep friend lists.
 
 It also keeps **accounts** (`server/accounts.js`): players sign up with a
 username and password and log in on any device, and their progress (credits,
@@ -43,9 +40,31 @@ saved on the server and loaded wherever they log in. Passwords are never
 stored, only a salted scrypt hash; logins use random tokens, stored hashed.
 Accounts are saved to `accounts.json` next to `DATA_FILE` (or the file in
 `$ACCOUNTS_FILE`) every 15 seconds. **On Render's free plan that file is
-wiped when the server restarts or redeploys, so accounts and their saves are
-lost then.** To keep them, add a Render disk (paid) and point `DATA_FILE` (or
-`ACCOUNTS_FILE`) at it, or move the storage to a database.
+wiped when the server restarts or redeploys**, so set up the free database
+below.
+
+## Keep accounts and friends with a free database (about 3 minutes)
+
+When the `DATABASE_URL` setting is there, the server saves accounts, friends
+and the leaderboard in PostgreSQL instead of files, so nothing is lost when
+Render restarts it. [Neon](https://neon.tech) has a free plan that needs no
+card and doesn't expire:
+
+1. Sign up at <https://neon.tech> and create a project (any name and region;
+   picking the region closest to your Render service is best).
+2. On the project dashboard, click **Connect** and copy the connection string.
+   It looks like `postgresql://user:password@ep-....neon.tech/neondb?sslmode=require`.
+3. In Render, open the `bitplanes-relay` service, go to **Environment**, add a
+   variable named `DATABASE_URL` and paste the connection string as its
+   value, then **Save changes**. Render redeploys by itself.
+4. In the service's **Logs**, look for `Saving to the database`. That means
+   it worked. The server makes its own table (`bitplanes_kv`) the first time.
+
+Keep the connection string secret: it is the database password. Don't put it
+in the repo. If the database can't be reached when the server starts, the
+server tries 5 times and then saves to files.
+
+Any PostgreSQL works the same way (Supabase, Render Postgres, your own).
 
 Players connect directly when their network allows it and only use the
 server when it doesn't, so the server is only busy for players who need it.

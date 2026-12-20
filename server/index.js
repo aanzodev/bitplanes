@@ -1,6 +1,7 @@
 const http = require("http");
 const social = require("./social");
 const accounts = require("./accounts");
+const store = require("./store");
 const {WebSocketServer} = require("ws");
 
 const PORT = Number(process.env.PORT) || 8787;
@@ -173,10 +174,14 @@ setInterval(() => {
     }
 }, 25000);
 
-process.on("SIGTERM", () => {
-    social.saveNow();
-    accounts.saveNow();
+process.on("SIGTERM", async () => {
+    await Promise.all([social.saveNow(), accounts.saveNow()]).catch(() => {});
+    await store.close();
     process.exit(0);
 });
 
-server.listen(PORT, () => console.log(`Bit Planes relay server on port ${PORT}`));
+(async () => {
+    await store.init();
+    await Promise.all([social.load(), accounts.load()]);
+    server.listen(PORT, () => console.log(`Bit Planes relay server on port ${PORT}`));
+})();
