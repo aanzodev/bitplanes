@@ -15,7 +15,7 @@ main .lobby {
     right: 0;
     height: 64px;
     gap: 6px;
-    padding: 0 240px 0 24px;
+    padding: 0 390px 0 24px;
     border-radius: 0;
     background: linear-gradient(180deg, rgba(4, 12, 30, 0.96), rgba(8, 22, 48, 0.9));
     border-bottom: 2px solid rgba(110, 190, 255, 0.25);
@@ -474,6 +474,18 @@ main .lobby {
     .lobby-corner .pill {
         padding: 8px 12px;
         font-size: 14px;
+    }
+
+    .lobby-nav {
+        padding-right: 250px;
+    }
+
+    .lobby-account {
+        padding: 0 12px;
+    }
+
+    .lobby-account .account-label {
+        display: none;
     }
 }
 
@@ -1082,4 +1094,110 @@ main .lobby {
 .social-drawer .sd-add .btn {
     padding: 8px 16px;
     font-size: 15px;
+}
+
+.lobby-account {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 46px;
+    padding: 0 14px;
+    border: 2px solid rgba(140, 200, 255, 0.45);
+    border-radius: 6px;
+    background: rgba(6, 18, 42, 0.85);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.lobby-account:hover {
+    background: rgba(40, 80, 140, 0.9);
+}
+
+.lobby-account:not(.signed-in) {
+    border-color: #ffd23f;
+    color: #ffd23f;
+}
+
+.lobby-account .account-label {
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.account {
+    z-index: 1100;
+    color: #111;
+    font-weight: 700;
+}
+
+.account .panel {
+    max-width: 460px;
+}
+
+.acct-form {
+    display: grid;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.acct-form label {
+    display: grid;
+    gap: 4px;
+    font-size: 14px;
+}
+
+.acct-form input {
+    padding: 10px 12px;
+    border: 2px solid #cfd6df;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 16px;
+}
+
+.acct-form input:focus {
+    border-color: #2f80ed;
+    outline: none;
+}
+
+.acct-form .btn {
+    justify-self: start;
+    min-width: 180px;
+}
+
+.acct-me {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f4f7fb;
+}
+
+.acct-me small {
+    display: block;
+    color: #667;
+}
+
+.acct-me b {
+    font-size: 24px;
+}
+
+.acct-saved {
+    color: #445;
+    font-size: 14px;
+}
+
+.acct-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+@media only screen and (max-width: 760px) {
+    .lobby-account .account-label {
+        display: none;
+    }
 }

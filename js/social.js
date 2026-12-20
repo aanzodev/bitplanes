@@ -480,6 +480,10 @@ window.BitSocial = (function () {
             const b = ev.target.closest("button");
             if (!b) return;
             if (b.classList.contains("sd-close")) return toggleMenu(false);
+            if (b.classList.contains("sd-me")) {
+                toggleMenu(false);
+                return window.BitAccount && window.BitAccount.show();
+            }
             if (b.dataset.tab) {
                 menuTab = b.dataset.tab;
                 return renderMenu();

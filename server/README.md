@@ -36,6 +36,17 @@ players come back, and friend codes never change (they're made from each
 browser's secret id). To keep friend lists across restarts, add a Render disk
 (paid) and set `DATA_FILE` to a path on it.
 
+It also keeps **accounts** (`server/accounts.js`): players sign up with a
+username and password and log in on any device, and their progress (credits,
+aircraft, skins, upgrades, level, challenges, settings and friend code) is
+saved on the server and loaded wherever they log in. Passwords are never
+stored, only a salted scrypt hash; logins use random tokens, stored hashed.
+Accounts are saved to `accounts.json` next to `DATA_FILE` (or the file in
+`$ACCOUNTS_FILE`) every 15 seconds. **On Render's free plan that file is
+wiped when the server restarts or redeploys, so accounts and their saves are
+lost then.** To keep them, add a Render disk (paid) and point `DATA_FILE` (or
+`ACCOUNTS_FILE`) at it, or move the storage to a database.
+
 Players connect directly when their network allows it and only use the
 server when it doesn't, so the server is only busy for players who need it.
 

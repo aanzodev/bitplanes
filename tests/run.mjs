@@ -42,7 +42,7 @@ async function relayServer() {
     if (!fs.existsSync(path.join(ROOT, "server/node_modules/ws"))) return null;
     const port = 20000 + Math.floor(Math.random() * 20000);
     const data = path.join(os.tmpdir(), `bitplanes-test-${process.pid}.json`);
-    const proc = spawn(process.execPath, ["index.js"], {cwd: path.join(ROOT, "server"), env: {...process.env, PORT: String(port), DATA_FILE: data}, stdio: "ignore"});
+    const proc = spawn(process.execPath, ["index.js"], {cwd: path.join(ROOT, "server"), env: {...process.env, PORT: String(port), DATA_FILE: data, ACCOUNTS_FILE: data.replace(/\.json$/, "-accounts.json")}, stdio: "ignore"});
     for (let i = 0; i < 50; i++) {
         await new Promise(r => setTimeout(r, 100));
         const ok = await new Promise(r => http.get(`http://127.0.0.1:${port}/`, res => r(res.statusCode === 200)).on("error", () => r(false)));
@@ -606,6 +606,41 @@ async function run() {
             return [ps.length, ps.filter(x => /^\[PLAYER\]/.test(x.name)).length];
         });
         check(r[0] === 10 && r[1] === 2, JSON.stringify(r));
+    });
+
+    await test("online", "accounts: sign up, log in on another device, progress follows", async open => {
+        const user = "pilot" + Math.floor(Math.random() * 1e6), pass = "hunter22";
+        const a = await open({query: q});
+        await a.waitForFunction(() => window.BitAccount && window.BitMarket);
+        await a.evaluate(() => BitMarket.setCoins(4321));
+        await a.click(".open-account");
+        await a.click('.account .set-tab[data-tab="signup"]');
+        await a.waitForFunction(() => !document.querySelector(".acct-go").disabled, null, {timeout: 15000});
+        await a.fill('.acct-form input[name="user"]', user);
+        await a.fill('.acct-form input[name="pass"]', pass);
+        await a.click(".acct-go");
+        await a.waitForFunction(() => BitAccount.signedIn(), null, {timeout: 10000});
+
+        const b = await open({query: q});
+        check(await b.evaluate(() => BitMarket.state().coins) === 0, "new device starts at 0 credits");
+        await b.click(".open-account");
+        await b.waitForFunction(() => !document.querySelector(".acct-go").disabled, null, {timeout: 15000});
+        await b.fill('.acct-form input[name="user"]', user);
+        await b.fill('.acct-form input[name="pass"]', "wrong-pass");
+        await b.click(".acct-go");
+        await b.waitForFunction(() => /Wrong username or password/.test(document.querySelector(".account").textContent), null, {timeout: 10000});
+        await b.fill('.acct-form input[name="pass"]', pass);
+        await Promise.all([b.waitForNavigation({timeout: 15000}), b.click(".acct-go")]);
+        await b.waitForFunction(() => window.BitMarket && window.BitAccount, null, {timeout: 15000});
+        const got = await b.evaluate(() => ({coins: BitMarket.state().coins, user: BitAccount.user()}));
+        check(got.coins === 4321 && got.user === user, "progress didn't follow the account: " + JSON.stringify(got));
+
+        await b.waitForTimeout(1500);
+        await b.evaluate(() => (BitMarket.setCoins(5000), BitAccount.saveNow()));
+        await b.waitForTimeout(800);
+        await Promise.all([a.waitForNavigation({timeout: 15000}), a.evaluate(() => BitAccount.saveNow())]);
+        await a.waitForFunction(() => window.BitMarket, null, {timeout: 15000});
+        check(await a.evaluate(() => BitMarket.state().coins) === 5000, "the first device didn't pick up the newer save");
     });
 
     await test("online", "friends: request, accept, see each other online", async open => {
