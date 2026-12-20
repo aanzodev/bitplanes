@@ -452,6 +452,8 @@ main .lobby {
 }
 
 .lobby-corner .pill {
+    position: relative;
+    white-space: nowrap;
     padding: 8px 18px;
     border-radius: 4px;
     background: rgba(90, 130, 190, 0.3);
@@ -467,6 +469,11 @@ main .lobby {
     .lobby-nav .nav-tab {
         padding: 9px 12px;
         font-size: 15px;
+    }
+
+    .lobby-corner .pill {
+        padding: 8px 12px;
+        font-size: 14px;
     }
 }
 
@@ -598,4 +605,94 @@ main .lobby {
     .lobby-bar-left {
         margin-right: 0;
     }
+}
+
+.spin {
+    z-index: 60;
+}
+
+.spin-panel {
+    max-width: 460px;
+    text-align: center;
+}
+
+.spin-stage {
+    position: relative;
+    width: 320px;
+    height: 320px;
+    margin: 10px auto 6px;
+}
+
+.spin-wheel {
+    position: absolute;
+    inset: 0;
+    border: 8px solid #1d2433;
+    border-radius: 50%;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 0 0 4px rgba(255, 255, 255, 0.35);
+    transition: transform 4s cubic-bezier(0.12, 0.7, 0.12, 1);
+}
+
+.spin-wheel span {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    height: 50%;
+    width: 0;
+    transform-origin: 50% 100%;
+}
+
+.spin-wheel span b {
+    position: absolute;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #fff;
+    font-size: 19px;
+    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+    white-space: nowrap;
+}
+
+.spin-pointer {
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    z-index: 2;
+    width: 0;
+    height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 30px solid #ffd23f;
+    transform: translateX(-50%);
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4));
+}
+
+.spin-hub {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border: 5px solid #1d2433;
+    border-radius: 50%;
+    background: #fff;
+    color: #1d2433;
+    font-size: 26px;
+    transform: translate(-50%, -50%);
+}
+
+.spin-result {
+    min-height: 26px;
+    font-size: 20px;
+}
+
+.spin-go {
+    min-width: 220px;
+    font-size: 22px;
+}
+
+.lobby-corner .pill .nav-dot {
+    top: 6px;
+    left: 6px;
 }

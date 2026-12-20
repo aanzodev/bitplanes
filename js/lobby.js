@@ -59,7 +59,8 @@ window.BitLobby = (function () {
             const b = document.querySelector(".open-friends");
             if (b) b.click();
         };
-        document.querySelectorAll(".invite-slot, .bar-rooms").forEach(b => b.addEventListener("click", rooms));
+        const friends = () => (window.BitSocial ? window.BitSocial.openFriends() : rooms());
+        document.querySelectorAll(".invite-slot, .bar-friends").forEach(b => b.addEventListener("click", friends));
         document.querySelector(".side-list")?.addEventListener("click", ev => {
             if (ev.target.closest(".side-quest") && window.BitChallenges) window.BitChallenges.show("daily");
         });

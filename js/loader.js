@@ -42,8 +42,9 @@
 
     function dropFlightMode(missing) {
         console.warn("3D Flight Mode is off: these files didn't load:", missing);
-        const radio = document.querySelector('input[name="mode"][value="flightmode"]');
-        if (radio) {
+        for (const value of ["flightmode", "flightrace"]) {
+            const radio = document.querySelector(`input[name="mode"][value="${value}"]`);
+            if (!radio) continue;
             if (radio.checked) {
                 const first = document.querySelector('input[name="mode"]');
                 if (first) first.checked = true;

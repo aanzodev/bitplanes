@@ -1,11 +1,13 @@
 
-.settings {
+.settings,
+.friends-list {
     z-index: 60;
     color: #111;
     font-weight: 600;
 }
 
-.settings .panel {
+.settings .panel,
+.friends-list .panel {
     max-width: 680px;
 }
 
@@ -229,6 +231,132 @@
     }
 }
 
+.social-note {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #fff7e6;
+    font-size: 15px;
+}
+
+.friend-me {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f4f7fb;
+}
+
+.friend-me small {
+    display: block;
+    color: #667;
+}
+
+.my-code {
+    font-size: 28px;
+    letter-spacing: 3px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.friend-me .copy-code {
+    font-size: 14px;
+    padding: 6px 14px;
+}
+
+.net-on {
+    margin-left: auto;
+    color: #2e9e44;
+}
+
+.net-off {
+    margin-left: auto;
+    color: #999;
+}
+
+.friend-add {
+    display: flex;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.friend-add input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 12px;
+    border: 2px solid #dde;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 18px;
+    text-transform: uppercase;
+}
+
+.friend-add .btn {
+    font-size: 18px;
+}
+
+.friend-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 4px;
+    border-bottom: 1px solid #f1f1f1;
+}
+
+.friend-row img {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 40%, #6ec6ff, #1d5f9e);
+    filter: grayscale(0.7);
+}
+
+.friend-row.on img {
+    filter: none;
+    box-shadow: 0 0 0 3px #33d17a;
+}
+
+.friend-row > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.friend-row small {
+    display: block;
+    color: #667;
+    font-size: 13px;
+}
+
+.friend-row.on small {
+    color: #2e9e44;
+}
+
+.friend-row .btn {
+    font-size: 16px;
+    padding: 4px 14px;
+}
+
+.friend-row .pill {
+    font-size: 13px;
+    padding: 6px 12px;
+}
+
+.friend-lv {
+    font-size: 12px;
+    color: #a07000;
+}
+
+.friend-remove {
+    border: none;
+    background: none;
+    color: #aaa;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.friend-remove:hover {
+    color: #d00;
+}
+
 .panel h3 small {
     font-size: 14px;
     color: #888;
@@ -307,8 +435,21 @@
     letter-spacing: 2px;
 }
 
+.toast.ach {
+    border-left: 5px solid #e5a50a;
+}
+
+.toast.friend {
+    border-left: 5px solid #33d17a;
+}
+
 .toast-icon {
     font-size: 30px;
+}
+
+.toast-join {
+    margin-top: 6px;
+    font-size: 16px;
 }
 
 @keyframes toast-in {

@@ -69,8 +69,8 @@
                     </span>
                     <i class="name-edit" aria-hidden="true">✎</i>
                 </label>
-                <button type="button" class="invite-slot invite-left" title="Invite friends: Private Multiplayer Rooms" aria-label="Invite friends">+</button>
-                <button type="button" class="invite-slot invite-right" title="Invite friends: Private Multiplayer Rooms" aria-label="Invite friends">+</button>
+                <button type="button" class="invite-slot invite-left" title="Friends: add friends and invite them" aria-label="Friends">+</button>
+                <button type="button" class="invite-slot invite-right" title="Friends: add friends and invite them" aria-label="Friends">+</button>
                 <button type="button" class="lobby-hero open-customization" title="Change your appearance"><img alt="Your pilot"></button>
                 <div class="lobby-pad"></div>
                 <div class="lobby-hero-name"></div>
@@ -97,11 +97,16 @@
                     <div>
                         <label title="3D flights over real terrain (beta)."><input type="radio" name="mode" value="flightmode"> 3D Flight Mode (Beta)</label>
                     </div>
+                    <div>
+                        <label title="Time trial through 12 rings over real terrain (beta)."><input type="radio" name="mode" value="flightrace"> 3D Ring Race (Beta)</label>
+                    </div>
                 </div>
             </div>
 
             <div class="lobby-corner">
-                <span class="lobby-bar-left"><button type="button" class="bar-link bar-rooms">👥 Party · Invite friends</button><span class="bar-tip"></span></span>
+                <span class="lobby-bar-left"><span class="bar-tip"></span></span>
+                <button type="button" class="pill open-spin" title="Daily Spin: one free spin every day"><i class="nav-dot spin-dot" hidden></i>🎡 Daily Spin</button>
+                <button type="button" class="pill open-friends-list" title="Friends: add friends with a friend code, see who is online, join them"><i class="nav-dot friend-dot" hidden></i>👥 Friends</button>
                 <button type="button" class="pill open-settings" title="Settings">⚙</button>
                 <button type="button" class="pill open-controls">Controls</button>
                 <button type="button" class="pill open-servers" title="Multiplayer server browser: choose a server by ping or find friends">Multiplayer Servers</button>
@@ -197,6 +202,7 @@
             <button type="button" class="btn resume-activity">▶ Resume</button>
             <button type="button" class="btn leave-activity">Return to Lobby</button>
             <button type="button" class="btn open-settings">⚙ Settings</button>
+            <button type="button" class="btn open-friends-list">👥 Friends</button>
         </div>
         <h3>Selected Aircraft</h3>
         <p class="pause-hint"></p>
@@ -222,6 +228,7 @@
 <script src="js/daily.js"></script>
 <script src="js/challenges.js"></script>
 <script src="js/lobby.js"></script>
+<script src="js/spin.js"></script>
 <script src="js/progress.js"></script>
 <script src="js/customization.js"></script>
 <script src="js/console.js"></script>
@@ -236,6 +243,7 @@
 <script src="js/online/guest.js"></script>
 <script src="js/online/multiplayer.js"></script>
 <script src="js/online/lobby.js"></script>
+<script src="js/social.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/flightmode/maps.js"></script>
 <script src="js/flightmode/erosion.js"></script>
@@ -250,6 +258,7 @@
 <script src="js/flightmode/audio.js"></script>
 <script src="js/flightmode/hud.js"></script>
 <script src="js/flightmode/session.js"></script>
+<script src="js/flightmode/race.js"></script>
 <script src="js/flightmode/mode.js"></script>
 <script src="js/engine/registry.js"></script>
 <script src="js/engine/00-vector.js"></script>

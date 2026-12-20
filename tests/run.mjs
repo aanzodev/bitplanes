@@ -112,7 +112,7 @@ async function run() {
     await test("lobby", "every panel opens and closes", async open => {
         const p = await open();
         for (const sel of [".nav-tab.open-statistics", ".nav-tab.open-market", ".nav-tab.open-customization", ".open-challenges",
-            ".lobby-corner .open-settings", ".open-controls"]) {
+            ".lobby-corner .open-settings", ".lobby-corner .open-friends-list", ".open-controls"]) {
             await p.click(sel);
             await p.waitForTimeout(150);
             const shown = await p.evaluate(() => [...document.querySelectorAll(".panel-backdrop, .shop")].some(e => !e.hidden));
@@ -126,11 +126,12 @@ async function run() {
     await test("lobby", "the mode card cycles through every mode", async open => {
         const p = await open();
         const seen = new Set();
-        for (let i = 0; i < 4; i++) {
+        const total = await p.evaluate(() => document.querySelectorAll('input[name="mode"]').length);
+        for (let i = 0; i <= total; i++) {
             seen.add(await p.evaluate(() => document.querySelector('input[name="mode"]:checked').value));
             await p.click(".mode-switch");
         }
-        check(seen.size === 3, "modes seen: " + [...seen]);
+        check(total === 4 && seen.size === total, "modes seen: " + [...seen]);
     });
 
     async function oneLine(blockFlightMode) {
@@ -154,7 +155,7 @@ async function run() {
         try {
             const r = await p.evaluate(() => ({failed: document.body.textContent.includes("could not load"), shop: !!window.BitMarket,
                 flightMode: !!(window.BitFlightMode && window.BitFlightMode.open), modes: document.querySelectorAll('input[name="mode"]').length}));
-            check(!r.failed && r.shop && r.flightMode && r.modes === 3 && !p.errors.length, JSON.stringify(r) + p.errors);
+            check(!r.failed && r.shop && r.flightMode && r.modes === 4 && !p.errors.length, JSON.stringify(r) + p.errors);
         } finally {
             await p.context().close();
         }
@@ -192,7 +193,7 @@ async function run() {
         try {
             const r = await p.evaluate(() => ({failed: document.body.textContent.includes("could not load"), shop: !!window.BitMarket,
                 modes: [...document.querySelectorAll('input[name="mode"]')].map(x => x.value), note: document.querySelector(".online-status").textContent}));
-            check(!r.failed && r.shop && !r.modes.includes("flightmode") && /3D Flight Mode/.test(r.note), JSON.stringify(r));
+            check(!r.failed && r.shop && !r.modes.includes("flightmode") && !r.modes.includes("flightrace") && /3D Flight Mode/.test(r.note), JSON.stringify(r));
             await p.click(".play-btn");
             await p.waitForTimeout(800);
             check(await p.evaluate(() => document.querySelector(".ui").style.display === "block"), "BitPlanes didn't start");
@@ -262,7 +263,7 @@ async function run() {
         check((await count()) >= 12, "flares still burning at 3.6 s: " + (await count()));
     });
 
-    await test("career", "XP levels you up and pays coins", async open => {
+    await test("career", "XP levels you up, pays coins, unlocks achievements", async open => {
         const p = await open();
         const r = await p.evaluate(() => {
             const c0 = BitMarket.state().coins;
@@ -444,6 +445,44 @@ async function run() {
         check(out.map(o => o.kind).join() === "jet,prop,bi" && out.every(o => o.meshes > 60 && o.stickMoved) && !p.errors.length, JSON.stringify(out) + p.errors);
     });
 
+    await test("flightmode", "ring race: no enemy planes, rings count up, finishing saves a best time", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16")));
+        await p.evaluate(() => (document.querySelector('input[value="flightrace"]').checked = true));
+        await p.click(".play-btn");
+        await p.waitForFunction(() => BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state(), pl = g.player, race = g.race, out = {others: g.others.length, count: race.count};
+            const through = () => {
+                const ring = race.next();
+                pl.pos.copy(ring.pos).addScaledVector(ring.normal, -30);
+                pl.quat.setFromUnitVectors(new D.THREE.Vector3(0, 0, -1), ring.normal);
+                D.advance(0.02);
+                pl.pos.copy(ring.pos).addScaledVector(ring.normal, 5);
+                D.advance(0.02);
+            };
+            through();
+            through();
+            out.afterTwo = race.index;
+            while (!race.done && race.index < race.count) through();
+            out.done = race.done;
+            out.best = D.raceBest(g.map.id) > 0;
+            out.results = !document.querySelector(".fm-results").hidden;
+            return out;
+        });
+        check(r.others === 0 && r.count === 12 && r.afterTwo === 2 && r.done && r.best && r.results, JSON.stringify(r));
+    });
+
+    await test("lobby", "daily spin pays once a day", async open => {
+        const p = await open();
+        const c0 = await p.evaluate(() => BitMarket.state().coins);
+        await p.click(".open-spin");
+        await p.click(".spin-go");
+        await p.waitForTimeout(4500);
+        const r = await p.evaluate(c0 => ({won: BitMarket.state().coins - c0, again: BitSpin.ready(), disabled: document.querySelector(".spin-go").disabled}), c0);
+        check(r.won >= 100 && !r.again && r.disabled, JSON.stringify(r));
+    });
+
     await test("flightmode", "a match: guns, missile lock, flares, eject, results", async open => {
         const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
         await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16")));
@@ -567,6 +606,18 @@ async function run() {
             return [ps.length, ps.filter(x => /^\[PLAYER\]/.test(x.name)).length];
         });
         check(r[0] === 10 && r[1] === 2, JSON.stringify(r));
+    });
+
+    await test("online", "friends: request, accept, see each other online", async open => {
+        const a = await open({query: q, storage: {nickname: "Ann"}}), b = await open({query: q, storage: {nickname: "Ben"}});
+        await a.waitForFunction(() => BitSocial.connected(), null, {timeout: 15000});
+        await b.waitForFunction(() => BitSocial.connected(), null, {timeout: 15000});
+        const code = await b.evaluate(() => BitSocial.code());
+        await a.evaluate(c => BitSocial._send({op: "fadd", code: c}), code);
+        await b.waitForTimeout(600);
+        await b.evaluate(() => BitSocial.openFriends());
+        await b.click(".friend-accept");
+        await a.waitForFunction(() => BitSocial.friends().some(f => f.name === "Ben"), null, {timeout: 10000});
     });
 }
 

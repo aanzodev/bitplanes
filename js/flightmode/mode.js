@@ -113,11 +113,11 @@
         });
     }
 
-    function open() {
+    function open(kind) {
         if (fight) return;
         const a = access();
         if (!a.ok) return showLocked(a);
-        start(D.pickSetup());
+        start(kind === "race" ? Object.assign(D.pickSetup(), {mode: "race", size: 0}) : D.pickSetup());
     }
 
     async function start(setup) {
@@ -215,6 +215,13 @@
             },
         }, {quality});
 
+        if (setup.mode === "race" && D.makeRace) {
+            g.race = D.makeRace(THREE, scene, world, map.id);
+            root.classList.add("fm-racing");
+            g.raceEl = document.createElement("div");
+            g.raceEl.className = "fm-race";
+            root.appendChild(g.raceEl);
+        }
         planes.forEach(p => spawn(p));
 
         const st = stats();
@@ -243,7 +250,8 @@
         g.offSettings = window.BitSettings && window.BitSettings.onChange(applySettings);
         applySettings();
         loading.remove();
-        hud.message(`<b>${world.theme.name}</b><br>${teams ? `You fly for the <span class="fm-blue-t">blue team</span>. First to ${g.match.goal} eliminations wins.` : `Open Flight: first to ${g.match.goal} eliminations.`}<br><small>Esc pauses · ${keyName("camera")} cockpit view · ${setting("dfMouse") ? "click to fly with the mouse" : "keys to fly"}</small>`, 6000);
+        if (g.race) hud.message(`<b>Ring Race · ${world.theme.name}</b><br>Fly through all ${g.race.count} rings as fast as you can. Follow the yellow ring and its light beam.<br><small>Esc pauses · ${keyName("camera")} cockpit view</small>`, 6000);
+        else hud.message(`<b>${world.theme.name}</b><br>${teams ? `You fly for the <span class="fm-blue-t">blue team</span>. First to ${g.match.goal} eliminations wins.` : `Open Flight: first to ${g.match.goal} eliminations.`}<br><small>Esc pauses · ${keyName("camera")} cockpit view · ${setting("dfMouse") ? "click to fly with the mouse" : "keys to fly"}</small>`, 6000);
         loop();
     }
 
@@ -284,6 +292,7 @@
         }
         pos.y = w.ground(pos.x, pos.z) + 900 + Math.random() * 400;
         look.y = pos.y;
+        if (g.race && plane.isPlayer) ({pos, look} = g.race.spawnPoint());
         plane.spawn(pos, look);
         if (plane.isPlayer) {
             plane.setCockpit(g.view === "cockpit");
@@ -682,6 +691,52 @@
     }
 
 
+    function raceStep(dt) {
+        const g = fight, r = g.race, ev = r.update(dt, g.player);
+        if (ev === "ring") {
+            g.hud.ribbon(50, `Ring ${r.index} / ${r.count}`, true);
+            g.player.score += 50;
+        } else if (ev === "miss") g.hud.ribbon(0, "Missed the ring: turn back!");
+        else if (ev === "finish") return finishRace();
+        const best = r.best > 0 ? D.raceClock(r.best) : "–";
+        const dist = r.dist ? Math.round(r.dist) : 0;
+        g.raceEl.innerHTML = `<b>${D.raceClock(r.time)}</b><span>Ring ${Math.min(r.index + 1, r.count)} / ${r.count} · ${dist} m</span><small>Best ${best}</small>`;
+    }
+
+    function finishRace() {
+        const g = fight, m = g.match, p = g.player, r = g.race;
+        m.over = true;
+        g.held.clear();
+        if (document.pointerLockElement && document.exitPointerLock) {
+            g.unlocking = true;
+            document.exitPointerLock();
+        }
+        const res = r.finish();
+        const coins = 250 + (res.isBest ? 250 : 0), xp = 500 + (res.isBest ? 250 : 0);
+        if (window.BitMarket) window.BitMarket.addCoins(coins);
+        const st = stats();
+        if (st) st.coinsEarned += coins;
+        if (window.BitProgress) window.BitProgress.addXp(xp);
+        g.raceEl.innerHTML = "";
+        g.hud.results(`<div class="fm-results-box won">
+            <h1>${res.isBest ? "New best time!" : "Finished"}</h1>
+            <p class="fm-final">${g.world.theme.name}</p>
+            <div class="fm-res-grid">
+                <div><b>${D.raceClock(res.time)}</b><small>Time</small></div>
+                <div><b>${D.raceClock(res.best)}</b><small>Best</small></div>
+                <div><b>${r.misses}</b><small>Missed rings</small></div>
+                <div><b>+${xp.toLocaleString()}</b><small>XP</small></div>
+                <div><b>+${coins.toLocaleString()}</b><small>Credits</small></div>
+            </div>
+            ${res.previous > 0 && res.isBest ? `<p class="fm-mvp">${(res.previous - res.time).toFixed(2)} s faster than your old best</p>` : ""}
+            <div class="fm-res-buttons"><button type="button" class="btn fm-again">Race again</button><button type="button" class="btn fm-out">Back to the lobby</button></div>
+        </div>`, () => {
+            const setup = Object.assign({}, g.setup);
+            stop();
+            start(setup);
+        }, stop);
+    }
+
     function loop() {
         const g = fight;
         if (!g) return;
@@ -724,7 +779,9 @@
     function step(dt) {
         const g = fight, p = g.player, T = g.THREE, m = g.match;
         g.time += dt;
-        if (!m.over) {
+        if (g.race) {
+            if (!m.over) raceStep(dt);
+        } else if (!m.over) {
             m.timeLeft -= dt;
             if (m.timeLeft <= 0) endMatch();
             else checkEnd();
@@ -1006,10 +1063,10 @@
             const form = ev.target;
             if (!form || form.id !== "activity") return;
             const mode = form.querySelector('input[name="mode"]:checked');
-            if (!mode || mode.value !== "flightmode") return;
+            if (!mode || (mode.value !== "flightmode" && mode.value !== "flightrace")) return;
             ev.preventDefault();
             ev.stopImmediatePropagation();
-            open();
+            open(mode.value === "flightrace" ? "race" : "");
         }, true);
     }
 

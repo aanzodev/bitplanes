@@ -1006,3 +1006,43 @@
 .in-cockpit .fm-row {
     display: none;
 }
+
+.fm-racing .fm-top,
+.fm-racing .fm-score {
+    display: none;
+}
+
+.fm-race {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 22px;
+    border-radius: 10px;
+    background: rgba(8, 20, 44, 0.75);
+    color: #fff;
+    pointer-events: none;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.fm-race:empty {
+    display: none;
+}
+
+.fm-race b {
+    font-size: 34px;
+    font-variant-numeric: tabular-nums;
+}
+
+.fm-race span {
+    color: #ffd23f;
+    font-size: 15px;
+}
+
+.fm-race small {
+    color: #9fb3c8;
+    font-size: 13px;
+}
