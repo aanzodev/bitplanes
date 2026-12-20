@@ -42,7 +42,7 @@ async function relayServer() {
     if (!fs.existsSync(path.join(ROOT, "server/node_modules/ws"))) return null;
     const port = 20000 + Math.floor(Math.random() * 20000);
     const data = path.join(os.tmpdir(), `bitplanes-test-${process.pid}.json`);
-    const proc = spawn(process.execPath, ["index.js"], {cwd: path.join(ROOT, "server"), env: {...process.env, PORT: String(port), DATA_FILE: data, ACCOUNTS_FILE: data.replace(/\.json$/, "-accounts.json")}, stdio: "ignore"});
+    const proc = spawn(process.execPath, ["index.js"], {cwd: path.join(ROOT, "server"), env: {...process.env, PORT: String(port), DATA_FILE: data, ACCOUNTS_FILE: data.replace(/\.json$/, "-accounts.json"), ADMIN_CODE: "test-admin-code"}, stdio: "ignore"});
     for (let i = 0; i < 50; i++) {
         await new Promise(r => setTimeout(r, 100));
         const ok = await new Promise(r => http.get(`http://127.0.0.1:${port}/`, res => r(res.statusCode === 200)).on("error", () => r(false)));
@@ -111,8 +111,8 @@ async function run() {
 
     await test("lobby", "every panel opens and closes", async open => {
         const p = await open();
-        for (const sel of [".nav-tab.open-statistics", ".nav-tab.open-market", ".nav-tab.open-customization", ".open-challenges",
-            ".lobby-corner .open-settings", ".lobby-corner .open-friends-list", ".open-controls"]) {
+        for (const sel of [".nav-tab.open-locker", ".nav-tab.open-battlepass", ".nav-tab.open-market", ".nav-tab.open-customization", ".open-challenges",
+            ".lobby-corner .open-statistics", ".lobby-corner .open-leaderboard", ".lobby-corner .open-settings", ".lobby-corner .open-friends-list", ".open-controls"]) {
             await p.click(sel);
             await p.waitForTimeout(150);
             const shown = await p.evaluate(() => [...document.querySelectorAll(".panel-backdrop, .shop")].some(e => !e.hidden));
@@ -482,6 +482,44 @@ async function run() {
         check(r.others === 0 && r.count === 12 && r.afterTwo === 2 && r.done && r.best && r.results, JSON.stringify(r));
     });
 
+    await test("lobby", "battle pass: XP fills tiers, unlocking pays out season skins and paints", async open => {
+        const p = await open({storage: {shop: {coins: 5200, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});
+        const before = await p.evaluate(() => ({
+            shopSkins: BitCustomization.shopList.some(s => s.season), seasonPaints: BitMarket.paints.some(x => x.season),
+            buySeason: BitCustomization.buy("stormchaser"),
+        }));
+        check(!before.shopSkins && !before.seasonPaints && !before.buySeason, "season items are for sale: " + JSON.stringify(before));
+        await p.evaluate(() => BitProgress.addXp(4200));
+        const free = await p.evaluate(() => ({tier: BitBattlePass.tier(), claimed: BitBattlePass.state().claimed.slice()}));
+        check(free.tier === 4 && free.claimed.join() === "1,3", "free tiers: " + JSON.stringify(free));
+        await p.click(".open-battlepass");
+        await p.click(".bp-buy");
+        const r = await p.evaluate(() => ({
+            owned: BitBattlePass.owned(), claimed: BitBattlePass.state().claimed.slice().sort((a, b) => a - b),
+            skin: BitCustomization.state().owned.includes("stormchaser"), paint: BitMarket.paints.some(x => x.name === "Storm Violet"),
+            unlockAllKeepsOut: (BitCustomization.unlockAll(), BitCustomization.state().owned.includes("thunderbolt")),
+        }));
+        check(r.owned && r.claimed.join() === "1,2,3,4" && r.skin && r.paint && !r.unlockAllKeepsOut, JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
+    await test("lobby", "locker: pick pilot, plane, paint and pattern", async open => {
+        const p = await open({storage: {shop: {coins: 0, owned: ["classic", "mig21"], selected: "classic", upgrades: {}, paint: {}, pattern: {}},
+            skins: {owned: ["rookie", "ace"], selected: "rookie"}}});
+        await p.click(".lobby-nav .open-locker");
+        await p.click('.lk-item[data-id="ace"]');
+        await p.click('.lk-tab[data-tab="plane"]');
+        await p.click('.lk-item[data-id="mig21"]');
+        await p.click('.lk-tab[data-tab="paint"]');
+        await p.click('.lk-item[data-id="#e8202e"]');
+        await p.click('.lk-tab[data-tab="pattern"]');
+        await p.click('.lk-item[data-id="tiger"]');
+        const r = await p.evaluate(() => ({skin: BitCustomization.selected().id, plane: BitMarket.selected().id,
+            paint: BitMarket.colorOf(BitMarket.selected()), pattern: BitMarket.patternOf(BitMarket.selected()), items: document.querySelectorAll(".lk-item").length}));
+        check(r.skin === "ace" && r.plane === "mig21" && r.paint === "#e8202e" && r.pattern === "tiger", JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
     await test("lobby", "daily spin pays once a day", async open => {
         const p = await open();
         const c0 = await p.evaluate(() => BitMarket.state().coins);
@@ -650,6 +688,21 @@ async function run() {
         await Promise.all([a.waitForNavigation({timeout: 15000}), a.evaluate(() => BitAccount.saveNow())]);
         await a.waitForFunction(() => window.BitMarket, null, {timeout: 15000});
         check(await a.evaluate(() => BitMarket.state().coins) === 5000, "the first device didn't pick up the newer save");
+    });
+
+    await test("online", "setlevel needs the admin code from the server", async open => {
+        const p = await open({query: q});
+        const last = () => p.evaluate(() => [...document.querySelectorAll(".con-line")].pop().textContent);
+        await p.evaluate(() => BitConsole.run("setlevel 40"));
+        check(/Admin only/.test(await last()), "setlevel worked without a code");
+        await p.evaluate(() => BitConsole.run("admin nope-nope"));
+        await p.waitForFunction(() => /Wrong admin code/.test(document.querySelector(".activity-console").textContent), null, {timeout: 15000});
+        await p.evaluate(() => BitConsole.run("admin test-admin-code"));
+        await p.waitForFunction(() => /unlocked on this device/.test(document.querySelector(".activity-console").textContent), null, {timeout: 15000});
+        await p.evaluate(() => BitConsole.run("setlevel 40"));
+        await p.waitForFunction(() => BitProgress.levelInfo().level === 40, null, {timeout: 15000});
+        const r = await p.evaluate(() => ({coins: BitMarket.state().coins, pass: BitBattlePass.state().xp}));
+        check(r.coins === 0 && r.pass === 0, "setlevel paid out: " + JSON.stringify(r));
     });
 
     await test("online", "friends: request, accept, see each other online", async open => {

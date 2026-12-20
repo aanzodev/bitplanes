@@ -66,6 +66,19 @@ server tries 5 times and then saves to files.
 
 Any PostgreSQL works the same way (Supabase, Render Postgres, your own).
 
+## Admin commands (setlevel)
+
+`setlevel` in the console (press <kbd>`</kbd>) needs an admin code that only
+the server knows:
+
+1. In Render, open the `bitplanes-relay` service, go to **Environment** and add
+   a variable named `ADMIN_CODE` with a long secret of your choice (at least 6
+   characters), then **Save changes**.
+2. In BitPlanes, open the console and type `admin <your code>` once on each
+   device. Then `setlevel 50` sets your level.
+
+Without `ADMIN_CODE` nobody can use `setlevel`. Don't put the code in the repo.
+
 Players connect directly when their network allows it and only use the
 server when it doesn't, so the server is only busy for players who need it.
 

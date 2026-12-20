@@ -50,6 +50,55 @@
     }
 
 
+    // Asks the online server whether an admin code is right.
+    function adminCheck(code) {
+        return new Promise(resolve => {
+            const url = window.BitOnline && window.BitOnline.serverUrl && window.BitOnline.serverUrl();
+            if (!url) return resolve("no-server");
+            let ws;
+            try {
+                ws = new WebSocket(url);
+            } catch (e) {
+                return resolve("no-server");
+            }
+            const done = r => {
+                clearTimeout(timer);
+                try {
+                    ws.close();
+                } catch (e) {}
+                resolve(r);
+            };
+            const timer = setTimeout(() => done("no-answer"), 15000);
+            ws.onopen = () => ws.send(JSON.stringify({op: "admin", code}));
+            ws.onerror = () => done("no-server");
+            ws.onmessage = ev => {
+                let m;
+                try {
+                    m = JSON.parse(ev.data);
+                } catch (e) {
+                    return;
+                }
+                if (m.op === "admin") done(m.ok ? "ok" : m.why || "wrong");
+            };
+        });
+    }
+
+    const ADMIN_WHY = {
+        "no-server": "Admin commands need the online server.",
+        "no-answer": "The online server didn't answer. Try again in a minute (it may be waking up).",
+        "not-set": "No admin code is set on the server (ADMIN_CODE).",
+        "slow-down": "Too many tries. Wait a minute.",
+        "wrong": "Wrong admin code.",
+    };
+
+    function adminCode() {
+        try {
+            return localStorage.getItem("adminCode") || "";
+        } catch (e) {
+            return "";
+        }
+    }
+
     const COMMANDS = {
         help: {
             help: "List commands",
@@ -58,6 +107,44 @@
             },
         },
         clear: {help: "Clear the console", run: () => (out.innerHTML = "")},
+        admin: {
+            args: "<code>", help: "Unlock admin commands on this device",
+            run(a) {
+                const code = String(a[0] || "");
+                if (!code) throw new Error("Usage: admin <code>");
+                print("Checking…", "dim");
+                adminCheck(code).then(r => {
+                    if (r !== "ok") return print(ADMIN_WHY[r] || ADMIN_WHY.wrong, "err");
+                    try {
+                        localStorage.setItem("adminCode", code);
+                    } catch (e) {}
+                    print("Admin commands unlocked on this device: setlevel", "ok");
+                });
+            },
+        },
+        setlevel: {
+            args: "<level>", help: "Admin: set your pilot level",
+            run(a) {
+                const P = window.BitProgress, max = (P && P.maxLevel) || 100;
+                const n = Math.floor(number(a[0], "setlevel"));
+                if (n < 1 || n > max) throw new Error(`Level must be 1 to ${max}.`);
+                const code = adminCode();
+                if (!code) throw new Error("Admin only. Type: admin <code>");
+                print("Checking…", "dim");
+                adminCheck(code).then(r => {
+                    if (r !== "ok") {
+                        if (r === "wrong") {
+                            try {
+                                localStorage.removeItem("adminCode");
+                            } catch (e) {}
+                        }
+                        return print(ADMIN_WHY[r] || ADMIN_WHY.wrong, "err");
+                    }
+                    print(`You are now level ${P.setLevel(n)}.`, "ok");
+                    if (window.BitSocial && window.BitSocial.refreshMe) window.BitSocial.refreshMe();
+                });
+            },
+        },
         coins: {help: "Show your credits", run: () => print(`${shop().state().coins.toLocaleString()} credits`)},
         addcoins: {
             args: "<n>", help: "Add credits",

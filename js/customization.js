@@ -5,6 +5,7 @@ window.BitCustomization = (function () {
         rare: {name: "Rare", color: "#2a7de1"},
         epic: {name: "Epic", color: "#8e44ad"},
         legendary: {name: "Legendary", color: "#e5a50a"},
+        season: {name: "Season 1", color: "#18c8ff"},
     };
     const SKINS = [
         {id: "rookie", name: "Rookie", rarity: "common", price: 0, desc: "Fresh out of flight school.",
@@ -49,6 +50,15 @@ window.BitCustomization = (function () {
             cap: "jet", capColor: "#e8f1ff", visor: "#7fe3ff", jacket: "#dce8f7", pants: "#b8c8de", scarf: "#a9f0ff", collar: "#f4f8ff", skin: "#f4f8ff", gloves: "#e8f1ff", shine: true, stars: "#a9f0ff"},
         {id: "diamond", name: "Diamond Ace", rarity: "legendary", price: 40000, desc: "The rarest pilot in the sky.",
             cap: "leather", capColor: "#5fd8ff", jacket: "#9fe8ff", pants: "#3fa9d6", scarf: "#ffffff", collar: "#e6faff", lens: "#ffffff", skin: "#ffdbac", gloves: "#e6faff", shine: true, stars: "#ffffff", medals: true},
+        // Season 1: Thunderstorm. Only from the Battle Pass, never sold.
+        {id: "stormchaser", name: "Storm Chaser", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass. Flies straight into the storm.",
+            cap: "jet", capColor: "#2b2f4a", stripe: "#ffd23f", visor: "#ffd23f", jacket: "#3b3f6b", pants: "#23264a", scarf: "#ffd23f", collar: "#4a4f80", skin: "#e0ac69", gloves: "#ffd23f", chevrons: "#ffd23f"},
+        {id: "skypirate", name: "Sky Pirate", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass. Takes what the wind brings.",
+            cap: "leather", capColor: "#1a1a1a", jacket: "#6b1a2a", pants: "#2b2b2b", scarf: "#f2f2f2", collar: "#d4a017", lens: "#ff4f4f", skin: "#c68642", gloves: "#1a1a1a", beard: "#1a1a1a", medals: true},
+        {id: "aurora", name: "Aurora", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass. Lights up the polar night.",
+            cap: "jet", capColor: "#0f2a3a", visor: "#39ff88", jacket: "#123c4f", pants: "#0b2533", scarf: "#39ff88", collar: "#1f5a6b", skin: "#ffdbac", gloves: "#b388ff", neon: "#39ff88", stars: "#b388ff"},
+        {id: "thunderbolt", name: "Thunderbolt", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass, final tier. Strikes twice.",
+            cap: "jet", capColor: "#141414", stripe: "#18c8ff", visor: "#18c8ff", jacket: "#1c1c24", pants: "#101016", scarf: "#18c8ff", collar: "#2a2a36", skin: "#e0ac69", gloves: "#18c8ff", flames: true, shine: true},
     ];
 
     let state = {owned: ["rookie"], selected: "rookie"};
@@ -178,7 +188,7 @@ window.BitCustomization = (function () {
 
     function buy(id) {
         const s = SKINS.find(x => x.id === id);
-        if (!s || state.owned.includes(id) || !window.BitMarket || !window.BitMarket.spend(s.price)) return false;
+        if (!s || s.season || state.owned.includes(id) || !window.BitMarket || !window.BitMarket.spend(s.price)) return false;
         state.owned.push(id);
         state.selected = id;
         save();
@@ -197,7 +207,7 @@ window.BitCustomization = (function () {
     function render() {
         if (!el || el.hidden) return;
         const coins = window.BitMarket ? window.BitMarket.state().coins : 0;
-        el.querySelector(".skin-grid").innerHTML = SKINS.slice().sort((a, b) => a.price - b.price).map(s => {
+        el.querySelector(".skin-grid").innerHTML = SKINS.filter(s => !s.season || state.owned.includes(s.id)).sort((a, b) => a.price - b.price).map(s => {
             const r = RARITY[s.rarity], owned = state.owned.includes(s.id), on = state.selected === s.id;
             const action = on ? `<button type="button" class="shop-btn equipped" disabled>Equipped</button>`
                 : owned ? `<button type="button" class="shop-btn" data-equip="${s.id}">Equip</button>`
@@ -247,13 +257,19 @@ window.BitCustomization = (function () {
     else init();
 
     return {
-        list: SKINS, rarity: RARITY, image, pilotImage, buy, equip, selected, open,
+        list: SKINS, shopList: SKINS.filter(s => !s.season), rarity: RARITY,
+        grant(id) {
+            if (!SKINS.some(s => s.id === id) || state.owned.includes(id)) return false;
+            state.owned.push(id);
+            save();
+            return true;
+        }, image, pilotImage, buy, equip, selected, open,
         get: id => SKINS.find(s => s.id === id) || null,
         ownedCount: () => state.owned.length,
         state: () => state,
         onChange: fn => listeners.push(fn),
         unlockAll: () => {
-            state.owned = SKINS.map(s => s.id);
+            state.owned = [...new Set(state.owned.concat(SKINS.filter(s => !s.season).map(s => s.id)))];
             save();
         },
     };

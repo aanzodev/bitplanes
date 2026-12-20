@@ -137,6 +137,14 @@ window.BitCatalog = {
         {name: "Arctic", color: "#e3eef5"},
     ],
 
+    // Season 1 Battle Pass paints: only for pilots who unlock them.
+    seasonPaints: [
+        {name: "Storm Violet", color: "#5b2a86", season: "s1"},
+        {name: "Lightning Gold", color: "#ffcc1a", season: "s1"},
+        {name: "Thunder Teal", color: "#0f8b8d", season: "s1"},
+        {name: "Aurora Green", color: "#2fe08a", season: "s1"},
+    ],
+
     patterns: [
         {id: "", name: "None"},
         {id: "camo", name: "Camo"},

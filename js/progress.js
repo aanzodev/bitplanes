@@ -8,7 +8,7 @@ window.BitProgress = (function () {
     try {
         state = Object.assign(state, JSON.parse(localStorage.getItem(KEY) || "{}"));
     } catch (e) {}
-    const listeners = [];
+    const listeners = [], gainers = [];
 
     function save() {
         try {
@@ -55,6 +55,11 @@ window.BitProgress = (function () {
         if (!n) return;
         const before = levelInfo().level;
         state.xp += n;
+        gainers.forEach(fn => {
+            try {
+                fn(n);
+            } catch (e) {}
+        });
         const after = levelInfo().level;
         if (reason) toast(`<b>+${n} XP</b> ${reason}`, "xp", 1600);
         if (after > before) {
@@ -70,6 +75,18 @@ window.BitProgress = (function () {
             window.BitSoundFx && window.BitSoundFx.fanfare();
         }
         save();
+    }
+
+    // Admin only (the console checks the code first). No credits for the
+    // skipped levels, and it doesn't count toward the Battle Pass.
+    function setLevel(n) {
+        n = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(n) || 1)));
+        let xp = 0;
+        for (let l = 1; l < n; l++) xp += needFor(l);
+        state.xp = xp;
+        state.rewardedLevel = n;
+        save();
+        return n;
     }
 
     function tick() {
@@ -133,7 +150,7 @@ window.BitProgress = (function () {
 
     return {
         addXp, levelInfo, needFor, levelReward, upgradeBonus, nextTier, tiers: UPGRADE_TIERS,
-        toast, onChange: fn => listeners.push(fn),
+        toast, setLevel, maxLevel: MAX_LEVEL, onChange: fn => listeners.push(fn), onGain: fn => gainers.push(fn),
         xp: () => state.xp,
     };
 })();

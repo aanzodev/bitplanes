@@ -3,6 +3,7 @@ const social = require("./social");
 const accounts = require("./accounts");
 const store = require("./store");
 const sky = require("./sky");
+const admin = require("./admin");
 const {WebSocketServer} = require("ws");
 
 const PORT = Number(process.env.PORT) || 8787;
@@ -54,6 +55,7 @@ function onMessage(ws, text) {
     if (!msg || typeof msg !== "object") return;
 
     if (msg.op === "ping") return send(ws, {op: "pong", t: msg.t});
+    if (admin.handle(ws, msg, send)) return;
     if (accounts.handle(ws, msg, send)) return;
     if (social.handle(ws, msg, send)) return;
     if (sky.handle(ws, msg, send)) return;

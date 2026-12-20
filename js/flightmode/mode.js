@@ -263,7 +263,7 @@
         const pool = shop.planes.filter(p => !p.exclusive);
         const names = CALLSIGNS.slice().sort(() => Math.random() - 0.5);
         const [lo, hi] = SKILL[setup.difficulty] || SKILL.normal;
-        const skins = window.BitCustomization ? window.BitCustomization.list : [];
+        const skins = window.BitCustomization ? (window.BitCustomization.shopList || window.BitCustomization.list) : [];
         const others = [];
         const count = teams ? setup.size * 2 - 1 : setup.size - 1;
         for (let k = 0; k < count; k++) {
