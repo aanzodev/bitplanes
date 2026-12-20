@@ -494,6 +494,10 @@
         su27: {nose: -11, tail: 9.4, w: 1.3, chine: 2.2, wingR: [[1.2, -5.5], [2.0, -2.2], [7.4, 3.2], [7.4, 4.3], [2.0, 4.6]], tails: 2, cant: 0.06, engines: 2, spread: 1.55, pods: true, intake: "under", stab: [[2.0, 6.6], [4.6, 8.8], [4.6, 9.6], [2.0, 9.6]], finSide: [[4.8, 0.7], [8.4, 0.7], [9.1, 4.4], [7.3, 4.4]], finX: 1.8},
         mig29: {nose: -9.6, tail: 8.2, w: 1.25, chine: 2.2, wingR: [[1.1, -4.6], [1.9, -1.8], [6.0, 2.6], [6.0, 3.6], [1.9, 3.9]], tails: 2, cant: 0.1, engines: 2, spread: 1.4, pods: true, intake: "under", stab: [[1.8, 5.6], [4.0, 7.6], [4.0, 8.3], [1.8, 8.3]], finSide: [[4.0, 0.6], [7.2, 0.6], [7.8, 3.8], [6.2, 3.8]], finX: 1.6},
         f16: {nose: -8.6, tail: 7.0, w: 1.15, chine: 2.3, wingR: [[0.9, -3.6], [1.3, -1.2], [5.0, 2.4], [5.0, 3.2], [1.3, 3.4]], tails: 1, cant: 0, engines: 1, intake: "chin", stab: [[0.9, 4.6], [3.0, 6.3], [3.0, 7.0], [0.9, 7.0]], finSide: [[2.6, 0.8], [6.2, 0.8], [6.9, 4.2], [5.4, 4.2]], bubble: true},
+        mirage2000: {nose: -8.0, tail: 6.5, w: 1.0, chine: 2.2, wingR: [[0.9, -2.8], [4.5, 4.0], [4.5, 4.6], [0.9, 5.0]], tails: 1, cant: 0, engines: 1, intake: "box", stab: null, finSide: [[2.2, 0.7], [6.0, 0.7], [6.5, 3.6], [5.3, 3.6]], bubble: true},
+        typhoon: {nose: -9.2, tail: 7.0, w: 1.15, chine: 2.4, wingR: [[1.0, -1.6], [5.4, 4.2], [5.4, 4.8], [1.0, 5.2]], canard: [[0.7, -5.4], [2.3, -4.3], [2.3, -3.9], [0.7, -3.9]], tails: 1, cant: 0, engines: 2, spread: 0.55, intake: "chin", stab: null, finSide: [[2.6, 0.8], [6.4, 0.8], [7.0, 4.0], [5.6, 4.0]]},
+        f14: {nose: -11, tail: 9, w: 1.5, chine: 2.6, wingR: [[1.8, -1.5], [3.2, 0.2], [9.2, 3.8], [9.2, 4.6], [3.0, 4.4]], tails: 2, cant: 0.06, engines: 2, spread: 1.3, pods: true, intake: "under", stab: [[1.6, 6.0], [4.6, 8.2], [4.6, 9.0], [1.6, 9.0]], finSide: [[4.6, 0.7], [8.4, 0.7], [9.0, 4.2], [7.3, 4.2]], finX: 1.3},
+        fa18: {nose: -9.6, tail: 7.8, w: 1.25, chine: 2.4, wingR: [[1.0, -4.2], [1.6, -1.0], [6.0, 2.2], [6.0, 3.2], [1.6, 3.6]], tails: 2, cant: 0.35, engines: 2, spread: 0.75, intake: "box", stab: [[1.2, 5.2], [3.6, 7.0], [3.6, 7.8], [1.2, 7.8]], finSide: [[2.8, 0.7], [5.6, 0.7], [6.3, 3.4], [5.0, 3.4]], finX: 1.05},
         mig21: {nose: -8.4, tail: 6.8, w: 0.95, chine: 2.0, wingR: [[0.9, -1.0], [4.1, 3.8], [4.1, 4.2], [0.9, 4.3]], tails: 1, cant: 0, engines: 1, intake: "nose", stab: [[0.8, 5.0], [2.4, 6.4], [2.4, 6.8], [0.8, 6.8]], finSide: [[2.4, 0.7], [6.0, 0.7], [6.7, 3.8], [5.5, 3.8]]},
     };
 
@@ -563,15 +567,19 @@
             out.ailerons.push({pivot: h, side: s});
             void tip;
         });
-        [-1, 1].forEach(s => {
-            const pts = def.stab.map(([x, z]) => [x * s, z]);
-            const geo = wing(s > 0 ? pts : pts.slice().reverse(), 0.18, {tip: 0.4, root: def.stab[0][0] * s, span: Math.abs(def.stab[1][0] - def.stab[0][0])});
-            const st = mesh(geo, body);
-            const pz = (def.stab[0][1] + def.stab[3][1]) / 2;
-            const h = hinge(st, 0, 0, pz);
-            g.add(h);
-            out.elevators.push(h);
-        });
+        for (const key of ["stab", "canard"]) {
+            const pl = def[key];
+            if (!pl) continue;
+            [-1, 1].forEach(s => {
+                const pts = pl.map(([x, z]) => [x * s, z]);
+                const geo = wing(s > 0 ? pts : pts.slice().reverse(), key === "canard" ? 0.12 : 0.18, {tip: 0.4, root: pl[0][0] * s, span: Math.abs(pl[1][0] - pl[0][0])});
+                const st = mesh(geo, body);
+                const pz = (pl[0][1] + pl[3][1]) / 2;
+                const h = hinge(st, 0, key === "canard" ? 0.12 : 0, pz);
+                g.add(h);
+                out.elevators.push(h);
+            });
+        }
         const fins = def.tails === 2 ? [-1, 1] : [0];
         fins.forEach(s => {
             const f = new T.Group();
@@ -761,6 +769,9 @@
         p47: {len: 11, eng: "radial", wing: "ellipse", span: 6.2, blades: 4, chord: 2.7, fat: 1.25},
         i16: {len: 6.2, eng: "radial", wing: "tapered", span: 4.5, blades: 2, chord: 2.0, fat: 1.15},
         cub: {len: 6.9, eng: "radial", wing: "high", span: 5.4, blades: 2, chord: 1.6, small: true},
+        la7: {len: 8.6, eng: "radial", wing: "tapered", span: 4.9, blades: 3, chord: 2.1, bubble: true},
+        p40: {len: 9.7, eng: "inline", wing: "tapered", span: 5.6, blades: 3, chord: 2.4},
+        hellcat: {len: 10.2, eng: "radial", wing: "square", span: 6.4, blades: 3, chord: 2.7, fat: 1.2},
     };
 
     function propWing(kind, span, chord) {

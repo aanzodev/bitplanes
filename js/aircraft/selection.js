@@ -48,6 +48,7 @@
             <div class="${classes}">
                 ${p.special ? '<span class="special-badge">Special</span>' : ""}
                 ${p.exclusive ? '<span class="special-badge exclusive-badge">Exclusive</span>' : ""}
+                ${p.isNew ? '<span class="new-badge">NEW</span>' : ""}
                 <img src="${planeImage(p)}" alt="${p.name}">
                 <strong>${p.name}</strong>
                 <small>${p.desc}</small>
