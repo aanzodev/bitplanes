@@ -8,12 +8,21 @@
             gl_Position = vec4(position.xy, 0.0, 1.0);
         }`;
 
+    // Very bright highlights (a sun glint on canopy glass) can overflow the
+    // half-float buffer to Infinity, and the blur turns that into NaN: black
+    // squares on screen. So every pass clamps what it reads.
+    const SAFE = `
+        vec3 safe(vec3 c) {
+            return max(min(c, vec3(64.0)), vec3(0.0));
+        }`;
+
     const BRIGHT_FRAG = `
         uniform sampler2D tex;
         uniform float threshold;
         varying vec2 vUv;
+        ${SAFE}
         void main() {
-            vec3 c = texture2D(tex, vUv).rgb;
+            vec3 c = safe(texture2D(tex, vUv).rgb);
             float l = max(c.r, max(c.g, c.b));
             float k = clamp((l - threshold) / (threshold * 0.6 + 1e-4), 0.0, 1.0);
             gl_FragColor = vec4(c * k * k, 1.0);
@@ -23,13 +32,14 @@
         uniform sampler2D tex;
         uniform vec2 dir;
         varying vec2 vUv;
+        ${SAFE}
         void main() {
             vec3 c = texture2D(tex, vUv).rgb * 0.2270270270;
             c += texture2D(tex, vUv + dir * 1.3846153846).rgb * 0.3162162162;
             c += texture2D(tex, vUv - dir * 1.3846153846).rgb * 0.3162162162;
             c += texture2D(tex, vUv + dir * 3.2307692308).rgb * 0.0702702703;
             c += texture2D(tex, vUv - dir * 3.2307692308).rgb * 0.0702702703;
-            gl_FragColor = vec4(c, 1.0);
+            gl_FragColor = vec4(safe(c), 1.0);
         }`;
 
     const FINAL_FRAG = `
@@ -40,6 +50,7 @@
         vec3 aces(vec3 x) {
             return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
         }
+        ${SAFE}
         float rand(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main() {
             vec2 d = vUv - 0.5;
@@ -49,7 +60,7 @@
             c.r = texture2D(scene, vUv + off).r;
             c.g = texture2D(scene, vUv).g;
             c.b = texture2D(scene, vUv - off).b;
-            c += (texture2D(bloom1, vUv).rgb * 0.6 + texture2D(bloom2, vUv).rgb * 0.9) * bloomStrength;
+            c = safe(c) + (safe(texture2D(bloom1, vUv).rgb) * 0.6 + safe(texture2D(bloom2, vUv).rgb) * 0.9) * bloomStrength;
             c = aces(c * exposure);
             float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
             c = mix(vec3(l), c, 0.96);

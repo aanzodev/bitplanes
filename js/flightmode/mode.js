@@ -9,7 +9,8 @@
     const SKILL = {easy: [0.3, 0.5], normal: [0.5, 0.72], hard: [0.72, 0.9], ace: [0.88, 1]};
     const HEAVY = ["mg151", "type99", "shvak", "hispano", "gsh23", "gsh301", "m61", "gau22", "gau8"];
 
-    let fight = null;
+    let fight = null, joining = false;
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
 
     function loadThree() {
@@ -114,10 +115,88 @@
     }
 
     function open(kind) {
-        if (fight) return;
+        if (fight || joining) return;
         const a = access();
         if (!a.ok) return showLocked(a);
+        if (kind === "online") return openOnline();
         start(kind === "race" ? Object.assign(D.pickSetup(), {mode: "race", size: 0}) : D.pickSetup());
+    }
+
+    async function openOnline() {
+        if (!D.skyConnect) return;
+        joining = true;
+        status("Finding an online sky…");
+        const shop = window.BitMarket, sel = shop.selected(), S = window.BitCustomization;
+        const setup = D.pickSetup();
+        let conn;
+        try {
+            conn = await D.skyConnect({map: setup.map, weather: setup.sky, name: cleanName(), plane: sel.id, color: shop.colorOf(sel),
+                pattern: shop.patternOf(sel) || "", pilot: S ? S.selected().id : ""});
+        } catch (e) {
+            joining = false;
+            return status(e.message);
+        }
+        joining = false;
+        start(Object.assign(setup, {mode: "online", size: 0, map: conn.map || setup.map, sky: conn.weather || setup.sky, conn}));
+    }
+
+    function netHooks() {
+        return {
+            add(id, info) {
+                const g = fight, shop = window.BitMarket;
+                const def = shop.planes.find(p => p.id === info.plane) || shop.planes[0];
+                const e = makePlane(g.scene, def, info.color || def.color, info.name || "Pilot", {pattern: info.pattern || ""});
+                const S = window.BitCustomization, skin = S && S.list.find(x => x.id === info.pilot);
+                e.setPilot(skin || null);
+                e.hide();
+                g.others.push(e);
+                g.planes.push(e);
+                g.hud.feed(`<span class="fm-n red">${esc(e.name)}</span> joined the sky`);
+                return e;
+            },
+            remove(p) {
+                const g = fight;
+                if (!g) return;
+                p.hide();
+                g.scene.remove(p.mesh);
+                g.others = g.others.filter(x => x !== p);
+                g.planes = g.planes.filter(x => x !== p);
+                if (g.lock.target === p) [g.lock.target, g.lock.progress] = [null, 0];
+                if (g.killcam && g.killcam.target === p) g.killcam = null;
+                g.hud.feed(`<span class="fm-n red">${esc(p.name)}</span> left the sky`);
+            },
+            canRespawn: p => !p.diedAt || performance.now() - p.diedAt > 1200,
+            respawn(p, pos) {
+                p.spawn(pos, pos.clone().add(new fight.THREE.Vector3(0, 0, -1)));
+            },
+            event(p, e) {
+                const g = fight;
+                if (!g || typeof e.ev !== "string") return;
+                const who = id => (id && id === g.net.id ? g.player : g.net.byId(id));
+                if (e.ev === "m" && p.alive) {
+                    p.missiles = Math.max(1, p.missiles);
+                    launch(p, who(e.tg));
+                } else if (e.ev === "fl" && p.alive) {
+                    p.flares = Math.max(1, p.flares);
+                    dropFlares(p);
+                } else if (e.ev === "hit" && g.player.alive && p.alive) {
+                    onHit(p, g.player, Math.max(0, Math.min(80, Number(e.dmg) || 0)), e.k === "missile" ? "missile" : "gun", null, true);
+                } else if (e.ev === "lk" && g.player.alive) {
+                    g.player.lockedBy = p;
+                    g.player.lockedAt = g.time;
+                } else if (e.ev === "dead" && p.alive) {
+                    p.diedAt = performance.now();
+                    destroy(p, who(e.by), ["gun", "missile", "crash", "collision", "eject"].includes(e.how) ? e.how : "crash", who(e.col) || undefined);
+                }
+            },
+            lost() {
+                const g = fight;
+                if (!g) return;
+                for (const p of g.planes.filter(x => x.remote)) this.remove(p);
+                g.net = null;
+                g.hud.message("<b>Lost the connection to the online sky.</b><br>You can keep flying here alone, or leave from the menu (Esc) and join again.", 8000);
+            },
+        };
     }
 
     async function start(setup) {
@@ -223,6 +302,14 @@
             root.appendChild(g.raceEl);
         }
         planes.forEach(p => spawn(p));
+        if (setup.mode === "online" && setup.conn && D.makeSkyLink) {
+            g.online = true;
+            Object.assign(g.match, {goal: Infinity, timeLeft: Infinity});
+            root.classList.add("fm-online");
+            const conn = setup.conn;
+            delete setup.conn;
+            g.net = D.makeSkyLink(THREE, conn, netHooks());
+        }
 
         const st = stats();
         if (st) {
@@ -250,7 +337,10 @@
         g.offSettings = window.BitSettings && window.BitSettings.onChange(applySettings);
         applySettings();
         loading.remove();
-        if (g.race) hud.message(`<b>Ring Race · ${world.theme.name}</b><br>Fly through all ${g.race.count} rings as fast as you can. Follow the yellow ring and its light beam.<br><small>Esc pauses · ${keyName("camera")} cockpit view</small>`, 6000);
+        if (g.online) {
+            const n = g.net.count();
+            hud.message(`<b>Online Sky · ${world.theme.name}</b><br>${n ? `${n} other pilot${n > 1 ? "s are" : " is"} flying here.` : "You're the first pilot here. Others join as they come in."} Free-for-all, no time limit.<br><small>Esc opens the menu (the sky keeps going) · ${keyName("camera")} cockpit view</small>`, 7000);
+        } else if (g.race) hud.message(`<b>Ring Race · ${world.theme.name}</b><br>Fly through all ${g.race.count} rings as fast as you can. Follow the yellow ring and its light beam.<br><small>Esc pauses · ${keyName("camera")} cockpit view</small>`, 6000);
         else hud.message(`<b>${world.theme.name}</b><br>${teams ? `You fly for the <span class="fm-blue-t">blue team</span>. First to ${g.match.goal} eliminations wins.` : `Open Flight: first to ${g.match.goal} eliminations.`}<br><small>Esc pauses · ${keyName("camera")} cockpit view · ${setting("dfMouse") ? "click to fly with the mouse" : "keys to fly"}</small>`, 6000);
         loop();
     }
@@ -394,9 +484,20 @@
     }
 
 
-    function onHit(by, target, dmg, kind, at) {
+    function onHit(by, target, dmg, kind, at, fromNet) {
         const g = fight;
         if (!target.alive || g.match.over) return;
+        if (g.online && !fromNet) {
+            // Online, every pilot counts their own hits on others and is told about hits on them.
+            if (by !== g.player || !target.remote) return;
+            if (g.net) g.net.event({ev: "hit", to: target.netId, dmg: Math.round(dmg * 10) / 10, k: kind});
+            g.hud.hit();
+            g.audio.hitTick();
+            const st = stats();
+            if (st && kind === "gun") st.hits++;
+            if (kind === "missile") g.hud.ribbon(0, "Missile hit");
+            return;
+        }
         if (by && by.team && by.team === target.team) return;
         target.health -= dmg;
         target.lastHitBy = by;
@@ -443,6 +544,7 @@
         const g = fight;
         if (!plane.alive) return;
         const T = g.THREE;
+        if (g.online && plane === g.player && g.net) g.net.event({ev: "dead", by: (by && by.netId) || null, how, col: (collidedWith && collidedWith.netId) || null});
         g.combat.breakUp(plane);
         if (how !== "eject") spawnChute(plane, plane.pos.clone().add(new T.Vector3(0, 6, 0)), plane.velocity.multiplyScalar(0.3));
         plane.hide();
@@ -505,7 +607,7 @@
                 ? `<small>Shot down by</small><b class="fm-n ${killer.team || "red"}">${killer.name}</b><span>${killer.label} · ${dist} m · ${Math.max(0, Math.ceil(100 * killer.health / killer.maxHealth))}% health left</span><em class="fm-respawn"></em>`
                 : `<b>${how === "eject" ? "You ejected" : collidedWith ? `You collided with ${collidedWith.name}` : "You crashed"}</b><em class="fm-respawn"></em>`);
         }
-        g.respawnAt.set(plane, g.time + (plane === g.player ? PLAYER_RESPAWN : AI_RESPAWN));
+        if (!plane.remote) g.respawnAt.set(plane, g.time + (plane === g.player ? PLAYER_RESPAWN : AI_RESPAWN));
         checkEnd();
     }
 
@@ -577,6 +679,10 @@
             if (L.progress >= 1) {
                 c.lockedBy = p;
                 c.lockedAt = g.time;
+                if (c.remote && g.net && g.time - (L.sentAt || -9) > 0.25) {
+                    L.sentAt = g.time;
+                    g.net.event({ev: "lk", to: c.netId});
+                }
             }
         }
     }
@@ -584,6 +690,7 @@
     function launch(plane, target) {
         const g = fight;
         g.combat.launch(plane, target);
+        if (g.online && plane === g.player && g.net) g.net.event({ev: "m", tg: (target && target.netId) || null});
         plane.missiles--;
         if (plane.missiles <= 0 && !plane.missileReloadAt) plane.missileReloadAt = g.time + (plane.isPlayer ? 12 * (plane.stats.missileReload || 1) : 20);
         g.audio.missileLaunch(plane.pos, plane === g.player);
@@ -604,6 +711,7 @@
         if (!plane.alive || plane.flares <= 0) return;
         plane.flares--;
         g.combat.dropFlares(plane, plane.isPlayer ? 0.85 : 0.65);
+        if (g.online && plane === g.player && g.net) g.net.event({ev: "fl"});
         g.audio.flares(plane.pos, plane === g.player);
         if (plane.flares <= 0 && !plane.flareReloadAt) plane.flareReloadAt = g.time + 14;
     }
@@ -744,7 +852,7 @@
         const now = performance.now();
         const dt = Math.min(0.05, (now - g.last) / 1000);
         g.last = now;
-        if (!g.paused) step(dt);
+        if (!g.paused || g.online) step(dt);
         render(dt);
         frameRate((now - (g.frameAt || now)) / 1000);
         g.frameAt = now;
@@ -845,11 +953,11 @@
             if (pl.missileReloadAt && g.time >= pl.missileReloadAt) [pl.missiles, pl.missileReloadAt] = [pl.maxMissiles, 0];
             if (pl.flareReloadAt && g.time >= pl.flareReloadAt) [pl.flares, pl.flareReloadAt] = [pl.maxFlares, 0];
             if (pl.reloadAt && g.time >= pl.reloadAt) [pl.ammo, pl.reloadAt] = [pl.maxAmmo, 0];
-            if (pl.alive && pl.burning) {
+            if (pl.alive && pl.burning && !pl.remote) {
                 pl.health -= pl.maxHealth * 0.012 * dt;
                 if (pl.health <= 0) destroy(pl, pl.lastHitBy, "gun");
             }
-            if (pl.alive && !pl.isPlayer && g.time - (pl.lastHitAt || -99) > 10 && pl.health < pl.maxHealth) {
+            if (pl.alive && !pl.isPlayer && !pl.remote && g.time - (pl.lastHitAt || -99) > 10 && pl.health < pl.maxHealth) {
                 pl.health = Math.min(pl.maxHealth, pl.health + pl.maxHealth * 0.04 * dt);
                 if (pl.health > pl.maxHealth * 0.25) pl.burning = false;
             }
@@ -879,23 +987,36 @@
         };
         if (!m.over) for (const e of g.others) {
             if (!e.alive) continue;
+            if (e.remote) {
+                e.ammo = e.maxAmmo;
+                e.reloadAt = 0;
+                if (e.net.fire) shoot(e, dt);
+                else e.gunT = (e.gunT || 0) - dt;
+                continue;
+            }
             e.pilot.think(dt, ctx);
             if (e.pilot.wantFire) shoot(e, dt);
             else e.gunT = (e.gunT || 0) - dt;
         }
         for (const plane of g.planes) {
-            if (plane.update(dt, g.world) === "crash") {
+            if (plane.update(dt, g.world) === "crash" && !plane.remote) {
                 const by = plane.lastHitBy && g.time - (plane.lastHitAt || 0) < 6 ? plane.lastHitBy : null;
                 destroy(plane, by, by ? "gun" : "crash");
             }
         }
         for (let a = 0; a < g.planes.length; a++) for (let b = a + 1; b < g.planes.length; b++) {
             const A = g.planes[a], B = g.planes[b];
+            if (g.online && A !== p && B !== p) continue;
             if (A.alive && B.alive && A.pos.distanceTo(B.pos) < (A.radius * A.scale + B.radius * B.scale) * 0.55) {
+                if (g.online) {
+                    destroy(p, null, "collision", A === p ? B : A);
+                    continue;
+                }
                 destroy(A, null, "collision", B);
                 destroy(B, null, "collision", A);
             }
         }
+        if (g.net) g.net.update(dt, p, p.alive && h("fire") && !p.reloadAt && p.ammo > 0);
         g.combat.update(dt, g.planes, g.camera);
         updateChutes(dt);
         for (const [plane, t] of g.respawnAt) {
@@ -1015,7 +1136,7 @@
     function scoreTeams() {
         const g = fight;
         const row = x => ({name: x === g.player ? x.name + " (you)" : x.name, label: x.label, kills: x.kills, deaths: x.deaths, score: x.score, isPlayer: x === g.player});
-        if (!g.match.teams) return [{name: "Open Flight", list: g.planes.map(row)}];
+        if (!g.match.teams) return [{name: g.online ? "Online Sky" : "Open Flight", list: g.planes.map(row)}];
         return [{name: `Blue · ${g.match.blue}`, list: g.planes.filter(x => x.team === "blue").map(row)},
             {name: `Red · ${g.match.red}`, list: g.planes.filter(x => x.team === "red").map(row)}];
     }
@@ -1036,6 +1157,8 @@
         const g = fight;
         if (!g) return;
         cancelAnimationFrame(g.raf);
+        if (g.net) g.net.close();
+        if (g.online && window.BitProgress && g.player.score > 0) window.BitProgress.addXp(g.player.score);
         window.removeEventListener("keydown", g.onKey, true);
         window.removeEventListener("keyup", g.onKey, true);
         window.removeEventListener("mousedown", g.onMouse, true);
@@ -1063,10 +1186,10 @@
             const form = ev.target;
             if (!form || form.id !== "activity") return;
             const mode = form.querySelector('input[name="mode"]:checked');
-            if (!mode || (mode.value !== "flightmode" && mode.value !== "flightrace")) return;
+            if (!mode || !["flightmode", "flightrace", "flightonline"].includes(mode.value)) return;
             ev.preventDefault();
             ev.stopImmediatePropagation();
-            open(mode.value === "flightrace" ? "race" : "");
+            open({flightrace: "race", flightonline: "online"}[mode.value] || "");
         }, true);
     }
 

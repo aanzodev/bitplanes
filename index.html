@@ -90,16 +90,19 @@
                 <p class="online-status"></p>
                 <div class="activity-modes" hidden>
                     <div>
+                        <label title="3D flights over real terrain (beta)."><input type="radio" name="mode" value="flightmode"> 3D Flight Mode (Beta)</label>
+                    </div>
+                    <div>
+                        <label title="Time trial through 12 rings over real terrain (beta)."><input type="radio" name="mode" value="flightrace"> 3D Ring Race (Beta)</label>
+                    </div>
+                    <div>
                         <label title="Free-for-all combat."><input type="radio" name="mode" value="combat" checked> Combat Mode</label>
                     </div>
                     <div>
                         <label title="Play with real people online: 10 minute sessions, top 5 rankings."><input type="radio" name="mode" value="multiplayer"> Online Multiplayer</label>
                     </div>
                     <div>
-                        <label title="3D flights over real terrain (beta)."><input type="radio" name="mode" value="flightmode"> 3D Flight Mode (Beta)</label>
-                    </div>
-                    <div>
-                        <label title="Time trial through 12 rings over real terrain (beta)."><input type="radio" name="mode" value="flightrace"> 3D Ring Race (Beta)</label>
+                        <label title="3D flights with real pilots online (new)."><input type="radio" name="mode" value="flightonline"> 3D Flight Mode Online (New)</label>
                     </div>
                 </div>
             </div>
@@ -246,6 +249,7 @@
 <script src="js/online/lobby.js"></script>
 <script src="js/social.js"></script>
 <script src="js/account.js"></script>
+<script src="js/modepicker.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/flightmode/maps.js"></script>
 <script src="js/flightmode/erosion.js"></script>
@@ -261,6 +265,7 @@
 <script src="js/flightmode/hud.js"></script>
 <script src="js/flightmode/session.js"></script>
 <script src="js/flightmode/race.js"></script>
+<script src="js/flightmode/online.js"></script>
 <script src="js/flightmode/mode.js"></script>
 <script src="js/engine/registry.js"></script>
 <script src="js/engine/00-vector.js"></script>
