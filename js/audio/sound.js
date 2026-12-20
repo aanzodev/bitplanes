@@ -167,6 +167,8 @@
     GUNS.mg131 = {name: "MG 131 13 mm", crack: [1700, 1.3], body: 2300, thump: [140, 62], dur: 0.1, vol: 0.62, rof: 15};
     GUNS.type97 = {name: "Type 97 7.7 mm", crack: [2700, 1.5], body: 3300, thump: [210, 95], dur: 0.06, vol: 0.45, click: true, rof: 15};
     GUNS.ubs = {name: "Berezin UBS 12.7 mm", crack: [1600, 1.3], body: 2200, thump: [135, 58], dur: 0.1, vol: 0.64, rof: 17};
+    GUNS.defa554 = {name: "DEFA 554 30 mm", crack: [760, 1.0], body: 1250, thump: [74, 34], dur: 0.19, vol: 0.86, rof: 30};
+    GUNS.bk27 = {name: "Mauser BK-27 27 mm", crack: [820, 1.05], body: 1350, thump: [80, 37], dur: 0.17, vol: 0.84, rof: 28};
     GUNS.mg = GUNS.vickers;
     GUNS.cannon = GUNS.m61;
     GUNS.brrt = GUNS.gau8;

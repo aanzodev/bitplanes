@@ -74,9 +74,73 @@
     }
 
     function glassMat() {
-        return D.pbr
-            ? new T.MeshStandardMaterial({color: 0x2a3a48, roughness: 0.04, metalness: 0.95, transparent: true, opacity: 0.82, envMapIntensity: 2})
-            : new T.MeshPhongMaterial({color: 0x6fa8c8, shininess: 90, transparent: true, opacity: 0.75});
+        const key = "glass|" + (D.pbr ? 1 : 0);
+        if (matCache.has(key)) return matCache.get(key);
+        const m = D.pbr
+            ? new T.MeshPhysicalMaterial({color: 0x26394a, roughness: 0.03, metalness: 0.15, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.02,
+                envMapIntensity: 3.2, depthWrite: false, side: T.DoubleSide})
+            : new T.MeshPhongMaterial({color: 0x6fa8c8, shininess: 120, specular: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false});
+        matCache.set(key, m);
+        return m;
+    }
+
+    const FLAME_VERT = `
+        varying vec2 vUv;
+        varying float vEdge;
+        void main() {
+            vUv = uv;
+            vec3 n = normalize(normalMatrix * normal);
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vEdge = abs(dot(n, normalize(-mv.xyz)));
+            gl_Position = projectionMatrix * mv;
+        }`;
+    const FLAME_FRAG = `
+        uniform float time, power, seed, gain;
+        varying vec2 vUv;
+        varying float vEdge;
+        void main() {
+            float v = vUv.y;
+            float flick = 0.85 + 0.15 * sin(time * 47.0 + seed * 9.0) * sin(time * 31.0 + v * 12.0);
+            float diamonds = pow(0.5 + 0.5 * cos(v * 6.2831 * 4.0 - 0.6), 6.0) * smoothstep(0.75, 0.05, v) * power;
+            float core = pow(vEdge, 1.6) * smoothstep(1.0, 0.0, v);
+            vec3 hot = vec3(0.75, 0.85, 1.0), mid = vec3(1.0, 0.62, 0.22), cool = vec3(0.9, 0.25, 0.05);
+            vec3 c = mix(hot, mid, smoothstep(0.0, 0.35, v));
+            c = mix(c, cool, smoothstep(0.35, 0.9, v));
+            float a = (core * (0.35 + 0.65 * power) + diamonds * 0.9) * flick * smoothstep(0.0, 0.06, v + 0.02);
+            gl_FragColor = vec4((c * a * (0.55 + 0.75 * power) + vec3(1.0, 0.9, 0.75) * diamonds * 0.7) * gain, a);
+        }`;
+
+    function flameMat() {
+        return new T.ShaderMaterial({uniforms: {time: {value: 0}, power: {value: 0}, seed: {value: Math.random()}, gain: {value: D.pbr ? 1.4 : 0.8}},
+            vertexShader: FLAME_VERT, fragmentShader: FLAME_FRAG, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide});
+    }
+
+    let discTex = null;
+    function propDiscTexture() {
+        if (discTex) return discTex;
+        const c = document.createElement("canvas");
+        c.width = c.height = 256;
+        const x = c.getContext("2d");
+        const g = x.createRadialGradient(128, 128, 12, 128, 128, 128);
+        g.addColorStop(0, "rgba(30,30,30,0.0)");
+        g.addColorStop(0.18, "rgba(30,30,30,0.55)");
+        g.addColorStop(0.85, "rgba(30,30,30,0.32)");
+        g.addColorStop(0.93, "rgba(240,190,50,0.55)");
+        g.addColorStop(1, "rgba(240,190,50,0.0)");
+        x.fillStyle = g;
+        x.fillRect(0, 0, 256, 256);
+        x.globalCompositeOperation = "destination-out";
+        for (let i = 0; i < 90; i++) {
+            const a = Math.random() * Math.PI * 2;
+            x.strokeStyle = `rgba(0,0,0,${0.05 + Math.random() * 0.1})`;
+            x.lineWidth = 1 + Math.random() * 2;
+            x.beginPath();
+            x.arc(128, 128, 30 + Math.random() * 95, a, a + 0.4 + Math.random());
+            x.stroke();
+        }
+        discTex = new T.CanvasTexture(c);
+        discTex.encoding = T.sRGBEncoding;
+        return discTex;
     }
 
     function glowMat(hex, k = 1) {
@@ -345,11 +409,22 @@
         hot.rotation.y = Math.PI;
         g.add(hot);
         out.glows.push(hot);
-        const f = new T.Mesh(new T.ConeGeometry(r * 0.75, 3, 12, 1, true), glowMat(0xffa040));
-        f.material.opacity = 0.8;
+        for (let k = 0; k < 14; k++) {
+            const a = k / 14 * Math.PI * 2;
+            const petal = mesh(new T.BoxGeometry(r * 0.32, 0.035, len * 0.45), metal, Math.cos(a) * r * 0.93, Math.sin(a) * r * 0.93, len * 0.78);
+            petal.rotation.z = a + Math.PI / 2;
+            petal.rotation.x = 0.05;
+            g.add(petal);
+        }
+        const ring = new T.Mesh(new T.TorusGeometry(r * 1.03, 0.04, 6, 24), plain(0x2a2826, 0.4, 0.9));
+        ring.position.z = len * 0.55;
+        g.add(ring);
+        const fg = new T.CylinderGeometry(r * 0.12, r * 0.78, 3, 20, 1, true);
+        const f = new T.Mesh(fg, flameMat());
         f.rotation.x = Math.PI / 2;
         f.position.z = len + 1.5;
         f.userData.z = len;
+        f.renderOrder = 4;
         g.add(f);
         out.burners.push(f);
         return g;
@@ -386,7 +461,7 @@
             b.rotation.z = (i * Math.PI * 2) / blades;
             p.add(b);
         }
-        const disc = new T.Mesh(new T.CircleGeometry(r, 32), new T.MeshBasicMaterial({color: 0x222222, transparent: true, opacity: 0.1, side: T.DoubleSide, depthWrite: false}));
+        const disc = new T.Mesh(new T.CircleGeometry(r, 48), new T.MeshBasicMaterial({map: propDiscTexture(), transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false}));
         p.add(disc);
         p.position.set(x, y, z);
         out.props.push(p);
@@ -394,9 +469,21 @@
     }
 
     function wheel(r, x, y, z) {
-        const g = new T.CylinderGeometry(r, r, r * 0.6, 14);
-        g.rotateZ(Math.PI / 2);
-        return mesh(g, plain(0x1a1a1a, 0.9, 0), x, y, z);
+        const g = new T.Group();
+        const tire = new T.Mesh(new T.TorusGeometry(r * 0.72, r * 0.3, 10, 24), plain(0x161616, 0.92, 0));
+        tire.rotation.y = Math.PI / 2;
+        g.add(tire);
+        const hub = cyl(r * 0.5, r * 0.5, r * 0.46, plain(0x9aa0a6, 0.35, 0.85), 18);
+        hub.rotation.z = Math.PI / 2;
+        g.add(hub);
+        [-1, 1].forEach(s => {
+            const cap = cyl(r * 0.2, r * 0.26, r * 0.08, plain(0x5f646a, 0.3, 0.9), 14);
+            cap.rotation.z = Math.PI / 2;
+            cap.position.x = s * r * 0.26;
+            g.add(cap);
+        });
+        g.position.set(x, y, z);
+        return g;
     }
 
 
@@ -407,6 +494,10 @@
         su27: {nose: -11, tail: 9.4, w: 1.3, chine: 2.2, wingR: [[1.2, -5.5], [2.0, -2.2], [7.4, 3.2], [7.4, 4.3], [2.0, 4.6]], tails: 2, cant: 0.06, engines: 2, spread: 1.55, pods: true, intake: "under", stab: [[2.0, 6.6], [4.6, 8.8], [4.6, 9.6], [2.0, 9.6]], finSide: [[4.8, 0.7], [8.4, 0.7], [9.1, 4.4], [7.3, 4.4]], finX: 1.8},
         mig29: {nose: -9.6, tail: 8.2, w: 1.25, chine: 2.2, wingR: [[1.1, -4.6], [1.9, -1.8], [6.0, 2.6], [6.0, 3.6], [1.9, 3.9]], tails: 2, cant: 0.1, engines: 2, spread: 1.4, pods: true, intake: "under", stab: [[1.8, 5.6], [4.0, 7.6], [4.0, 8.3], [1.8, 8.3]], finSide: [[4.0, 0.6], [7.2, 0.6], [7.8, 3.8], [6.2, 3.8]], finX: 1.6},
         f16: {nose: -8.6, tail: 7.0, w: 1.15, chine: 2.3, wingR: [[0.9, -3.6], [1.3, -1.2], [5.0, 2.4], [5.0, 3.2], [1.3, 3.4]], tails: 1, cant: 0, engines: 1, intake: "chin", stab: [[0.9, 4.6], [3.0, 6.3], [3.0, 7.0], [0.9, 7.0]], finSide: [[2.6, 0.8], [6.2, 0.8], [6.9, 4.2], [5.4, 4.2]], bubble: true},
+        mirage2000: {nose: -8.0, tail: 6.5, w: 1.0, chine: 2.2, wingR: [[0.9, -2.8], [4.5, 4.0], [4.5, 4.6], [0.9, 5.0]], tails: 1, cant: 0, engines: 1, intake: "box", stab: null, finSide: [[2.2, 0.7], [6.0, 0.7], [6.5, 3.6], [5.3, 3.6]], bubble: true},
+        typhoon: {nose: -9.2, tail: 7.0, w: 1.15, chine: 2.4, wingR: [[1.0, -1.6], [5.4, 4.2], [5.4, 4.8], [1.0, 5.2]], canard: [[0.7, -5.4], [2.3, -4.3], [2.3, -3.9], [0.7, -3.9]], tails: 1, cant: 0, engines: 2, spread: 0.55, intake: "chin", stab: null, finSide: [[2.6, 0.8], [6.4, 0.8], [7.0, 4.0], [5.6, 4.0]]},
+        f14: {nose: -11, tail: 9, w: 1.5, chine: 2.6, wingR: [[1.8, -1.5], [3.2, 0.2], [9.2, 3.8], [9.2, 4.6], [3.0, 4.4]], tails: 2, cant: 0.06, engines: 2, spread: 1.3, pods: true, intake: "under", stab: [[1.6, 6.0], [4.6, 8.2], [4.6, 9.0], [1.6, 9.0]], finSide: [[4.6, 0.7], [8.4, 0.7], [9.0, 4.2], [7.3, 4.2]], finX: 1.3},
+        fa18: {nose: -9.6, tail: 7.8, w: 1.25, chine: 2.4, wingR: [[1.0, -4.2], [1.6, -1.0], [6.0, 2.2], [6.0, 3.2], [1.6, 3.6]], tails: 2, cant: 0.35, engines: 2, spread: 0.75, intake: "box", stab: [[1.2, 5.2], [3.6, 7.0], [3.6, 7.8], [1.2, 7.8]], finSide: [[2.8, 0.7], [5.6, 0.7], [6.3, 3.4], [5.0, 3.4]], finX: 1.05},
         mig21: {nose: -8.4, tail: 6.8, w: 0.95, chine: 2.0, wingR: [[0.9, -1.0], [4.1, 3.8], [4.1, 4.2], [0.9, 4.3]], tails: 1, cant: 0, engines: 1, intake: "nose", stab: [[0.8, 5.0], [2.4, 6.4], [2.4, 6.8], [0.8, 6.8]], finSide: [[2.4, 0.7], [6.0, 0.7], [6.7, 3.8], [5.5, 3.8]]},
     };
 
@@ -476,15 +567,19 @@
             out.ailerons.push({pivot: h, side: s});
             void tip;
         });
-        [-1, 1].forEach(s => {
-            const pts = def.stab.map(([x, z]) => [x * s, z]);
-            const geo = wing(s > 0 ? pts : pts.slice().reverse(), 0.18, {tip: 0.4, root: def.stab[0][0] * s, span: Math.abs(def.stab[1][0] - def.stab[0][0])});
-            const st = mesh(geo, body);
-            const pz = (def.stab[0][1] + def.stab[3][1]) / 2;
-            const h = hinge(st, 0, 0, pz);
-            g.add(h);
-            out.elevators.push(h);
-        });
+        for (const key of ["stab", "canard"]) {
+            const pl = def[key];
+            if (!pl) continue;
+            [-1, 1].forEach(s => {
+                const pts = pl.map(([x, z]) => [x * s, z]);
+                const geo = wing(s > 0 ? pts : pts.slice().reverse(), key === "canard" ? 0.12 : 0.18, {tip: 0.4, root: pl[0][0] * s, span: Math.abs(pl[1][0] - pl[0][0])});
+                const st = mesh(geo, body);
+                const pz = (pl[0][1] + pl[3][1]) / 2;
+                const h = hinge(st, 0, key === "canard" ? 0.12 : 0, pz);
+                g.add(h);
+                out.elevators.push(h);
+            });
+        }
         const fins = def.tails === 2 ? [-1, 1] : [0];
         fins.forEach(s => {
             const f = new T.Group();
@@ -512,6 +607,33 @@
         ], 20), glassMat());
         g.add(canopy);
         out.canopy = canopy;
+        const frameMat = plain(0x1d2024, 0.5, 0.5);
+        const sill = new T.Mesh(new T.TorusGeometry(1, 0.025, 6, 40), frameMat);
+        sill.scale.set(0.5, (def.bubble ? 1.9 : 2.1), 1);
+        sill.rotation.x = Math.PI / 2;
+        sill.position.set(0, 0.8, cz + (def.bubble ? 0.25 : 0.45));
+        g.add(sill);
+        if (!def.bubble) {
+            const bow = new T.Mesh(new T.TorusGeometry(0.5, 0.03, 6, 20, Math.PI), frameMat);
+            bow.scale.set(1, 1.05, 1);
+            bow.position.set(0, 0.79, cz - 0.75);
+            g.add(bow);
+        }
+        const bow2 = new T.Mesh(new T.TorusGeometry(0.52, 0.035, 6, 20, Math.PI), frameMat);
+        bow2.position.set(0, 0.79, cz + 1.25);
+        g.add(bow2);
+        const pitot = cyl(0.018, 0.03, 1.1, plain(0x8a8f96, 0.3, 0.9), 8);
+        pitot.position.set(0, def.intake === "nose" ? 0.42 : -0.08, L0 - 0.45);
+        g.add(pitot);
+        [[0.74, 1.6, 0.3], [-0.52, -2.5, 0.22], [-0.5, 3.2, 0.18]].forEach(([y, z, h]) => {
+            const blade = mesh(new T.BoxGeometry(0.03, h, 0.32), plain(0x2a2e33, 0.6, 0.3), 0, y + Math.sign(y) * h / 2, z);
+            blade.rotation.x = Math.sign(y) * 0.25;
+            g.add(blade);
+        });
+        [-1, 1].forEach(s => {
+            const strip = mesh(new T.BoxGeometry(0.04, 0.3, 0.02), glowMat(0x9dff7a, 0.9), s * w * 0.98, 0.35, -1.5);
+            g.add(strip);
+        });
         out.helmetPos = [0, 0.98, cz + 0.4];
         out.eye = [0, 1.3, cz + 0.3];
         g.add(mesh(new T.BoxGeometry(0.42, 0.5, 0.18), black, 0, 0.98, cz + 0.85));
@@ -647,6 +769,9 @@
         p47: {len: 11, eng: "radial", wing: "ellipse", span: 6.2, blades: 4, chord: 2.7, fat: 1.25},
         i16: {len: 6.2, eng: "radial", wing: "tapered", span: 4.5, blades: 2, chord: 2.0, fat: 1.15},
         cub: {len: 6.9, eng: "radial", wing: "high", span: 5.4, blades: 2, chord: 1.6, small: true},
+        la7: {len: 8.6, eng: "radial", wing: "tapered", span: 4.9, blades: 3, chord: 2.1, bubble: true},
+        p40: {len: 9.7, eng: "inline", wing: "tapered", span: 5.6, blades: 3, chord: 2.4},
+        hellcat: {len: 10.2, eng: "radial", wing: "square", span: 6.4, blades: 3, chord: 2.7, fat: 1.2},
     };
 
     function propWing(kind, span, chord) {
@@ -803,17 +928,43 @@
             {z: tail, w: 0.05, h: 0.1, y: 0.4, n: 2},
         ], 22), fabric));
         if (def.eng === "rotary" || def.eng === "radial") {
-            const ring = new T.Mesh(new T.TorusGeometry(fw * 0.98, 0.12, 8, 24), def.eng === "rotary" ? metal : dark);
-            ring.position.z = nose;
-            g.add(ring);
-            g.add(mesh(new T.CircleGeometry(fw * 0.95, 20), black, 0, 0, nose + 0.02).rotateY(Math.PI));
-            const cyls = def.eng === "rotary" ? 9 : 7;
-            for (let i = 0; i < cyls; i++) {
-                const a = i / cyls * Math.PI * 2, c = cyl(0.12, 0.14, 0.55, metal, 8);
-                c.rotation.z = a - Math.PI / 2;
-                c.geometry = c.geometry.clone().rotateX(-Math.PI / 2);
-                c.position.set(Math.cos(a) * fw * 0.6, Math.sin(a) * fw * 0.6, nose - (def.eng === "radial" ? 0.15 : -0.05));
-                g.add(c);
+            if (def.eng === "rotary") {
+                const cowlMat = plain(0xb9bec4, 0.38, 0.85);
+                const prof = [new T.Vector2(fw * 0.6, -0.04), new T.Vector2(fw * 0.92, -0.02), new T.Vector2(fw * 1.03, 0.1), new T.Vector2(fw * 1.06, 0.36), new T.Vector2(fw * 1.02, 0.7)];
+                const cg = new T.LatheGeometry(prof, 32);
+                cg.rotateX(Math.PI / 2);
+                const cowl = new T.Mesh(cg, cowlMat);
+                cowl.material = cowlMat.clone();
+                cowl.material.side = T.DoubleSide;
+                cowl.position.z = nose - 0.05;
+                g.add(cowl);
+                g.add(mesh(new T.CircleGeometry(fw * 0.62, 24), black, 0, 0, nose + 0.32).rotateY(Math.PI));
+                for (let i = 0; i < 9; i++) {
+                    const a = i / 9 * Math.PI * 2, c = cyl(0.1, 0.12, 0.22, metal, 8);
+                    c.rotation.z = a - Math.PI / 2;
+                    c.position.set(Math.cos(a) * fw * 0.42, Math.sin(a) * fw * 0.42, nose + 0.2);
+                    g.add(c);
+                    for (let k = 0; k < 3; k++) {
+                        const fin = new T.Mesh(new T.TorusGeometry(0.115, 0.012, 4, 10), metal);
+                        fin.rotation.copy(c.rotation);
+                        fin.rotateX(Math.PI / 2);
+                        fin.position.set(Math.cos(a) * fw * (0.34 + k * 0.07), Math.sin(a) * fw * (0.34 + k * 0.07), nose + 0.2);
+                        g.add(fin);
+                    }
+                }
+                g.add(mesh(new T.SphereGeometry(fw * 0.2, 14, 10), metal, 0, 0, nose + 0.14));
+            } else {
+                const ring = new T.Mesh(new T.TorusGeometry(fw * 0.98, 0.12, 8, 24), dark);
+                ring.position.z = nose;
+                g.add(ring);
+                g.add(mesh(new T.CircleGeometry(fw * 0.95, 20), black, 0, 0, nose + 0.02).rotateY(Math.PI));
+                for (let i = 0; i < 7; i++) {
+                    const a = i / 7 * Math.PI * 2, c = cyl(0.12, 0.14, 0.55, metal, 8);
+                    c.rotation.z = a - Math.PI / 2;
+                    c.geometry = c.geometry.clone().rotateX(-Math.PI / 2);
+                    c.position.set(Math.cos(a) * fw * 0.6, Math.sin(a) * fw * 0.6, nose - 0.15);
+                    g.add(c);
+                }
             }
         } else if (def.eng === "radiator") {
             g.add(mesh(new T.BoxGeometry(fw * 1.7, fw * 1.7, 0.12), black, 0, 0, nose - 0.02));
