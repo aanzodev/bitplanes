@@ -63,6 +63,10 @@ async function page(opts = {}) {
         localStorage.setItem("daily", JSON.stringify({last: new Date().toLocaleDateString("en-CA"), streak: 1}));
         for (const [k, v] of Object.entries(init)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
     }, opts.storage || {});
+    if (opts.now) await ctx.addInitScript(t => {
+        const real = Date.now, off = t - real();
+        Date.now = () => real() + off;
+    }, new Date(opts.now).getTime());
     const p = await ctx.newPage();
     p.errors = [];
     p.on("pageerror", e => p.errors.push(e.message));
@@ -111,8 +115,9 @@ async function run() {
 
     await test("lobby", "every panel opens and closes", async open => {
         const p = await open();
-        for (const sel of [".nav-tab.open-locker", ".nav-tab.open-battlepass", ".nav-tab.open-market", ".nav-tab.open-customization", ".open-challenges",
-            ".lobby-corner .open-statistics", ".lobby-corner .open-leaderboard", ".lobby-corner .open-settings", ".lobby-corner .open-friends-list", ".open-controls"]) {
+        for (const sel of [".nav-tab.open-locker", ".nav-tab.open-battlepass", ".lk-buy .open-market", ".lk-buy .open-customization", ".open-challenges",
+            ".lobby-corner .open-statistics", ".lobby-corner .open-leaderboard", ".lobby-corner .open-settings", ".lobby-corner .open-friends-list", ".open-controls", ".bottom-shop"]) {
+            if (sel.startsWith(".lk-buy")) await p.click(".nav-tab.open-locker");
             await p.click(sel);
             await p.waitForTimeout(150);
             const shown = await p.evaluate(() => [...document.querySelectorAll(".panel-backdrop, .shop")].some(e => !e.hidden));
@@ -127,10 +132,10 @@ async function run() {
         const p = await open();
         const total = await p.evaluate(() => document.querySelectorAll('input[name="mode"]').length);
         const seen = new Set();
-        for (const id of ["flightmode", "flightrace", "combat", "multiplayer", "flightonline"]) {
+        for (const id of ["flightmode", "flightrace", "flightsurvival", "flightfree", "combat", "multiplayer", "flightonline"]) {
             await p.click(".mode-switch");
             const cards = await p.evaluate(() => [...document.querySelectorAll(".mp-card")].map(c => c.dataset.id));
-            check(cards.length === 5, "cards: " + cards);
+            check(cards.length === 7, "cards: " + cards);
             await p.click(`.mp-card[data-id="${id}"]`);
             await p.click(".mp-accept");
             const r = await p.evaluate(() => ({mode: document.querySelector('input[name="mode"]:checked').value, closed: document.querySelector(".mode-picker").hidden}));
@@ -140,7 +145,7 @@ async function run() {
         await p.click(".mode-switch");
         await p.click(".mp-back");
         check(await p.evaluate(() => document.querySelector(".mode-picker").hidden), "Back closes the picker");
-        check(total === 5 && seen.size === total, "modes seen: " + [...seen]);
+        check(total === 7 && seen.size === total, "modes seen: " + [...seen]);
     });
 
     async function oneLine(blockFlightMode) {
@@ -164,7 +169,7 @@ async function run() {
         try {
             const r = await p.evaluate(() => ({failed: document.body.textContent.includes("could not load"), shop: !!window.BitMarket,
                 flightMode: !!(window.BitFlightMode && window.BitFlightMode.open), modes: document.querySelectorAll('input[name="mode"]').length}));
-            check(!r.failed && r.shop && r.flightMode && r.modes === 5 && !p.errors.length, JSON.stringify(r) + p.errors);
+            check(!r.failed && r.shop && r.flightMode && r.modes === 7 && !p.errors.length, JSON.stringify(r) + p.errors);
         } finally {
             await p.context().close();
         }
@@ -480,6 +485,129 @@ async function run() {
             return out;
         });
         check(r.others === 0 && r.count === 12 && r.afterTwo === 2 && r.done && r.best && r.results, JSON.stringify(r));
+    });
+
+    await test("flightmode", "3D Survival: waves grow, clearing one pays, losing 3 lives ends the run", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16")));
+        await p.evaluate(() => (document.querySelector('input[value="flightsurvival"]').checked = true));
+        await p.click(".play-btn");
+        await p.waitForFunction(() => BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state(), sv = g.survival, out = {start: g.others.length};
+            D.advance(4.5);
+            out.wave1 = sv.wave;
+            out.bots1 = g.others.filter(x => x.alive).length;
+            out.red = g.others.every(x => x.team === "red");
+            const coins = BitMarket.state().coins;
+            for (const e of g.others) if (e.alive) D.hit(e, 1e6, g.player);
+            D.advance(0.5);
+            out.paid = BitMarket.state().coins > coins;
+            D.advance(7);
+            out.wave2 = sv.wave;
+            out.bots2 = g.others.filter(x => x.alive).length;
+            for (let i = 0; i < 3 && !g.match.over; i++) {
+                if (!g.player.alive) D.advance(6);
+                D.hit(g.player, 1e6, g.others[0]);
+                D.advance(0.2);
+            }
+            out.lives = sv.lives;
+            D.advance(4);
+            out.over = g.match.over;
+            out.results = !document.querySelector(".fm-results").hidden;
+            out.best = Number(localStorage.getItem("survivalBest"));
+            return out;
+        });
+        check(r.start === 0 && r.wave1 === 1 && r.bots1 === 2 && r.red && r.paid && r.wave2 === 2 && r.bots2 === 3 && r.lives === 0 && r.over && r.results && r.best === 2, JSON.stringify(r));
+    });
+
+    await test("flightmode", "3D Free Flight and photo mode: no enemies, the HUD hides, a picture saves", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16")));
+        await p.evaluate(() => (document.querySelector('input[value="flightfree"]').checked = true));
+        await p.click(".play-btn");
+        await p.waitForFunction(() => BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state();
+            D.advance(2);
+            return {others: g.others.length, free: g.free, over: g.match.over, alive: g.player.alive};
+        });
+        check(r.others === 0 && r.free && !r.over && r.alive, JSON.stringify(r));
+        await p.keyboard.press("KeyP");
+        const photo = await p.evaluate(() => ({on: !!BitFlightMode.state().photo, hud: getComputedStyle(document.querySelector(".fm-hud")).display, bar: !!document.querySelector(".fm-photo-bar")}));
+        check(photo.on && photo.hud === "none" && photo.bar, "photo mode: " + JSON.stringify(photo));
+        const download = p.waitForEvent("download", {timeout: 10000});
+        await p.keyboard.press("Enter");
+        const file = await download;
+        check(/^bitplanes-.*\.png$/.test(file.suggestedFilename()), "file name: " + file.suggestedFilename());
+        await p.keyboard.press("Escape");
+        const back = await p.evaluate(() => ({on: !!BitFlightMode.state().photo, paused: BitFlightMode.state().paused}));
+        check(!back.on && !back.paused, "leaving photo mode: " + JSON.stringify(back));
+    });
+
+    await test("lobby", "item shop: today's deals are discounted, buying gives the item, codes redeem once", async open => {
+        const p = await open({storage: {shop: {coins: 60000, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});
+        await p.click(".bottom-shop");
+        const r = await p.evaluate(() => {
+            const offers = BitItemShop.offers(), again = BitItemShop.offers();
+            const o = offers.find(x => x.kind === "plane"), coins = BitMarket.state().coins;
+            const out = {n: offers.length, same: offers.map(x => x.id).join() === again.map(x => x.id).join(),
+                cheaper: offers.every(x => x.price < x.item.price), cards: document.querySelectorAll(".is-card").length};
+            document.querySelector(`.is-buy[data-buy="${o.id}"]`).click();
+            out.owned = BitMarket.state().owned.includes(o.id);
+            out.paid = coins - BitMarket.state().coins === o.price;
+            out.twice = BitItemShop.buy(o.id);
+            const s = offers.find(x => x.kind === "skin");
+            out.skin = BitItemShop.buy(s.id) && BitCustomization.state().owned.includes(s.id);
+            const c = BitMarket.state().coins;
+            out.code = BitItemShop.redeem("bitplanes").ok && BitMarket.state().coins === c + 1000;
+            out.codeAgain = BitItemShop.redeem("BITPLANES").ok;
+            out.bad = BitItemShop.redeem("NOPE").ok;
+            return out;
+        });
+        check(r.n === 6 && r.same && r.cheaper && r.cards === 6 && r.owned && r.paid && !r.twice && r.skin && r.code && !r.codeAgain && !r.bad, JSON.stringify(r));
+    });
+
+    await test("lobby", "plane mastery: flying and kills level a plane, levels unlock its paints", async open => {
+        const p = await open({storage: {shop: {coins: 0, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});
+        const r = await p.evaluate(() => {
+            const s = BitStatistics.get(), out = {start: BitMastery.info("classic").level, paints: BitMarket.paints.length};
+            s.planeSeconds.classic = 6 * 450;
+            s.planeKills.classic = 20;
+            out.level = BitMastery.info("classic").level;
+            out.mastery = BitMarket.paints.filter(x => x.mastery).map(x => x.name);
+            out.set = BitMarket.setPaint("#cfd6dd") !== false && BitMarket.colorOf(BitMarket.selected()) === "#cfd6dd";
+            return out;
+        });
+        check(r.start === 1 && r.level === 6 && r.mastery.join() === "Bronze Mastery,Silver Mastery" && r.set, JSON.stringify(r));
+        await p.click(".open-locker");
+        await p.click('.lk-tab[data-tab="plane"]');
+        check(await p.evaluate(() => !!document.querySelector(".lk-mlevel")), "no mastery badge in the Locker");
+    });
+
+    await test("lobby", "season 2: starts when season 1 ends, keeps season 1 paints, animated pilots and chrome paints", async open => {
+        const now = await open();
+        const pre = await now.evaluate(() => ({season: BitBattlePass.season.id, next: BitBattlePass.upcoming && BitBattlePass.upcoming.id,
+            sold: BitCustomization.shopList.some(s => s.season === "s2")}));
+        check(pre.season === "s1" && pre.next === "s2" && !pre.sold, "before: " + JSON.stringify(pre));
+        await now.click(".open-battlepass");
+        check(await now.evaluate(() => document.querySelectorAll(".bp-next-item").length === 8), "no Season 2 preview");
+        const p = await open({now: "2027-04-02T12:00:00", storage: {
+            battlePass: {season: "s1", owned: true, xp: 20000, claimed: [1, 2, 3, 4, 5, 6, 7], paintsKept: []},
+            shop: {coins: 6000, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});
+        const r = await p.evaluate(() => {
+            const B = BitBattlePass, out = {season: B.season.id, owned: B.owned(), xp: B.state().xp, keptViolet: B.ownsPaint("#5b2a86"), keptTeal: B.ownsPaint("#0f8b8d")};
+            B.buy();
+            BitProgress.addXp(17000);
+            out.skin = BitCustomization.state().owned.includes("prism");
+            const prism = BitCustomization.get("prism");
+            out.animated = /<animate/.test(atob(BitCustomization.image(prism).split(",")[1]));
+            out.chrome = BitMarket.paints.some(x => x.name === "Mirror Chrome");
+            out.chromeImg = /cmir/.test(atob(window.bitPlaneImage("#c9d1d9", true, "", "").split(",")[1]));
+            out.plainImg = /cmir/.test(atob(window.bitPlaneImage("#ff0000", true, "", "").split(",")[1]));
+            return out;
+        });
+        check(r.season === "s2" && !r.owned && r.xp === 0 && r.keptViolet && r.keptTeal && r.skin && r.animated && r.chrome && r.chromeImg && !r.plainImg, JSON.stringify(r));
     });
 
     await test("lobby", "battle pass: XP fills tiers, unlocking pays out season skins and paints", async open => {

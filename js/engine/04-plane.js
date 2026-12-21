@@ -104,8 +104,41 @@ BitModules[4] = function (M, j, t) {
         return "data:image/svg+xml;base64," + btoa(svg);
     }
 
+    // Chrome paints: a mirror finish with a shine that sweeps along the body.
+    function isChrome(color) {
+        const C = window.BitCatalog && window.BitCatalog.seasonPaints;
+        return !!C && C.some(p => p.finish === "chrome" && p.color.toLowerCase() === String(color).toLowerCase());
+    }
+
+    function withChrome(uri, skin) {
+        const body = BODY[skin] || BODY[""];
+        let svg = atob(uri.split(",")[1]);
+        const defs = `<clipPath id="cbd"><path d="${body.d}"/></clipPath>
+            <linearGradient id="cmir" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".38" stop-color="#fff" stop-opacity=".1"/>
+            <stop offset=".5" stop-color="#000" stop-opacity=".45"/><stop offset=".62" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+            <linearGradient id="cshn" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+        const art = `<g clip-path="url(#cbd)"><path d="${body.d}" fill="url(#cmir)"/>
+            <rect x="-8" y="0" width="5" height="22" fill="url(#cshn)" transform="skewX(-20)"><animate attributeName="x" values="-8;44" dur="2.2s" repeatCount="indefinite"/></rect></g>`;
+        svg = svg.includes("<defs>") ? svg.replace("<defs>", "<defs>" + defs) : svg.replace(/(<svg[^>]*>)/, `$1<defs>${defs}</defs>`);
+        let at = -1;
+        if (skin) {
+            const k = svg.indexOf(`d="${body.d}"`, svg.indexOf("</defs>"));
+            if (k >= 0) at = svg.indexOf("/>", k) + 2;
+        } else {
+            const k = svg.indexOf('id="Path-2"');
+            if (k >= 0) at = svg.indexOf("</path>", k) + 7;
+        }
+        svg = at > 0 ? svg.slice(0, at) + art + svg.slice(at) : svg.replace("</svg>", art + "</svg>");
+        return "data:image/svg+xml;base64," + btoa(svg);
+    }
+
     function P(M, j = !0, t, pat) {
-        if (pat) return withPattern(P(M, j, t), t || "", pat);
+        if (isChrome(M)) return withChrome(P0(M, j, t, pat), t || "");
+        return P0(M, j, t, pat);
+    }
+
+    function P0(M, j = !0, t, pat) {
+        if (pat) return withPattern(P0(M, j, t), t || "", pat);
         if ("bomber" === t) return B(M, j);
         if ("jet" === t) return J(M, j);
         if ("prop" === t) return K(M, j);

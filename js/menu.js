@@ -4,6 +4,8 @@
         "multiplayer": {name: "Online Multiplayer", desc: "Real players online · 10 min sessions"},
         "flightmode": {name: "3D Flight Mode", desc: "BETA · 3D flights over real terrain", beta: true},
         "flightrace": {name: "3D Ring Race", desc: "BETA · Fly through 12 rings against the clock", beta: true},
+        "flightsurvival": {name: "3D Survival", desc: "Endless waves · 3 lives", isNew: true},
+        "flightfree": {name: "3D Free Flight", desc: "No enemies · explore and take pictures", isNew: true},
         "flightonline": {name: "3D Flight Mode Online", desc: "NEW · Real pilots in one 3D sky", isNew: true},
         "swarm": {name: "Swarm", desc: "Two big teams"},
     };
@@ -60,7 +62,7 @@
         if (!r) return;
         const m = MODES[r.value] || {name: r.value, desc: ""};
         const D = window.BitFlightMode;
-        const locked = ["flightmode", "flightrace", "flightonline"].includes(r.value) && D && D.access && !D.access().ok;
+        const locked = r.value.startsWith("flight") && D && D.access && !D.access().ok;
         document.querySelector(".mode-title").innerHTML = (locked ? "🔒 " : "") + m.name + (m.beta ? ' <span class="beta-tag">Beta</span>' : "") + (m.isNew ? ' <span class="beta-tag new-tag">New</span>' : "");
         document.querySelector(".mode-name").textContent = m.name;
         document.querySelector(".mode-desc").textContent = locked ? "Unlocks at level 10, or with a special plane" : m.desc;

@@ -108,8 +108,7 @@
             if (ev.target === el || ev.target.closest(".fm-x")) close();
             if (ev.target.closest(".fm-lock-market")) {
                 close();
-                const h = document.querySelector(".open-market");
-                if (h) h.click();
+                if (window.BitOpenMarket) window.BitOpenMarket();
             }
         });
     }
@@ -119,7 +118,7 @@
         const a = access();
         if (!a.ok) return showLocked(a);
         if (kind === "online") return openOnline();
-        start(kind === "race" ? Object.assign(D.pickSetup(), {mode: "race", size: 0}) : D.pickSetup());
+        start(["race", "survival", "free"].includes(kind) ? Object.assign(D.pickSetup(), {mode: kind, size: 0}) : D.pickSetup());
     }
 
     async function openOnline() {
@@ -181,6 +180,9 @@
                     dropFlares(p);
                 } else if (e.ev === "hit" && g.player.alive && p.alive) {
                     onHit(p, g.player, Math.max(0, Math.min(80, Number(e.dmg) || 0)), e.k === "missile" ? "missile" : "gun", null, true);
+                } else if (e.ev === "chat" && CHATS[e.i] && g.time - (p.chatAt || -9) > 1) {
+                    p.chatAt = g.time;
+                    g.hud.feed(`<span class="fm-n red">${esc(p.name)}</span>: ${CHATS[e.i]}`);
                 } else if (e.ev === "lk" && g.player.alive) {
                     g.player.lockedBy = p;
                     g.player.lockedAt = g.time;
@@ -265,15 +267,17 @@
         const [lo, hi] = SKILL[setup.difficulty] || SKILL.normal;
         const skins = window.BitCustomization ? (window.BitCustomization.shopList || window.BitCustomization.list) : [];
         const others = [];
-        const count = teams ? setup.size * 2 - 1 : setup.size - 1;
-        for (let k = 0; k < count; k++) {
-            const team = teams ? (k < setup.size - 1 ? "blue" : "red") : null;
+        let botN = 0;
+        const makeBot = (team, skill) => {
+            const k = botN++;
             const p = pickPlane(pool, selected.skin || "");
             const e = makePlane(scene, p, p.color, names[k % names.length], {team, pattern: Math.random() < 0.3 ? ["camo", "tiger", "checkers"][k % 3] : ""});
-            e.pilot = D.makePilot(THREE, e, lo + Math.random() * (hi - lo));
+            e.pilot = D.makePilot(THREE, e, skill === undefined ? lo + Math.random() * (hi - lo) : skill);
             e.setPilot(skins.length ? skins[Math.floor(Math.random() * skins.length)] : null);
-            others.push(e);
-        }
+            return e;
+        };
+        const count = teams ? setup.size * 2 - 1 : setup.size - 1;
+        for (let k = 0; k < count; k++) others.push(makeBot(teams ? (k < setup.size - 1 ? "blue" : "red") : null));
         const planes = [player, ...others];
 
         const g = fight = {
@@ -285,6 +289,17 @@
             match: {teams, goal: teams ? Math.max(15, setup.size * 4) : 15, timeLeft: MATCH_S, blue: 0, red: 0, over: false},
             area: world.size * 0.42, repairCd: 0, lastKills: [], blackout: 0, frame: 0, quality,
         };
+        g.makeBot = makeBot;
+        if (setup.mode === "survival") {
+            g.survival = {wave: 0, lives: 3, nextAt: 4, best: survivalBest()};
+            Object.assign(g.match, {goal: Infinity, timeLeft: Infinity});
+            root.classList.add("fm-survival");
+        } else if (setup.mode === "free") {
+            g.free = true;
+            g.area = world.size * 0.48;
+            Object.assign(g.match, {goal: Infinity, timeLeft: Infinity, label: "Free Flight · explore at your own pace"});
+            root.classList.add("fm-free");
+        }
         g.combat = D.makeCombat(THREE, scene, world, {
             hit: onHit, flareSave,
             boom: (pos, scale) => {
@@ -340,6 +355,10 @@
         if (g.online) {
             const n = g.net.count();
             hud.message(`<b>Online Sky · ${world.theme.name}</b><br>${n ? `${n} other pilot${n > 1 ? "s are" : " is"} flying here.` : "You're the first pilot here. Others join as they come in."} Free-for-all, no time limit.<br><small>Esc opens the menu (the sky keeps going) · ${keyName("camera")} cockpit view</small>`, 7000);
+        } else if (g.survival) {
+            hud.message(`<b>3D Survival · ${world.theme.name}</b><br>Waves of enemy planes, each one bigger and sharper. You have 3 lives.${g.survival.best ? ` Your best: wave ${g.survival.best}.` : ""}<br><small>Esc pauses · ${keyName("repair")} repair between waves · ${keyName("photo")} photo mode</small>`, 6000);
+        } else if (g.free) {
+            hud.message(`<b>Free Flight · ${world.theme.name}</b><br>No enemies, no timer. Fly anywhere and take pictures.<br><small>${keyName("photo")} photo mode · ${keyName("camera")} cockpit view · Esc to leave</small>`, 6000);
         } else if (g.race) hud.message(`<b>Ring Race · ${world.theme.name}</b><br>Fly through all ${g.race.count} rings as fast as you can. Follow the yellow ring and its light beam.<br><small>Esc pauses · ${keyName("camera")} cockpit view</small>`, 6000);
         else hud.message(`<b>${world.theme.name}</b><br>${teams ? `You fly for the <span class="fm-blue-t">blue team</span>. First to ${g.match.goal} eliminations wins.` : `Open Flight: first to ${g.match.goal} eliminations.`}<br><small>Esc pauses · ${keyName("camera")} cockpit view · ${setting("dfMouse") ? "click to fly with the mouse" : "keys to fly"}</small>`, 6000);
         loop();
@@ -409,6 +428,8 @@
                 else if (action === "flare") dropFlares(g.player);
                 else if (action === "camera") toggleView();
                 else if (action === "eject") eject();
+                else if (action === "photo") togglePhoto();
+                else if (/^chat[1-4]$/.test(action)) quickChat(Number(action.slice(4)) - 1);
             } else g.held.delete(action);
         };
         g.onKey = ev => {
@@ -416,7 +437,9 @@
             if (window.BitSettings && window.BitSettings.isOpen()) return;
             if (/INPUT|TEXTAREA|SELECT/.test((ev.target && ev.target.tagName) || "")) return;
             const down = ev.type === "keydown";
-            if (ev.code === "Escape") {
+            if (g.photo && (ev.code === "Escape" || ev.code === "Enter")) {
+                if (down) ev.code === "Enter" ? savePhoto() : togglePhoto();
+            } else if (ev.code === "Escape") {
                 if (down && !g.match.over) setPaused(!g.paused);
             } else {
                 const action = actionOf(ev.code);
@@ -431,6 +454,10 @@
         const canvas = g.renderer.domElement;
         g.onMouse = ev => {
             if (!fight || g.paused) return;
+            if (g.photo) {
+                if (ev.target === canvas) g.photo.drag = ev.type === "mousedown" ? {x: ev.clientX, y: ev.clientY} : null;
+                return;
+            }
             if (window.BitSettings && window.BitSettings.isOpen()) return;
             if (ev.target !== canvas && document.pointerLockElement !== canvas) return;
             const down = ev.type === "mousedown";
@@ -444,6 +471,12 @@
             ev.preventDefault();
         };
         g.onMove = ev => {
+            if (g.photo && g.photo.drag) {
+                g.photo.yaw -= (ev.clientX - g.photo.drag.x) * 0.006;
+                g.photo.pitch = Math.max(-0.4, Math.min(1.45, g.photo.pitch + (ev.clientY - g.photo.drag.y) * 0.005));
+                g.photo.drag = {x: ev.clientX, y: ev.clientY};
+                return;
+            }
             if (!fight || g.paused || document.pointerLockElement !== canvas) return;
             const sens = (setting("dfMouseSens") || 1) * 0.0045;
             if (g.held.has("look")) {
@@ -457,13 +490,17 @@
         };
         g.onWheel = ev => {
             if (!fight || g.paused) return;
+            if (g.photo) {
+                g.photo.dist = Math.max(12, Math.min(400, g.photo.dist * (ev.deltaY > 0 ? 1.12 : 0.89)));
+                return;
+            }
             g.player.throttle = Math.max(0, Math.min(1, g.player.throttle - Math.sign(ev.deltaY) * 0.08));
         };
         g.onMenu = ev => ev.preventDefault();
         g.onLockChange = () => {
             if (!fight || document.pointerLockElement === canvas) return;
             g.stick.x = g.stick.y = 0;
-            if (!g.unlocking && !g.paused && !g.match.over) setPaused(true);
+            if (!g.unlocking && !g.paused && !g.match.over && !g.photo) setPaused(true);
             g.unlocking = false;
         };
         window.addEventListener("mousedown", g.onMouse, true);
@@ -575,6 +612,8 @@
             if (st) {
                 st.killed++;
                 st.dfKills++;
+                st.planeKills = st.planeKills || {};
+                st.planeKills[g.player.planeId] = (st.planeKills[g.player.planeId] || 0) + 1;
                 if (how === "missile") st.dfMissileKills++;
                 if (how === "gun") st.dfGunKills++;
                 st.coinsEarned += COINS_PER_KILL;
@@ -607,6 +646,14 @@
                 ? `<small>Shot down by</small><b class="fm-n ${killer.team || "red"}">${killer.name}</b><span>${killer.label} · ${dist} m · ${Math.max(0, Math.ceil(100 * killer.health / killer.maxHealth))}% health left</span><em class="fm-respawn"></em>`
                 : `<b>${how === "eject" ? "You ejected" : collidedWith ? `You collided with ${collidedWith.name}` : "You crashed"}</b><em class="fm-respawn"></em>`);
         }
+        if (g.survival && plane === g.player) {
+            g.survival.lives--;
+            if (g.survival.lives <= 0) {
+                g.survival.endAt = g.time + 3;
+                return;
+            }
+        }
+        if (g.survival && plane !== g.player) return;
         if (!plane.remote) g.respawnAt.set(plane, g.time + (plane === g.player ? PLAYER_RESPAWN : AI_RESPAWN));
         checkEnd();
     }
@@ -799,6 +846,150 @@
     }
 
 
+    function survivalBest() {
+        try {
+            return Number(localStorage.getItem("survivalBest")) || 0;
+        } catch (e) {
+            return 0;
+        }
+    }
+
+    function spawnWave() {
+        const g = fight, sv = g.survival, T = g.THREE, p = g.player;
+        for (const e of g.others.filter(x => !x.alive)) {
+            g.scene.remove(e.mesh);
+            g.respawnAt.delete(e);
+        }
+        g.others = g.others.filter(x => x.alive);
+        g.planes = [p, ...g.others];
+        sv.wave++;
+        sv.nextAt = 0;
+        const n = Math.min(8, 1 + sv.wave), skill = Math.min(1, 0.3 + sv.wave * 0.07);
+        const at = p.alive ? p.pos : new T.Vector3();
+        for (let k = 0; k < n; k++) {
+            const e = g.makeBot("red", Math.min(1, skill + Math.random() * 0.08));
+            g.others.push(e);
+            g.planes.push(e);
+            const a = Math.random() * Math.PI * 2, d = 2200 + Math.random() * 800;
+            const pos = new T.Vector3(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d);
+            pos.y = g.world.ground(pos.x, pos.z) + 800 + Math.random() * 500;
+            e.spawn(pos, at.clone().setY(pos.y));
+        }
+        g.hud.ribbon(0, `Wave ${sv.wave} · ${n} enemies incoming`, true);
+    }
+
+    function survivalStep() {
+        const g = fight, sv = g.survival, m = g.match;
+        if (sv.endAt) {
+            if (g.time >= sv.endAt) finishSurvival();
+            return;
+        }
+        const left = g.others.filter(x => x.alive).length;
+        if (sv.nextAt && g.time >= sv.nextAt) spawnWave();
+        else if (!sv.nextAt && left === 0 && sv.wave > 0) {
+            sv.nextAt = g.time + 6;
+            const bonus = 100 + 50 * sv.wave;
+            g.player.score += bonus;
+            g.coins += bonus;
+            if (window.BitMarket) window.BitMarket.addCoins(bonus);
+            g.hud.ribbon(bonus, `Wave ${sv.wave} cleared · next wave in 6 s`, true);
+        }
+        const hearts = "❤".repeat(Math.max(0, sv.lives)) + "♡".repeat(Math.max(0, 3 - sv.lives));
+        m.label = sv.wave ? `Wave ${sv.wave} · ${left} left · ${hearts}` : `Get ready · ${hearts}`;
+    }
+
+    function finishSurvival() {
+        const g = fight, m = g.match, p = g.player, sv = g.survival;
+        if (m.over) return;
+        m.over = true;
+        g.held.clear();
+        if (document.pointerLockElement && document.exitPointerLock) {
+            g.unlocking = true;
+            document.exitPointerLock();
+        }
+        const reached = sv.wave, isBest = reached > sv.best;
+        if (isBest) {
+            try {
+                localStorage.setItem("survivalBest", String(reached));
+            } catch (e) {}
+        }
+        const xp = p.score + 150 * reached + (isBest ? 300 : 0);
+        if (window.BitProgress) window.BitProgress.addXp(xp);
+        g.hud.results(`<div class="fm-results-box ${isBest ? "won" : "lost"}">
+            <h1>${isBest ? "New best wave!" : "Shot down"}</h1>
+            <p class="fm-final">${g.world.theme.name} · 3D Survival</p>
+            <div class="fm-res-grid">
+                <div><b>${reached}</b><small>Wave reached</small></div>
+                <div><b>${Math.max(reached, sv.best)}</b><small>Best wave</small></div>
+                <div><b>${p.kills}</b><small>Eliminations</small></div>
+                <div><b>+${xp.toLocaleString()}</b><small>XP</small></div>
+                <div><b>+${g.coins.toLocaleString()}</b><small>Credits</small></div>
+            </div>
+            <div class="fm-res-buttons"><button type="button" class="btn fm-again">Try again</button><button type="button" class="btn fm-out">Back to the lobby</button></div>
+        </div>`, () => {
+            const setup = Object.assign({}, g.setup);
+            stop();
+            start(setup);
+        }, stop);
+    }
+
+    const CHATS = ["Nice shot!", "Follow me!", "Help!", "Good flight!"];
+
+    function quickChat(i) {
+        const g = fight;
+        if (!g.online || !g.net || g.time - (g.chatAt || -9) < 1.2) return;
+        g.chatAt = g.time;
+        g.net.event({ev: "chat", i});
+        g.hud.feed(`<span class="fm-n blue">You</span>: ${CHATS[i]}`);
+    }
+
+    function togglePhoto() {
+        const g = fight;
+        if (g.photo) {
+            g.photo = null;
+            g.root.classList.remove("fm-photo");
+            if (g.photoEl) g.photoEl.remove();
+            g.last = performance.now();
+            return;
+        }
+        if (document.pointerLockElement && document.exitPointerLock) {
+            g.unlocking = true;
+            document.exitPointerLock();
+        }
+        const back = new g.THREE.Vector3().copy(g.camera.position).sub(g.player.alive ? g.player.pos : g.lastDeathPos || g.player.pos);
+        g.photo = {yaw: Math.atan2(back.x, back.z), pitch: 0.2, dist: 45, drag: null};
+        g.held.clear();
+        g.root.classList.add("fm-photo");
+        g.photoEl = document.createElement("div");
+        g.photoEl.className = "fm-photo-bar";
+        g.photoEl.innerHTML = `<b>📷 Photo mode</b><span>Drag to move the camera · scroll to zoom${g.online ? " · the sky keeps going" : ""}</span>
+            <button type="button" class="fm-photo-save">Save picture (Enter)</button><button type="button" class="fm-photo-exit">Back (${keyName("photo") || "P"})</button>`;
+        g.photoEl.querySelector(".fm-photo-save").addEventListener("click", savePhoto);
+        g.photoEl.querySelector(".fm-photo-exit").addEventListener("click", togglePhoto);
+        g.root.appendChild(g.photoEl);
+    }
+
+    function savePhoto() {
+        const g = fight;
+        if (!g || !g.photo) return;
+        render(0);
+        let url = "";
+        try {
+            url = g.renderer.domElement.toDataURL("image/png");
+        } catch (e) {}
+        if (!url) return;
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `bitplanes-${g.map.id}-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        const st = stats();
+        if (st) st.dfPhotos = (st.dfPhotos || 0) + 1;
+        g.photoEl.querySelector("b").textContent = "📷 Saved!";
+        setTimeout(() => fight && g.photoEl && (g.photoEl.querySelector("b").textContent = "📷 Photo mode"), 1500);
+    }
+
     function raceStep(dt) {
         const g = fight, r = g.race, ev = r.update(dt, g.player);
         if (ev === "ring") {
@@ -852,7 +1043,7 @@
         const now = performance.now();
         const dt = Math.min(0.05, (now - g.last) / 1000);
         g.last = now;
-        if (!g.paused || g.online) step(dt);
+        if ((!g.paused && !g.photo) || g.online) step(dt);
         render(dt);
         frameRate((now - (g.frameAt || now)) / 1000);
         g.frameAt = now;
@@ -889,6 +1080,8 @@
         g.time += dt;
         if (g.race) {
             if (!m.over) raceStep(dt);
+        } else if (g.survival) {
+            if (!m.over) survivalStep();
         } else if (!m.over) {
             m.timeLeft -= dt;
             if (m.timeLeft <= 0) endMatch();
@@ -1048,7 +1241,14 @@
     function render(dt) {
         const g = fight, p = g.player, cam = g.camera, T = g.THREE;
         let deadView = false;
-        if (p.alive) {
+        if (g.photo) {
+            const ph = g.photo, focus = p.alive ? p.pos : g.lastDeathPos || p.pos;
+            cam.position.set(focus.x + Math.sin(ph.yaw) * Math.cos(ph.pitch) * ph.dist, focus.y + Math.sin(ph.pitch) * ph.dist, focus.z + Math.cos(ph.yaw) * Math.cos(ph.pitch) * ph.dist);
+            const floor = g.world.ground(cam.position.x, cam.position.z) + 3;
+            if (cam.position.y < floor) cam.position.y = floor;
+            cam.lookAt(focus);
+            cam.fov = setting("dfFov") || 72;
+        } else if (p.alive) {
             const lookBack = g.held.has("lookBack");
             const yaw = g.look.yaw + (lookBack ? Math.PI : 0);
             const look = new T.Quaternion().setFromEuler(new T.Euler(g.look.pitch, yaw, 0, "YXZ"));
@@ -1081,7 +1281,7 @@
             cam.fov = 55;
         }
         if (p.alive) g.lastDeathPos = p.pos.clone();
-        if (g.shake > 0.001 && setting("dfShake") !== false) {
+        if (g.shake > 0.001 && !g.photo && setting("dfShake") !== false) {
             const s = g.shake * 0.02;
             cam.rotateX((Math.random() - 0.5) * s);
             cam.rotateY((Math.random() - 0.5) * s);
@@ -1108,7 +1308,7 @@
         g.hud.update(dt, {
             player: p, planes: g.planes, camera: cam, width: window.innerWidth, height: window.innerHeight,
             lock: p.alive ? g.lock : null, time: g.time, cockpit: g.view === "cockpit" && p.alive, coins: g.coins, warning: g.warning, repair: g.repairText, lead, deadView,
-            match: {teams: m.teams, blue: m.blue, red: m.red, goal: m.goal, timeLeft: m.timeLeft, leader: m.leader || 0},
+            match: {teams: m.teams, blue: m.blue, red: m.red, goal: m.goal, timeLeft: m.timeLeft, leader: m.leader || 0, label: m.label || ""},
             radarRange: 4000 * (1 + 0.2 * (p.stats.radar || 0)), area: g.area, missiles: g.combat.missiles(), blackout: g.blackout,
         });
         if (g.held.has("scores") || m.over) {
@@ -1136,7 +1336,7 @@
     function scoreTeams() {
         const g = fight;
         const row = x => ({name: x === g.player ? x.name + " (you)" : x.name, label: x.label, kills: x.kills, deaths: x.deaths, score: x.score, isPlayer: x === g.player});
-        if (!g.match.teams) return [{name: g.online ? "Online Sky" : "Open Flight", list: g.planes.map(row)}];
+        if (!g.match.teams) return [{name: g.online ? "Online Sky" : g.survival ? `3D Survival · wave ${g.survival.wave}` : g.free ? "Free Flight" : "Open Flight", list: g.planes.map(row)}];
         return [{name: `Blue · ${g.match.blue}`, list: g.planes.filter(x => x.team === "blue").map(row)},
             {name: `Red · ${g.match.red}`, list: g.planes.filter(x => x.team === "red").map(row)}];
     }
@@ -1186,10 +1386,10 @@
             const form = ev.target;
             if (!form || form.id !== "activity") return;
             const mode = form.querySelector('input[name="mode"]:checked');
-            if (!mode || !["flightmode", "flightrace", "flightonline"].includes(mode.value)) return;
+            if (!mode || !["flightmode", "flightrace", "flightonline", "flightsurvival", "flightfree"].includes(mode.value)) return;
             ev.preventDefault();
             ev.stopImmediatePropagation();
-            open({flightrace: "race", flightonline: "online"}[mode.value] || "");
+            open({flightrace: "race", flightonline: "online", flightsurvival: "survival", flightfree: "free"}[mode.value] || "");
         }, true);
     }
 
@@ -1201,6 +1401,7 @@
     D.start = start;
     D.stop = stop;
     D.state = () => fight;
+    D.hit = (target, dmg, by) => fight && onHit(by, target, dmg, "gun", target.pos.clone());
     D.advance = seconds => {
         for (let t = 0; fight && t < seconds; t += 1 / 60) step(1 / 60);
     };

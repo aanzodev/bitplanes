@@ -5,6 +5,10 @@
             text: "Fly over real terrain in full 3D. Blue team against red, with guns, missiles and flares. First team to the goal wins.", three: true},
         {id: "flightrace", name: "3D Ring Race", sub: "Time trial · solo", tag: "BETA", art: "race",
             text: "Fly through 12 rings as fast as you can. Follow the yellow ring and its light beam, and beat your best time.", three: true},
+        {id: "flightsurvival", name: "3D Survival", sub: "Endless waves · solo", tag: "NEW", art: "survival", three: true,
+            text: "Waves of enemy planes, each one bigger and sharper than the last. You have 3 lives. Clearing a wave pays credits. How far can you get?"},
+        {id: "flightfree", name: "3D Free Flight", sub: "No enemies · explore", tag: "NEW", art: "free", three: true,
+            text: "Just you and the sky. Explore any map at your own pace, with no enemies and no timer. Press P for photo mode and save pictures."},
         {id: "combat", name: "Combat Mode", sub: "Free-for-all · bots", tag: "CLASSIC", art: "combat",
             text: "The classic BitPlanes dogfight. Shoot down bots, earn credits and climb the levels."},
         {id: "multiplayer", name: "Online Multiplayer", sub: "Up to 10 players", tag: "ONLINE", art: "multi",
@@ -25,7 +29,7 @@
     function art(kind) {
         const sky = {
             flight: ["#2f6fd0", "#bfe0ff"], race: ["#2a2f7a", "#ff9a52"], combat: ["#5a1414", "#ff7a3a"],
-            multi: ["#2b1b5e", "#8a5cff"], online: ["#0c4f5c", "#3fe0c8"],
+            multi: ["#2b1b5e", "#8a5cff"], online: ["#0c4f5c", "#3fe0c8"], survival: ["#2a0a2e", "#c2185b"], free: ["#7fc8ff", "#fff1c8"],
         }[kind];
         let fg = "";
         if (kind === "flight") fg = `<polygon points="0,120 40,62 70,96 108,40 150,98 180,70 220,120" fill="#3d4f6b"/>
@@ -41,6 +45,10 @@
             <ellipse cx="110" cy="70" rx="16" ry="40" fill="none" stroke="#c8b4ff" stroke-width="1.5"/>
             <ellipse cx="110" cy="70" rx="40" ry="14" fill="none" stroke="#c8b4ff" stroke-width="1.5"/>
             ${[[70, 40], [150, 45], [92, 104], [140, 100]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#ffd23f"/>`).join("")}`;
+        else if (kind === "survival") fg = [[40, 30], [70, 18], [150, 26], [180, 44], [110, 14]].map(([x, y]) => `<path d="M${x} ${y} l10 4 -10 4 3 -4z" fill="#ff8a8a"/>`).join("")
+            + `<polygon points="0,120 70,96 130,104 220,90 220,120" fill="#1a0619"/><text x="196" y="112" font-size="16" fill="#ff8a8a" font-weight="900" text-anchor="end">∞</text>`;
+        else if (kind === "free") fg = `<circle cx="170" cy="34" r="16" fill="#fff6c8"/><path d="M0 92 Q40 70 80 88 T160 80 T220 84 V120 H0Z" fill="#6aa06a"/>
+            <path d="M0 104 Q60 92 120 104 T220 100 V120 H0Z" fill="#4a7f4a"/><ellipse cx="60" cy="40" rx="26" ry="8" fill="#fff" opacity=".8"/>`;
         else fg = `<polygon points="0,120 50,80 90,100 140,60 190,92 220,76 220,120" fill="#083a44"/>
             <circle cx="182" cy="30" r="14" fill="#fff6c8" opacity=".9"/>
             ${[[40, 30], [70, 50], [120, 24]].map(([x, y]) => `<path d="M${x} ${y} l10 4 -10 4 3 -4z" fill="#e8fff9" opacity=".75"/>`).join("")}`;
@@ -65,7 +73,7 @@
 
     function card(c) {
         const img = plane(), lock = locked(c);
-        const planes = c.art === "online" ? [[18, 34, -18], [44, 52, -10], [64, 26, -24]] : c.art === "combat" ? [[18, 40, -20], [56, 30, 160]] : [[c.art === "race" ? 30 : 46, 40, -14]];
+        const planes = c.art === "survival" ? [[36, 44, -10]] : c.art === "online" ? [[18, 34, -18], [44, 52, -10], [64, 26, -24]] : c.art === "combat" ? [[18, 40, -20], [56, 30, 160]] : [[c.art === "race" ? 30 : 46, 40, -14]];
         return `<button type="button" class="mp-card ${c.featured ? "featured" : ""} ${pick === c.id ? "on" : ""} ${lock ? "locked" : ""}" data-id="${c.id}">
             ${art(c.art)}
             ${img ? planes.map(([x, y, r]) => `<img class="mp-plane" alt="" src="${img}" style="left:${x}%;top:${y}%;transform:rotate(${r}deg)">`).join("") : ""}

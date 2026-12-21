@@ -185,7 +185,7 @@
                     $(".fm-red").textContent = m.leader;
                     $(".fm-blue-bar").style.width = 100 * p.kills / top + "%";
                     $(".fm-red-bar").style.width = 100 * m.leader / top + "%";
-                    $(".fm-goal").textContent = `Online sky · ${planes.length} pilot${planes.length > 1 ? "s" : ""}`;
+                    $(".fm-goal").textContent = m.label || `Online sky · ${planes.length} pilot${planes.length > 1 ? "s" : ""}`;
                 } else if (m.teams) {
                     $(".fm-blue").textContent = m.blue;
                     $(".fm-red").textContent = m.red;

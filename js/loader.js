@@ -42,7 +42,7 @@
 
     function dropFlightMode(missing) {
         console.warn("3D Flight Mode is off: these files didn't load:", missing);
-        for (const value of ["flightmode", "flightrace", "flightonline"]) {
+        for (const value of ["flightmode", "flightrace", "flightsurvival", "flightfree", "flightonline"]) {
             const radio = document.querySelector(`input[name="mode"][value="${value}"]`);
             if (!radio) continue;
             if (radio.checked) {
@@ -78,7 +78,7 @@
         "Press <b>Space</b> to fire and <b>X</b> for a missile.",
         "Press <b>Q</b> to drop countermeasures when a missile is on your tail.",
         "Press <b>C</b> to eject. Land at the barn to get a new plane.",
-        "Every elimination earns <b>50 credits</b> to spend in Aircraft Selection.",
+        "Every elimination earns <b>50 credits</b> to spend on planes and upgrades (Locker → Buy planes &amp; upgrades).",
         "Claim your <b>daily reward</b> every day: day 7 pays 1,000 credits.",
         "Reach <b>level 10</b> or own a special jet to unlock 3D Flight Mode.",
         "Change any key in <b>⚙ Settings</b>, for both BitPlanes and 3D Flight Mode.",

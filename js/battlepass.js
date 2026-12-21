@@ -3,20 +3,43 @@
 // The season's skins and paints can't be bought anywhere else.
 window.BitBattlePass = (function () {
     const KEY = "battlePass";
-    const SEASON = {id: "s1", name: "Season 1", title: "Thunderstorm", ends: "2027-03-31T23:59:59", price: 5000, tierXp: 1000};
-    const TIERS = [
-        {coins: 250, free: true}, {paint: "#5b2a86"}, {coins: 300, free: true}, {skin: "stormchaser"}, {coins: 1000},
-        {coins: 400, free: true}, {paint: "#0f8b8d"}, {coins: 1500}, {coins: 500, free: true}, {skin: "skypirate"},
-        {coins: 1500}, {coins: 600, free: true}, {paint: "#ffcc1a"}, {coins: 2000}, {skin: "aurora"},
-        {coins: 800, free: true}, {paint: "#2fe08a"}, {coins: 2500}, {coins: 1000, free: true}, {skin: "thunderbolt"},
-    ].map((t, i) => Object.assign({tier: i + 1}, t));
+    const tiers = list => list.map((t, i) => Object.assign({tier: i + 1}, t));
+    // Each season starts the moment the one before it ends.
+    const SEASONS = [
+        {id: "s1", name: "Season 1", title: "Thunderstorm", starts: "2026-01-01T00:00:00", ends: "2027-03-31T23:59:59", price: 5000, tierXp: 1000,
+            tiers: tiers([
+                {coins: 250, free: true}, {paint: "#5b2a86"}, {coins: 300, free: true}, {skin: "stormchaser"}, {coins: 1000},
+                {coins: 400, free: true}, {paint: "#0f8b8d"}, {coins: 1500}, {coins: 500, free: true}, {skin: "skypirate"},
+                {coins: 1500}, {coins: 600, free: true}, {paint: "#ffcc1a"}, {coins: 2000}, {skin: "aurora"},
+                {coins: 800, free: true}, {paint: "#2fe08a"}, {coins: 2500}, {coins: 1000, free: true}, {skin: "thunderbolt"},
+            ])},
+        {id: "s2", name: "Season 2", title: "Chrome Rush", starts: "2027-04-01T00:00:00", ends: "2027-06-30T23:59:59", price: 5000, tierXp: 1000,
+            blurb: "Animated pilots and reflective chrome paints.",
+            tiers: tiers([
+                {coins: 250, free: true}, {paint: "#c9d1d9"}, {coins: 300, free: true}, {skin: "hologram"}, {coins: 1000},
+                {coins: 400, free: true}, {paint: "#3a6fd8"}, {coins: 1500}, {coins: 500, free: true}, {skin: "plasma"},
+                {coins: 1500}, {coins: 600, free: true}, {paint: "#e89ab0"}, {coins: 2000}, {skin: "prism"},
+                {coins: 800, free: true}, {paint: "#e6b422"}, {coins: 2500}, {coins: 1000, free: true}, {skin: "chromeace"},
+            ])},
+    ];
+    const now = () => Date.now();
+    const current = () => SEASONS.find(s => now() <= new Date(s.ends).getTime()) || SEASONS[SEASONS.length - 1];
+    const SEASON = current();
+    const TIERS = SEASON.tiers;
+    const UPCOMING = SEASONS[SEASONS.indexOf(SEASON) + 1] || null;
 
-    let state = {season: SEASON.id, owned: false, xp: 0, claimed: []};
+    let state = {season: SEASON.id, owned: false, xp: 0, claimed: [], paintsKept: []};
     try {
         const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
         if (saved && saved.season === SEASON.id) state = Object.assign(state, saved);
-        else if (saved && saved.season) state.paintsKept = saved.paintsKept || [];
+        else if (saved && saved.season) {
+            // A new season: keep every paint earned before. Skins are kept by the pilot list already.
+            const old = SEASONS.find(s => s.id === saved.season);
+            const earned = old ? old.tiers.filter(t => t.paint && (saved.claimed || []).includes(t.tier)).map(t => t.paint) : [];
+            state.paintsKept = [...new Set((saved.paintsKept || []).concat(earned))];
+        }
     } catch (e) {}
+    state.paintsKept = Array.isArray(state.paintsKept) ? state.paintsKept : [];
     state.claimed = Array.isArray(state.claimed) ? state.claimed : [];
     const listeners = [];
     let el = null;
@@ -33,7 +56,7 @@ window.BitBattlePass = (function () {
         render();
     }
 
-    const over = () => Date.now() > new Date(SEASON.ends).getTime();
+    const over = () => now() > new Date(SEASON.ends).getTime();
     const maxXp = TIERS.length * SEASON.tierXp;
     const tier = () => Math.min(TIERS.length, Math.floor(state.xp / SEASON.tierXp));
     const canHave = t => t.free || state.owned;
@@ -106,8 +129,23 @@ window.BitBattlePass = (function () {
         return `<span class="bp-coins"><i class="coin"></i><b>${t.coins >= 1000 ? t.coins / 1000 + "K" : t.coins}</b></span>`;
     }
 
+    function preview() {
+        if (!UPCOMING) return "";
+        const S = window.BitCustomization, starts = new Date(UPCOMING.starts);
+        const items = UPCOMING.tiers.filter(t => t.skin || t.paint);
+        return `<div class="bp-next">
+            <div class="bp-next-head"><small>Coming next · starts ${starts.toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"})}</small>
+                <h3>${UPCOMING.name}: ${UPCOMING.title}</h3><p>${UPCOMING.blurb || ""} A new pass, the same ${UPCOMING.price.toLocaleString()} credits. Paints and pilots from this season stay yours.</p></div>
+            <div class="bp-next-items">${items.map(t => {
+                const s = t.skin && S && S.get(t.skin);
+                return `<div class="bp-next-item" title="${rewardName(t)}">${art(t)}<span>${t.skin ? (s ? s.name : t.skin) : paintName(t.paint)}</span>
+                    <small>${t.skin ? "Animated pilot" : "Chrome paint"}</small></div>`;
+            }).join("")}</div>
+        </div>`;
+    }
+
     function timeLeft() {
-        const ms = new Date(SEASON.ends).getTime() - Date.now();
+        const ms = new Date(SEASON.ends).getTime() - now();
         if (ms <= 0) return "Season over";
         const d = Math.floor(ms / 864e5);
         return d > 0 ? `${d} day${d === 1 ? "" : "s"} left` : `${Math.ceil(ms / 36e5)} hours left`;
@@ -146,7 +184,7 @@ window.BitBattlePass = (function () {
                     <span class="bp-state">${claimed ? "✓ Claimed" : reached && locked ? "🔒 Unlock the pass" : reached ? "Ready" : locked ? "🔒" : ""}</span>
                     ${t.skin || t.paint ? `<span class="bp-excl">Season exclusive</span>` : ""}
                 </div>`;
-            }).join("")}</div>`;
+            }).join("")}</div>${preview()}`;
         el.querySelectorAll(".coin-count").forEach(c => (c.textContent = coins.toLocaleString()));
     }
 
@@ -185,7 +223,7 @@ window.BitBattlePass = (function () {
     else init();
 
     return {
-        season: SEASON, tiers: TIERS, open, buy, claim, ownsPaint, rewardName,
+        season: SEASON, tiers: TIERS, seasons: SEASONS, upcoming: UPCOMING, open, buy, claim, ownsPaint, rewardName,
         state: () => state, tier, owned: () => state.owned, over,
         onChange: fn => listeners.push(fn),
     };

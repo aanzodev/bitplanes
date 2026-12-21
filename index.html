@@ -29,8 +29,6 @@
             <button type="button" class="nav-tab active">Play</button>
             <button type="button" class="nav-tab open-locker">Locker</button>
             <button type="button" class="nav-tab open-battlepass"><i class="nav-dot bp-dot" hidden></i>Battle Pass</button>
-            <button type="button" class="nav-tab open-market">Aircraft Selection</button>
-            <button type="button" class="nav-tab open-customization">Aircraft Customization</button>
             <button type="button" class="nav-tab open-challenges"><i class="nav-dot" hidden></i>Flight Challenges</button>
         </nav>
 
@@ -38,7 +36,7 @@
             <button type="button" class="lobby-level" title="Pilot Level"><small>LV</small><b>1</b><span class="level-track"><span class="level-fill"></span></span></button>
             <button type="button" class="lobby-account open-account" title="Account: log in on any device and keep your progress"><span class="acct-ico">👤</span><span class="account-label">Sign in</span></button>
             <span class="lobby-coins" title="Credits"><i class="coin"></i> <span class="coin-short">0</span></span>
-            <button type="button" class="lobby-avatar open-customization" title="Your pilot (Aircraft Customization)"><img alt="Your pilot"></button>
+            <button type="button" class="lobby-avatar open-customization" title="Your pilot: buy and pick pilots"><img alt="Your pilot"></button>
             <button type="button" class="lobby-menu open-friends-menu" title="Friends: add friends and see what they are flying" aria-label="Friends"><i class="nav-dot friend-dot" hidden></i><span></span><span></span><span></span></button>
         </div>
 
@@ -58,6 +56,10 @@
             <div class="side-card side-challenges">
                 <div class="side-head">Daily Flight Challenges <button type="button" class="side-all open-challenges">View all</button></div>
                 <div class="side-list"></div>
+            </div>
+            <div class="side-card side-shop">
+                <div class="side-head">Item Shop <button type="button" class="side-all open-itemshop">Open</button></div>
+                <div class="side-shop-body"><div class="side-shop-list"></div><small>New items in <b class="side-shop-time"></b></small></div>
             </div>
         </aside>
 
@@ -97,6 +99,12 @@
                         <label title="Time trial through 12 rings over real terrain (beta)."><input type="radio" name="mode" value="flightrace"> 3D Ring Race (Beta)</label>
                     </div>
                     <div>
+                        <label title="Endless waves of enemy planes (3D)."><input type="radio" name="mode" value="flightsurvival"> 3D Survival</label>
+                    </div>
+                    <div>
+                        <label title="Explore any 3D map with no enemies."><input type="radio" name="mode" value="flightfree"> 3D Free Flight</label>
+                    </div>
+                    <div>
                         <label title="Free-for-all combat."><input type="radio" name="mode" value="combat" checked> Combat Mode</label>
                     </div>
                     <div>
@@ -110,6 +118,7 @@
 
             <div class="lobby-corner">
                 <span class="lobby-bar-left"><span class="bar-tip"></span></span>
+                <button type="button" class="pill open-itemshop bottom-shop" title="Item Shop: new deals every day">🛒 Item Shop</button>
                 <button type="button" class="pill open-leaderboard" title="Global leaderboard: the best pilots everywhere">🏆 Leaderboard</button>
                 <button type="button" class="pill open-statistics" title="Flight Statistics">📊 Stats</button>
                 <button type="button" class="pill open-spin" title="Daily Spin: one free spin every day"><i class="nav-dot spin-dot" hidden></i>🎡 Daily Spin</button>
@@ -253,6 +262,8 @@
 <script src="js/social.js"></script>
 <script src="js/account.js"></script>
 <script src="js/battlepass.js"></script>
+<script src="js/mastery.js"></script>
+<script src="js/itemshop.js"></script>
 <script src="js/locker.js"></script>
 <script src="js/modepicker.js"></script>
 <script src="js/menu.js"></script>

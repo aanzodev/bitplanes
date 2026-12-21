@@ -7,8 +7,8 @@
 
     // Regular paints, plus the season paints this pilot has unlocked.
     function paints() {
-        const B = window.BitBattlePass;
-        return PAINTS.concat(SEASON_PAINTS.filter(p => B && B.ownsPaint(p.color)));
+        const B = window.BitBattlePass, M = window.BitMastery;
+        return PAINTS.concat(SEASON_PAINTS.filter(p => B && B.ownsPaint(p.color)), M ? M.paintsFor(selectedPlane().id) : []);
     }
 
     let state = {coins: 0, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}};

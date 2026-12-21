@@ -1046,3 +1046,53 @@
     color: #9fb3c8;
     font-size: 13px;
 }
+
+/* Photo mode */
+.fm-photo .fm-hud,
+.fm-photo .fm-race {
+    display: none;
+}
+
+.fm-photo-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100% - 32px);
+    padding: 10px 14px;
+    border-radius: 6px;
+    background: rgba(6, 12, 28, 0.78);
+    color: #fff;
+    font-size: 14px;
+    z-index: 5;
+}
+
+.fm-photo-bar span {
+    color: #c9d6f0;
+}
+
+.fm-photo-bar button {
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.fm-photo-bar .fm-photo-save {
+    background: #ffe14d;
+    color: #1a1400;
+}
+
+/* Free Flight: no score to show */
+.fm-free .fm-score {
+    display: none;
+}

@@ -188,7 +188,7 @@ window.BitSocial = (function () {
         const df = window.BitFlightMode && window.BitFlightMode.state && window.BitFlightMode.state();
         const ui = document.querySelector(".ui"), flying = ui && ui.style.display === "block";
         let w = {};
-        if (df) w = {mode: df.race ? "race" : df.online ? "skyonline" : "flightmode"};
+        if (df) w = {mode: df.race ? "race" : df.online ? "skyonline" : df.survival ? "survival" : df.free ? "freeflight" : "flightmode"};
         else if (O.role === "host" && O.hostState && O.hostState.code) w = {mode: O.mode === "multiplayer" ? "multiplayer" : "room", room: O.hostState.code};
         else if (O.role === "guest" && O.guestState && O.guestState.code) w = {mode: O.mode === "multiplayer" ? "multiplayer" : "room", room: O.guestState.code};
         else if (flying) w = {mode: "combat"};
@@ -247,6 +247,8 @@ window.BitSocial = (function () {
         flightmode: ["✈", "3D Flight Mode"],
         race: ["🏁", "3D Ring Race"],
         skyonline: ["🛩", "3D Flight Mode Online"],
+        survival: ["🔥", "3D Survival"],
+        freeflight: ["🌤", "3D Free Flight"],
     };
 
     function modeOf(f) {

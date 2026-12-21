@@ -143,6 +143,11 @@ window.BitCatalog = {
         {name: "Lightning Gold", color: "#ffcc1a", season: "s1"},
         {name: "Thunder Teal", color: "#0f8b8d", season: "s1"},
         {name: "Aurora Green", color: "#2fe08a", season: "s1"},
+        // Season 2: reflective chrome paints (a mirror finish in 3D, a moving shine in 2D).
+        {name: "Mirror Chrome", color: "#c9d1d9", season: "s2", finish: "chrome"},
+        {name: "Gold Chrome", color: "#e6b422", season: "s2", finish: "chrome"},
+        {name: "Rose Chrome", color: "#e89ab0", season: "s2", finish: "chrome"},
+        {name: "Cobalt Chrome", color: "#3a6fd8", season: "s2", finish: "chrome"},
     ],
 
     patterns: [
