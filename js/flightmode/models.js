@@ -57,8 +57,8 @@
                             if (mod(floor(vObj.x * 0.8) + floor(vObj.z * 0.8) + floor(vObj.y * 0.8), 2.0) > 0.5) diffuseColor.rgb = color2;
                         }
                         float pl = max(pLine(vObj.z, 1.45), pLine(vObj.x + vObj.y * 0.4, 1.9) * 0.8);
-                        diffuseColor.rgb *= 1.0 - pl * 0.32;
-                        diffuseColor.rgb *= 0.93 + 0.12 * pNoise(vObj * 2.3);`)
+                        diffuseColor.rgb *= 1.0 - pl * 0.1;
+                        diffuseColor.rgb *= 0.965 + 0.06 * pNoise(vObj * 1.3);`)
                     .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
                         roughnessFactor = clamp(roughnessFactor + (pNoise(vObj * 3.1) - 0.5) * 0.22, 0.05, 1.0);`);
             };
@@ -171,7 +171,7 @@
             const n = s.n || 2, e = 2 / n;
             for (let i = 0; i < radial; i++) {
                 const a = (i / radial) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
-                const x = s.w * Math.sign(c) * Math.pow(Math.abs(c), e);
+                const x = s.w * Math.sign(c) * Math.pow(Math.abs(c), e) + (s.x || 0);
                 const y = (sn >= 0 ? s.h * (s.top === undefined ? 1 : s.top) : s.h * (s.bot === undefined ? 1 : s.bot)) * Math.sign(sn) * Math.pow(Math.abs(sn), e) + (s.y || 0);
                 pos.push(x, y, s.z);
             }
@@ -182,7 +182,7 @@
         }
         const cap = (k, flip) => {
             const s = stations[k], center = pos.length / 3;
-            pos.push(0, s.y || 0, s.z);
+            pos.push(s.x || 0, s.y || 0, s.z);
             for (let i = 0; i < radial; i++) {
                 const a = k * radial + i, b = k * radial + (i + 1) % radial;
                 if (flip) idx.push(center, b, a);
@@ -505,7 +505,7 @@
 
 
     const JETS = {
-        f22: {nose: -10, tail: 8.6, w: 1.5, chine: 3.2, wingR: [[1.2, -3.2], [6.8, 2.6], [6.8, 3.7], [3.6, 3.4], [1.2, 5.2]], tails: 2, cant: 0.45, engines: 2, spread: 0.85, flat: true, intake: "caret", stab: [[1.0, 5.4], [3.6, 7.6], [3.6, 8.4], [1.0, 8.6]], finSide: [[3.6, 0.5], [7.9, 0.5], [8.3, 3.7], [6.4, 3.7]]},
+        f22: {nose: -10, tail: 8.6, w: 1.5, chine: 3.2, wingR: [[1.2, -3.2], [6.8, 2.6], [6.8, 3.7], [3.6, 3.4], [1.2, 5.2]], tails: 2, cant: 0.45, engines: 2, spread: 0.85, flat: true, intake: "caret", stab: [[1.2, 5.2], [4.5, 7.5], [4.5, 8.5], [1.2, 9.1]], finSide: [[3.4, 0.5], [7.9, 0.5], [8.2, 3.6], [6.9, 3.6]]},
         f35: {nose: -9.2, tail: 7.4, w: 1.65, chine: 3.0, wingR: [[1.3, -2.4], [5.4, 2.2], [5.4, 3.3], [1.3, 4.2]], tails: 2, cant: 0.4, engines: 1, flat: false, intake: "caret", stab: [[1.0, 4.6], [3.4, 6.6], [3.4, 7.4], [1.0, 7.4]], finSide: [[3.2, 0.6], [6.9, 0.6], [7.4, 3.2], [5.7, 3.2]]},
         f15: {nose: -10.4, tail: 8.8, w: 1.45, chine: 2.4, wingR: [[1.6, -2.4], [6.6, 3.0], [6.6, 4.4], [1.6, 4.6]], tails: 2, cant: 0.04, engines: 2, spread: 0.9, intake: "box", stab: [[1.4, 5.6], [4.4, 7.8], [4.4, 8.8], [1.4, 8.8]], finSide: [[4.4, 0.8], [8.3, 0.8], [8.8, 4.3], [7.0, 4.3]]},
         su27: {nose: -11, tail: 9.4, w: 1.3, chine: 2.2, wingR: [[1.2, -5.5], [2.0, -2.2], [7.4, 3.2], [7.4, 4.3], [2.0, 4.6]], tails: 2, cant: 0.06, engines: 2, spread: 1.55, pods: true, intake: "under", stab: [[2.0, 6.6], [4.6, 8.8], [4.6, 9.6], [2.0, 9.6]], finSide: [[4.8, 0.7], [8.4, 0.7], [9.1, 4.4], [7.3, 4.4]], finX: 1.8},
@@ -543,9 +543,12 @@
             g.add(intake);
         });
         if (def.intake === "caret" || def.intake === "box") [-1, 1].forEach(s => {
+            // Intake trunks run all the way back and blend into the body, like a real twin-engine jet.
+            const ox = w + 0.25, back = def.engines === 2 ? (def.spread || 0.8) + 0.55 : w * 0.6;
             const caret = mesh(loft([
-                {z: -4.6, w: 0.42, h: 0.5, n: 4}, {z: -3.4, w: 0.55, h: 0.6, n: 4}, {z: 0.5, w: 0.5, h: 0.55, n: 3},
-            ], 16), body, s * (w + 0.25), -0.05, 0);
+                {z: -4.6, w: 0.42, h: 0.5, n: 4, x: 0}, {z: -3.4, w: 0.56, h: 0.62, n: 4, x: 0}, {z: -0.5, w: 0.62, h: 0.62, n: 3.4, x: -0.05},
+                {z: 3, w: 0.62, h: 0.58, n: 3.2, x: -0.12}, {z: L1 - 1.6, w: 0.55, h: 0.5, n: 3, x: back - ox}, {z: L1 - 0.5, w: 0.48, h: 0.44, n: 3, x: back - ox},
+            ], 20), body, s * ox, -0.05, 0);
             if (def.intake === "caret") caret.rotation.z = s * -0.18;
             g.add(caret);
             const mouth = intakeMouth(0.86, 1.02, 4, body);
@@ -574,6 +577,11 @@
         }
         const wingGeo = wing(both(def.wingR), 0.32, {tip: 0.35, dihedral: -0.03});
         g.add(mesh(wingGeo, body, 0, -0.05, 0));
+        if (def.flat) {
+            // Stealth chine: the sharp edge that runs from the nose back into the wing.
+            const ch = [[0.3, L0 + 2.2], [w + 0.66, -4.7], [w + 0.66, -1.2], [0.3, -1.2]];
+            g.add(mesh(wing(both(ch), 0.1, {tip: 1, camber: 0}), body, 0, -0.02, 0));
+        }
         const wr = def.wingR, tip = wr[wr.length - 3] || wr[1], tipBack = wr[wr.length - 2];
         [-1, 1].forEach(s => {
             const span = Math.abs(tipBack[0]);
@@ -612,7 +620,7 @@
                 d.rotation.y = side * Math.PI / 2;
                 f.add(d);
             });
-            f.position.set(s * (def.finX || w * 0.7), 0.55, 0);
+            f.position.set(s * (def.finX || (def.engines === 2 && !def.pods ? w + 0.2 : w * 0.7)), 0.55, 0);
             f.rotation.z = -s * def.cant;
             g.add(f);
         });
@@ -656,7 +664,7 @@
         g.add(mesh(new T.BoxGeometry(0.42, 0.5, 0.18), black, 0, 0.98, cz + 0.85));
         const nz = L1 - 0.4;
         if (def.flat) [-1, 1].forEach(s => {
-            const nb = mesh(new T.BoxGeometry(0.95, 0.55, 1.2), plain(0x3a3632, 0.35, 0.85), s * def.spread, 0, nz + 0.6);
+            const nb = mesh(loft([{z: nz - 0.6, w: 0.56, h: 0.36, n: 4}, {z: nz + 0.4, w: 0.52, h: 0.3, n: 4.5}, {z: nz + 1.0, w: 0.46, h: 0.22, n: 5}], 24), plain(0x3a3632, 0.35, 0.85), s * def.spread, 0, 0);
             g.add(nb);
             const hot = new T.Mesh(new T.PlaneGeometry(0.75, 0.38), glowMat(0xff7a2a, 0.6));
             hot.position.set(s * def.spread, 0, nz + 0.9);
@@ -694,7 +702,7 @@
             g.add(r);
         });
         out.tips = [[-span, -0.05, def.wingR[def.wingR.length - 2][1]], [span, -0.05, def.wingR[def.wingR.length - 2][1]]];
-        out.tail = [def.tails === 2 ? (def.finX || w * 0.7) : 0, 4.2, def.finSide[2][0]];
+        out.tail = [def.tails === 2 ? (def.finX || (def.engines === 2 && !def.pods ? w + 0.2 : w * 0.7)) : 0, 4.2, def.finSide[2][0]];
     }
 
     function buildA10(color, opts, out) {

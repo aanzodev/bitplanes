@@ -5,39 +5,54 @@ BitModules[4] = function (M, j, t) {
     });
     var L = t(2);
 
+    // 2D jet, side view: nose cone, bubble canopy, swept fin, wing and tailplane, intake, nozzle.
     function J(M, j) {
         return (
             "data:image/svg+xml;base64," +
             btoa(`<svg width="36px" height="22px" viewBox="0 0 36 22" xmlns="http://www.w3.org/2000/svg">
-        <path d="M26.5 10 L30.5 1.5 L34.5 1.5 L34 10 Z" fill="${M}" stroke="#000" stroke-width="1"/>
-        <path d="M1 12.5 L7.5 9.5 L30 9 L35 10.5 L35 13.5 L30 14.5 L7.5 14.5 Z" fill="${M}" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/>
-        <path d="M1 12.5 L7.5 9.5 L7.5 14.5 Z" fill="#555" stroke="#000" stroke-width="1" stroke-linejoin="round"/>
-        <path d="M12.5 12.5 L23.5 12.5 L29 19.5 L22 19.5 Z" fill="${M}" stroke="#000" stroke-width="1" stroke-linejoin="round"/>
-        <path d="M12.5 12.5 L23.5 12.5 L29 19.5 L22 19.5 Z" fill="#000" fill-opacity="0.25"/>
-        <path d="M27 12 L33 12" stroke="#000" stroke-opacity="0.35"/>
-        <path d="M8.5 9.6 C10 5.5 16 5.2 18.5 9.3 Z" fill="${j ? "#9fdcff" : "#46616e"}" stroke="#000" stroke-width="1"/>
-        ${j ? '<circle cx="13.5" cy="8" r="1.8" fill="#8B572A" stroke="#000" stroke-width="0.6"/>' : ""}
-        <rect x="34.5" y="10.8" width="1.5" height="2.4" fill="#ff9d00"/>
+        <path d="M24 9.7 L30.4 1.5 L33 1.5 L34.3 9.8 Z" fill="${M}" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>
+        <path d="M30.4 1.5 L33 1.5 L33.4 4.2 L28.6 4.1 Z" fill="#000" fill-opacity="0.22"/>
+        <path d="M27.2 11.9 L33 11.7 L35.4 8.9 L33.6 8.8 Z" fill="${M}" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+        <path d="M0.8 12.7 C3 11.2 6 10.3 9.5 10 L27 9.4 Q32 9.5 34.6 10.4 L34.6 13.3 Q31 14.2 27 14.4 L12 14.8 Q6 14.7 3.5 13.6 Z" fill="${M}" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>
+        <path d="M3.5 13.6 Q6 14.7 12 14.8 L27 14.4 Q31 14.2 34.6 13.3 L34.6 12.2 L4.2 12.6 Z" fill="#000" fill-opacity="0.2"/>
+        <path d="M9.6 10.4 L27 9.8" stroke="#fff" stroke-opacity="0.4" stroke-width="0.6" stroke-linecap="round"/>
+        <path d="M0.8 12.7 C2 11.8 3.2 11.3 4.6 11 L4.8 13.9 Q2.5 13.4 0.8 12.7 Z" fill="#000" fill-opacity="0.35"/>
+        <path d="M11.5 14.7 L16.8 14.6 L16.4 16.1 L12.4 16.2 Z" fill="#2a2d31" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
+        <path d="M13 13.3 L23.8 12.8 L28.6 17.6 L23.4 17.8 Z" fill="${M}" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+        <path d="M13 13.3 L23.8 12.8 L28.6 17.6 L23.4 17.8 Z" fill="#000" fill-opacity="0.18"/>
+        <path d="M26.6 13.4 L32.6 13.1 L35 16.1 L32 16.2 Z" fill="${M}" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+        <path d="M19 11.6 L26 11.3 M28.5 11.2 L33 11.1" stroke="#000" stroke-opacity="0.25" stroke-width="0.5"/>
+        <path d="M7.8 10.3 C9.4 6.5 15.2 6.3 18.6 9.7 Z" fill="${j ? "#9fdcff" : "#46616e"}" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+        <path d="M9.4 9.4 C10.4 7.6 12.6 7 14.2 7.3" stroke="#fff" stroke-opacity="0.75" stroke-width="0.7" fill="none" stroke-linecap="round"/>
+        ${j ? '<circle cx="13.6" cy="8.6" r="1.6" fill="#8B572A" stroke="#000" stroke-width="0.5"/>' : ""}
+        <path d="M34.6 10.6 L35.9 11 L35.9 12.8 L34.6 13.2 Z" fill="#3a3632" stroke="#000" stroke-width="0.5"/>
+        <rect x="35.3" y="11.2" width="0.7" height="1.4" fill="#ff9d00"/>
     </svg>`)
         );
     }
 
+    // 2D propeller plane, side view: spinner and spinning propeller, cowl, rounded fin, elliptical wing.
     function K(M, j) {
         return (
             "data:image/svg+xml;base64," +
             btoa(`<svg width="36px" height="22px" viewBox="0 0 36 22" xmlns="http://www.w3.org/2000/svg">
-    <path d="M26.5 11 L29.5 3.5 L33.8 3.5 L34 11 Z" fill="${M}" stroke="#000" stroke-width="1" stroke-linejoin="round"/>
-    <path d="M13 16.5 L12 19" stroke="#000" stroke-width="1"/>
-    <circle cx="12" cy="19.6" r="1.6" fill="#D8D8D8" stroke="#000" stroke-width="0.6"/>
-    <path d="M4 10.2 Q6 8 11 8 L30 9.5 L34.5 11 L34.2 12.6 L28 14 L11 15.2 Q6 15.2 4 13.2 Z" fill="${M}" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/>
-    <path d="M4 10.2 Q6 8 8.5 8.2 L8.5 15 Q6 15.2 4 13.2 Z" fill="#3a3a3a"/>
-    <path d="M27.5 11.8 L35 11.8" stroke="#000" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M10.5 13.2 L22.5 13.2 L20.5 17.2 L12.5 17.2 Z" fill="${M}" stroke="#000" stroke-width="1" stroke-linejoin="round"/>
-    <path d="M10.5 13.2 L22.5 13.2 L20.5 17.2 L12.5 17.2 Z" fill="#000" fill-opacity="0.2"/>
-    <path d="M13 8.3 C14.2 4.6 19.2 4.6 20.6 8.8 Z" fill="${j ? "#9fdcff" : "#46616e"}" stroke="#000" stroke-width="1"/>
-    ${j ? '<circle cx="16.6" cy="7" r="1.7" fill="#8B572A" stroke="#000" stroke-width="0.6"/>' : ""}
-    <path d="M2.3 3 L2.3 19.5" stroke="#616161" stroke-opacity="0.9" stroke-linecap="square"/>
-    <circle cx="3" cy="11.6" r="1.6" fill="#555" stroke="#000" stroke-width="0.6"/>
+    <path d="M27 10 Q27.8 4.8 31 3.6 Q33.6 3.3 34 6 L34.3 11 Z" fill="${M}" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M13.2 15 L12.2 18.6" stroke="#000" stroke-width="1"/>
+    <circle cx="12" cy="19.4" r="1.7" fill="#2b2b2b" stroke="#000" stroke-width="0.5"/><circle cx="12" cy="19.4" r="0.7" fill="#c9c9c9"/>
+    <path d="M4.2 10 Q6 8.2 10 8 L28 9.6 Q32.5 10.4 34.6 11.2 L34.3 12.4 Q31 13.4 27 13.6 L11 15.2 Q6 15.2 4.2 13.4 Z" fill="${M}" stroke="#000" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M4.2 13.4 Q6 15.2 11 15.2 L27 13.6 Q31 13.4 34.3 12.4 L34.4 11.6 L4.4 12.3 Z" fill="#000" fill-opacity="0.2"/>
+    <path d="M10.5 8.6 L27.5 10" stroke="#fff" stroke-opacity="0.4" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M4.2 10 Q6 8.2 8.8 8.1 L8.8 15.1 Q6 15.2 4.2 13.4 Z" fill="#2f3133"/>
+    <path d="M9.3 9.6 L11.2 9.6 M9.3 10.8 L11.2 10.8" stroke="#1a1a1a" stroke-width="0.7" stroke-linecap="round"/>
+    <path d="M28.2 11.6 L33.8 11.5 Q35 12.9 33.4 13.5 L29.6 13.2 Z" fill="${M}" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+    <path d="M10.6 13.3 Q16 12.4 22.8 12.9 Q21.8 16.8 16.2 17.5 Q12 17.3 10.6 13.3 Z" fill="${M}" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+    <path d="M10.6 13.3 Q16 12.4 22.8 12.9 Q21.8 16.8 16.2 17.5 Q12 17.3 10.6 13.3 Z" fill="#000" fill-opacity="0.18"/>
+    <path d="M13.4 8.3 C14.5 4.8 19.4 4.7 21 8.8 Z" fill="${j ? "#9fdcff" : "#46616e"}" stroke="#000" stroke-width="0.8" stroke-linejoin="round"/>
+    <path d="M14.6 7.6 C15.2 6.3 16.6 5.8 17.6 5.9" stroke="#fff" stroke-opacity="0.75" stroke-width="0.6" fill="none" stroke-linecap="round"/>
+    ${j ? '<circle cx="17" cy="7.1" r="1.6" fill="#8B572A" stroke="#000" stroke-width="0.5"/>' : ""}
+    <ellipse cx="2.6" cy="11.7" rx="0.9" ry="9.2" fill="#9aa0a6" fill-opacity="0.35"/>
+    <path d="M2.6 2.8 L2.6 20.6" stroke="#5a5f64" stroke-opacity="0.85" stroke-width="0.8" stroke-linecap="round"/>
+    <path d="M4.4 10.1 Q1.4 11.7 4.4 13.3 Z" fill="#cfd3d6" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
 </svg>`)
         );
     }
@@ -57,8 +72,8 @@ BitModules[4] = function (M, j, t) {
     }
 
     const BODY = {
-        jet: {d: "M1 12.5 L7.5 9.5 L30 9 L35 10.5 L35 13.5 L30 14.5 L7.5 14.5 Z", nose: [8, 13.2]},
-        prop: {d: "M4 10.2 Q6 8 11 8 L30 9.5 L34.5 11 L34.2 12.6 L28 14 L11 15.2 Q6 15.2 4 13.2 Z", nose: [6.5, 13]},
+        jet: {d: "M0.8 12.7 C3 11.2 6 10.3 9.5 10 L27 9.4 Q32 9.5 34.6 10.4 L34.6 13.3 Q31 14.2 27 14.4 L12 14.8 Q6 14.7 3.5 13.6 Z", nose: [6.5, 13.2]},
+        prop: {d: "M4.2 10 Q6 8.2 10 8 L28 9.6 Q32.5 10.4 34.6 11.2 L34.3 12.4 Q31 13.4 27 13.6 L11 15.2 Q6 15.2 4.2 13.4 Z", nose: [9, 13.2]},
         bomber: {d: "M1 13 Q5 10.3 9.5 9.6 Q12.5 6.6 16.5 7.4 Q20.5 8.2 23.5 9.9 L35 12.4 L33.5 13.9 Q19 15.6 6 14.9 Z", nose: [3.5, 13.3]},
         "": {d: "M7,6 C9.6,6 12.1,6 14.5,6 C16.3,8.4 19,8.8 21,6 C24.1,9 26.9,8.4 29.4,4.1 C30.8,0.1 35,1.4 35,4.1 L35,9.5 C27.2,13.6 18.3,15.4 14.5,16 C12,16.2 9.5,15.9 7,15 L7,6 Z", nose: [8, 11.5]},
     };
