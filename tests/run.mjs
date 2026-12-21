@@ -265,6 +265,25 @@ async function run() {
         check((await p.evaluate(() => BitEngine.require(7).c.bullets)) > before, "F didn't fire");
     });
 
+    await test("2d", "chrome and animated paints keep moving in flight (not frozen)", async open => {
+        for (const [color, plane] of [["#ff3d01", "f16"], ["#1e2228", "spitfire"]]) {
+            const p = await open({storage: {shop: {coins: 0, owned: ["classic", plane], selected: plane, upgrades: {}, paint: {}, pattern: {}, paintsOwned: [color]}}});
+            await p.evaluate(c => BitMarket.setPaint(c), color);
+            await p.click(".play-btn");
+            await p.waitForTimeout(1500);
+            const shots = [];
+            for (let i = 0; i < 4; i++) {
+                shots.push(await p.evaluate(() => {
+                    const sp = BitEngine.player.hasPlane().sprite;
+                    return {animated: !!sp.animated, frames: sp.frames ? sp.frames.length : 0, img: sp.canvas.toDataURL()};
+                }));
+                await p.waitForTimeout(330);
+            }
+            const distinct = new Set(shots.map(x => x.img)).size;
+            check(shots[0].animated && shots[0].frames >= 12 && distinct >= 2, color + ": " + JSON.stringify({animated: shots[0].animated, frames: shots[0].frames, distinct}));
+        }
+    });
+
     await test("2d", "flares: 20 per press over about 1.2 seconds, burning about 4 seconds", async open => {
         const p = await open();
         await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16")));
@@ -528,6 +547,19 @@ async function run() {
             return out;
         });
         check(r.start === 0 && r.wave1 === 1 && r.bots1 === 2 && r.red && r.paid && r.wave2 === 2 && r.bots2 === 3 && r.lives === 0 && r.over && r.results && r.best === 2, JSON.stringify(r));
+    });
+
+    await test("flightmode", "chrome paint is shiny at Low graphics too", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16"), BitMarket.givePaint("#1e2228"), BitMarket.setPaint("#1e2228"), document.querySelector('input[value="flightfree"]').checked = true));
+        await p.click(".play-btn");
+        await p.waitForFunction(() => BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const types = new Set();
+            BitFlightMode.state().player.mesh.traverse(o => o.material && types.add(o.material.type));
+            return [...types];
+        });
+        check(r.includes("MeshPhongMaterial"), "materials: " + r);
     });
 
     await test("flightmode", "3D Free Flight and photo mode: no enemies, the HUD hides, a picture saves", async open => {
