@@ -23,6 +23,9 @@
     const matCache = new Map();
 
     function paint(color, opts = {}) {
+        const C = window.BitCatalog && window.BitCatalog.seasonPaints;
+        const hex = "#" + new T.Color(color).getHexString();
+        if (C && C.some(p => p.finish === "chrome" && p.color.toLowerCase() === hex)) opts = Object.assign({}, opts, {rough: 0.07, metal: 1, chrome: true});
         const key = [color, opts.pattern || "", opts.rough || 0, opts.metal || 0, D.pbr ? 1 : 0].join("|");
         if (matCache.has(key)) return matCache.get(key);
         let m;

@@ -24,21 +24,21 @@
         if (tab === "pilot") {
             const owned = S.state().owned;
             return S.list.filter(s => owned.includes(s.id)).map(s => ({
-                id: s.id, name: s.name, on: S.selected().id === s.id, img: S.image(s), season: !!s.season,
+                id: s.id, name: s.name, on: S.selected().id === s.id, img: S.image(s), season: s.season || "",
                 sub: S.rarity[s.rarity].name, color: S.rarity[s.rarity].color,
             }));
         }
         if (tab === "plane") {
             return m.planes.filter(x => st.owned.includes(x.id)).map(x => ({
-                id: x.id, name: x.name, on: x.id === p.id, img: planeImg(x), wide: true,
+                id: x.id, name: x.name, on: x.id === p.id, img: planeImg(x), wide: true, mastery: window.BitMastery && window.BitMastery.info(x.id),
                 sub: x.exclusive ? "Exclusive" : x.special ? "Special" : "Plane", color: x.exclusive ? "#e5a50a" : x.special ? "#8e44ad" : "#2a7de1",
             }));
         }
         if (tab === "paint") {
             const current = (st.paint && st.paint[p.id]) || null;
             return m.paints.map(x => ({
-                id: x.color || "", name: x.name, on: (x.color || null) === current, img: planeImg(p, x.color || null), wide: true, season: !!x.season,
-                sub: x.season ? "Season 1" : x.color ? "Paint" : "Factory", color: x.season ? "#18c8ff" : x.color || p.color, swatch: x.color || p.color,
+                id: x.color || "", name: x.name, on: (x.color || null) === current, img: planeImg(p, x.color || null), wide: true, season: x.season || "",
+                sub: x.season ? `Season ${x.season.slice(1)}${x.finish === "chrome" ? " · chrome" : ""}` : x.mastery ? `Mastery ${x.mastery}` : x.color ? "Paint" : "Factory", color: x.season ? "#18c8ff" : x.color || p.color, swatch: x.color || p.color, masteryPaint: !!x.mastery,
             }));
         }
         const pat = m.patternOf(p);
@@ -70,10 +70,16 @@
             </div>
             <div class="lk-main">
                 <div class="lk-tabs">${TABS.map(t => `<button type="button" class="lk-tab ${t.id === tab ? "on" : ""}" data-tab="${t.id}">${t.icon} ${t.name}</button>`).join("")}</div>
-                <p class="lk-note">${tab === "paint" || tab === "pattern" ? `For your ${esc(p.name)}. ` : ""}${list.length} item${list.length === 1 ? "" : "s"}. Buy more in Aircraft Selection, Aircraft Customization and the Battle Pass.</p>
+                <p class="lk-note">${tab === "plane" ? "★ is plane mastery: fly a plane and shoot down planes with it to level it up. Levels 3, 6 and 10 unlock mastery paints. " : ""}${tab === "paint" || tab === "pattern" ? `For your ${esc(p.name)}. ` : ""}${list.length} item${list.length === 1 ? "" : "s"}.</p>
+                <div class="lk-buy">
+                    <button type="button" class="open-market lk-buy-btn">✈ Buy planes &amp; upgrades</button>
+                    <button type="button" class="open-customization lk-buy-btn">🧑‍✈️ Buy pilots</button>
+                    <button type="button" class="open-itemshop lk-buy-btn">🛒 Item Shop</button>
+                </div>
                 <div class="lk-grid ${list[0] && list[0].wide ? "wide" : ""}">${list.map(it => `
                     <button type="button" class="lk-item ${it.on ? "on" : ""}" data-id="${esc(it.id)}" style="--rar: ${it.color}" title="${esc(it.name)}">
-                        ${it.season ? `<span class="lk-season">S1</span>` : ""}
+                        ${it.season ? `<span class="lk-season">${it.season.toUpperCase()}</span>` : ""}${it.masteryPaint ? `<span class="lk-season lk-mastery">★</span>` : ""}
+                        ${it.mastery ? `<span class="lk-mlevel" title="Mastery ${it.mastery.level}: ${it.mastery.max ? "max" : it.mastery.next + " points to the next level"}">★${it.mastery.level}<i style="width: ${Math.round(it.mastery.frac * 100)}%"></i></span>` : ""}
                         ${it.swatch ? `<span class="lk-swatch" style="background: ${it.swatch}"></span>` : ""}
                         <span class="lk-art"><img src="${it.img}" alt=""></span>
                         <b>${esc(it.name)}</b><small>${it.on ? "Equipped" : esc(it.sub)}</small>
@@ -99,6 +105,7 @@
         el.addEventListener("click", ev => {
             const t = ev.target;
             if (t === el || t.closest(".lk-close")) return (el.hidden = true);
+            if (t.closest(".lk-buy-btn")) el.hidden = true;
             const tb = t.closest(".lk-tab");
             if (tb) {
                 tab = tb.dataset.tab;

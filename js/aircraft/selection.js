@@ -98,12 +98,15 @@
 
     function init() {
         const panel = document.querySelector(".shop");
-        const opens = document.querySelectorAll(".open-market");
         const close = panel && panel.querySelector(".close-shop");
-        if (panel) opens.forEach(open => open.addEventListener("click", () => {
+        const show = () => {
             render();
             panel.hidden = false;
-        }));
+        };
+        if (panel) {
+            window.BitOpenMarket = show;
+            document.addEventListener("click", ev => ev.target.closest && ev.target.closest(".open-market") && show());
+        }
         if (close && panel) close.addEventListener("click", () => panel.hidden = true);
         if (panel) panel.addEventListener("click", e => {
             if (e.target === panel) return panel.hidden = true;

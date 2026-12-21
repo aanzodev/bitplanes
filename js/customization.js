@@ -6,6 +6,7 @@ window.BitCustomization = (function () {
         epic: {name: "Epic", color: "#8e44ad"},
         legendary: {name: "Legendary", color: "#e5a50a"},
         season: {name: "Season 1", color: "#18c8ff"},
+        season2: {name: "Season 2 · Animated", color: "#ff4fd8"},
     };
     const SKINS = [
         {id: "rookie", name: "Rookie", rarity: "common", price: 0, desc: "Fresh out of flight school.",
@@ -59,7 +60,55 @@ window.BitCustomization = (function () {
             cap: "jet", capColor: "#0f2a3a", visor: "#39ff88", jacket: "#123c4f", pants: "#0b2533", scarf: "#39ff88", collar: "#1f5a6b", skin: "#ffdbac", gloves: "#b388ff", neon: "#39ff88", stars: "#b388ff"},
         {id: "thunderbolt", name: "Thunderbolt", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass, final tier. Strikes twice.",
             cap: "jet", capColor: "#141414", stripe: "#18c8ff", visor: "#18c8ff", jacket: "#1c1c24", pants: "#101016", scarf: "#18c8ff", collar: "#2a2a36", skin: "#e0ac69", gloves: "#18c8ff", flames: true, shine: true},
+        // Season 2: Chrome Rush. Animated pilots, only from the Season 2 Battle Pass.
+        {id: "prism", name: "Prism", rarity: "season2", season: "s2", price: 0, desc: "Season 2 Battle Pass. Animated: the suit and visor cycle through every color.",
+            cap: "jet", capColor: "#f2f2f7", visor: "#ff3b6b", jacket: "#e8e8f0", pants: "#2a2a3a", scarf: "#ffffff", collar: "#d0d0e0", skin: "#ffdbac", gloves: "#2a2a3a",
+            anim: ["prism"], colors: ["#ff3b6b", "#ffb43b", "#f5ff3b", "#3bff8a", "#3bc8ff", "#8a5cff"]},
+        {id: "plasma", name: "Plasma Core", rarity: "season2", season: "s2", price: 0, desc: "Season 2 Battle Pass. Animated: a pulsing plasma glow and racing neon lines.",
+            cap: "jet", capColor: "#1a0b2e", stripe: "#ff4fd8", visor: "#ff4fd8", jacket: "#24103d", pants: "#140822", scarf: "#ff4fd8", collar: "#3a1a5e", skin: "#c68642", gloves: "#ff4fd8",
+            neon: "#ff4fd8", anim: ["plasma"], glow: "#ff4fd8"},
+        {id: "hologram", name: "Hologram", rarity: "season2", season: "s2", price: 0, desc: "Season 2 Battle Pass. Animated: flickers like a projection, with moving scan lines.",
+            cap: "leather", capColor: "#2fd8ff", jacket: "#1fb8e0", pants: "#1590b0", scarf: "#b8fbff", collar: "#7fefff", lens: "#ffffff", skin: "#9fefff", gloves: "#7fefff",
+            anim: ["holo"], glow: "#4ff0ff"},
+        {id: "chromeace", name: "Chrome Ace", rarity: "season2", season: "s2", price: 0, desc: "Season 2 Battle Pass, final tier. Animated: a mirror-chrome suit with a sweeping shine and a golden aura.",
+            cap: "jet", capColor: "#d8dde4", stripe: "#e6b422", visor: "#e6b422", jacket: "#b9c2cc", pants: "#6b7480", scarf: "#e6b422", collar: "#e9edf2", skin: "#e0ac69", gloves: "#e6b422",
+            anim: ["chrome", "plasma"], glow: "#ffd34d", medals: true},
     ];
+
+    // Animated pilots: SVG animation inside the picture, so it plays everywhere the pilot is shown.
+    function animated(s, bust) {
+        const loop = (attr, values, dur, extra = "") => `<animate attributeName="${attr}" values="${values.join(";")}" dur="${dur}s" repeatCount="indefinite" ${extra}/>`;
+        const visor = "M43 38 Q60 31 77 38 L77 50 Q60 57 43 50 Z";
+        const back = [], front = [];
+        for (const kind of s.anim || []) {
+            if (kind === "prism") {
+                const c = s.colors, cycle = c.concat(c[0]), shifted = c.slice(2).concat(c.slice(0, 2), c[2]);
+                if (!bust) front.push(`<g clip-path="url(#torso)"><rect x="30" y="60" width="60" height="80" opacity=".72" fill="${c[0]}">${loop("fill", cycle, 4)}</rect></g>`,
+                    `<path d="M70 77 Q86 84 98 76 Q92 92 72 87 Z" opacity=".8" fill="${c[3]}">${loop("fill", shifted, 4)}</path>`);
+                front.push(`<path d="${visor}" fill="${c[2]}" stroke="#1b1b1b" stroke-width="2.2">${loop("fill", shifted, 4)}</path>`,
+                    `<path d="M48 39 Q55 36 61 37" stroke="#fff" stroke-opacity=".7" stroke-width="2.5" fill="none" stroke-linecap="round"/>`);
+            } else if (kind === "plasma") {
+                back.push(`<ellipse cx="60" cy="${bust ? 46 : 110}" rx="${bust ? 30 : 54}" ry="${bust ? 30 : 104}" fill="url(#aura)">${loop("opacity", [0.25, 0.85, 0.25], 1.8)}</ellipse>`);
+                if (!bust && s.neon) front.push(`<g clip-path="url(#torso)" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="10 34">
+                    <path d="M38 96 L82 88">${loop("stroke-dashoffset", [44, 0], 0.9)}</path><path d="M38 112 L82 104">${loop("stroke-dashoffset", [0, 44], 0.9)}</path></g>`);
+                front.push(`<path d="${visor}" fill="#fff" opacity="0">${loop("opacity", [0, 0.45, 0], 1.8)}</path>`);
+            } else if (kind === "holo") {
+                const lines = Array.from({length: 26}, (_, i) => `M0 ${i * 9} H120`).join(" ");
+                front.push(`<g opacity=".35"><path d="${lines}" stroke="${s.glow}" stroke-width="2.5">
+                    <animateTransform attributeName="transform" type="translate" values="0 -9;0 0" dur=".7s" repeatCount="indefinite"/></path></g>`);
+                back.push(`<ellipse cx="60" cy="${bust ? 70 : 212}" rx="${bust ? 26 : 40}" ry="6" fill="${s.glow}" opacity=".5">${loop("opacity", [0.3, 0.7, 0.3], 1.2)}</ellipse>`);
+            } else if (kind === "chrome") {
+                const band = `<rect x="-40" y="0" width="26" height="220" fill="url(#sheen)" transform="skewX(-18)">${loop("x", [-40, 150], 2.6)}</rect>`;
+                if (!bust) front.push(`<g clip-path="url(#torso)">${band}</g>`);
+                front.push(`<g clip-path="url(#helm)">${band}</g>`);
+            }
+        }
+        const defs = `<radialGradient id="aura"><stop offset="0" stop-color="${s.glow || "#fff"}" stop-opacity=".9"/><stop offset="1" stop-color="${s.glow || "#fff"}" stop-opacity="0"/></radialGradient>
+            <linearGradient id="sheen" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+            <clipPath id="helm"><path d="M40 48 Q38 18 60 18 Q82 18 80 48 L80 54 L40 54 Z"/></clipPath>`;
+        const flicker = (s.anim || []).includes("holo") ? loop("opacity", [0.92, 0.92, 0.6, 0.92, 0.8, 0.92], 2.4) : "";
+        return {defs, back: back.join(""), front: front.join(""), flicker};
+    }
 
     let state = {owned: ["rookie"], selected: "rookie"};
     const listeners = [];
@@ -147,9 +196,10 @@ window.BitCustomization = (function () {
             <path d="M46 70 Q60 80 74 70 L75 75 Q60 85 45 75 Z" fill="${s.scarf}" ${o}/>
             <path d="M70 77 Q86 84 98 76 Q92 92 72 87 Z" fill="${s.scarf}" ${o}/>
             <ellipse cx="60" cy="44" rx="17" ry="19" fill="${s.skin}" ${o}/>`;
+        const a = s.anim ? animated(s, bust) : {defs: "", back: "", front: "", flicker: ""};
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${bust ? 60 : 120}" height="${bust ? 60 : 220}" viewBox="${bust ? "28 12 64 64" : "0 0 120 220"}">
-            <defs><clipPath id="torso"><path d="${torso}"/></clipPath></defs>
-            ${bust ? "" : body}${neck}${face}${head}</svg>`;
+            <defs><clipPath id="torso"><path d="${torso}"/></clipPath>${a.defs}</defs>
+            ${a.back}<g>${a.flicker}${bust ? "" : body}${neck}${face}${head}${a.front}</g></svg>`;
         return "data:image/svg+xml;base64," + btoa(svg);
     }
 
@@ -248,7 +298,7 @@ window.BitCustomization = (function () {
             if (b && b.dataset.equip) equip(b.dataset.equip);
         });
         document.addEventListener("keydown", ev => ev.key === "Escape" && (el.hidden = true));
-        document.querySelectorAll(".open-customization").forEach(b => b.addEventListener("click", open));
+        document.addEventListener("click", ev => ev.target.closest && ev.target.closest(".open-customization") && open());
         listeners.push(render);
         if (window.BitMarket) window.BitMarket.onChange(render);
     }

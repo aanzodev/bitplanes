@@ -35,7 +35,8 @@ window.BitStatistics = (function () {
             s.streak += kills;
             s.bestStreak = Math.max(s.bestStreak, s.streak);
             s.coinsEarned += kills * COINS_PER_KILL;
-            if (lastPlaneId) s.planeKills[lastPlaneId] = (s.planeKills[lastPlaneId] || 0) + kills;
+            const df = window.BitFlightMode && window.BitFlightMode.state && window.BitFlightMode.state();
+            if (lastPlaneId && !df) s.planeKills[lastPlaneId] = (s.planeKills[lastPlaneId] || 0) + kills;
         }
         if (deaths > 0) s.streak = 0;
         [lastKilled, lastDeaths] = [s.killed, s.deaths];

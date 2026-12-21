@@ -1,7 +1,7 @@
 window.BitAccount = (function () {
     const KEY = "account";
     const KEYS = ["shop", "skins", "settings", "quests", "progress", "daily", "dailySpin", "raceBest", "stats", "nickname",
-        "uid", "friendCode", "friendsCache", "muted", "dfLastMap", "battlePass"];
+        "uid", "friendCode", "friendsCache", "muted", "dfLastMap", "battlePass", "survivalBest", "redeemed", "masterySeen"];
     let ws = null, ready = false, el, tab = "login", note = "", busy = false, lastSent = "", retry = 1000;
     let acct = read();
 

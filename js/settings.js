@@ -30,6 +30,11 @@ window.BitSettings = (function () {
         {id: "repair", name: "Repair (hold)", keys: ["KeyR", ""]},
         {id: "eject", name: "Eject", keys: ["KeyE", ""]},
         {id: "scores", name: "Scoreboard (hold)", keys: ["Tab", ""]},
+        {id: "photo", name: "Photo mode (hide the HUD, move the camera, save a picture)", keys: ["KeyP", ""]},
+        {id: "chat1", name: "Quick chat: Nice shot! (3D Flight Mode Online)", keys: ["Digit1", ""]},
+        {id: "chat2", name: "Quick chat: Follow me!", keys: ["Digit2", ""]},
+        {id: "chat3", name: "Quick chat: Help!", keys: ["Digit3", ""]},
+        {id: "chat4", name: "Quick chat: Good flight!", keys: ["Digit4", ""]},
     ];
 
     const DEFAULTS = {
