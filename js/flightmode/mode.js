@@ -1289,6 +1289,7 @@
         g.shake *= Math.exp(-dt * 8);
         cam.updateProjectionMatrix();
         g.world.update(dt, cam, p.alive ? p.pos : cam.position);
+        if (D.tickPaints) D.tickPaints(g.time);
         if (p.alive && g.view === "cockpit") p.updateInstruments({dt, time: g.time, sky: g.world.sky, lock: g.lock, threat: g.threat, planes: g.planes, timeLeft: g.match.timeLeft});
         if (g.post) g.post.render(g.scene, cam, dt);
         else g.renderer.render(g.scene, cam);

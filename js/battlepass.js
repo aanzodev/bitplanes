@@ -12,14 +12,16 @@ window.BitBattlePass = (function () {
                 {coins: 400, free: true}, {paint: "#0f8b8d"}, {coins: 1500}, {coins: 500, free: true}, {skin: "skypirate"},
                 {coins: 1500}, {coins: 600, free: true}, {paint: "#ffcc1a"}, {coins: 2000}, {skin: "aurora"},
                 {coins: 800, free: true}, {paint: "#2fe08a"}, {coins: 2500}, {coins: 1000, free: true}, {skin: "thunderbolt"},
+                {coins: 1200, free: true}, {paint: "#6a6f8a"}, {paint: "#ffcc1b"}, {coins: 3000}, {paint: "#18c8fe"},
             ])},
         {id: "s2", name: "Season 2", title: "Chrome Rush", starts: "2027-04-01T00:00:00", ends: "2027-06-30T23:59:59", price: 5000, tierXp: 1000,
-            blurb: "Animated pilots and reflective chrome paints.",
+            blurb: "Animated pilots, reflective chrome paints and animated plane paints.",
             tiers: tiers([
                 {coins: 250, free: true}, {paint: "#c9d1d9"}, {coins: 300, free: true}, {skin: "hologram"}, {coins: 1000},
                 {coins: 400, free: true}, {paint: "#3a6fd8"}, {coins: 1500}, {coins: 500, free: true}, {skin: "plasma"},
                 {coins: 1500}, {coins: 600, free: true}, {paint: "#e89ab0"}, {coins: 2000}, {skin: "prism"},
                 {coins: 800, free: true}, {paint: "#e6b422"}, {coins: 2500}, {coins: 1000, free: true}, {skin: "chromeace"},
+                {coins: 1200, free: true}, {paint: "#ff4fd7"}, {coins: 3000}, {paint: "#ff3b6a"}, {paint: "#2a0a5d"},
             ])},
     ];
     const now = () => Date.now();
@@ -64,6 +66,11 @@ window.BitBattlePass = (function () {
     function paintName(color) {
         const p = ((window.BitCatalog && window.BitCatalog.seasonPaints) || []).find(x => x.color === color);
         return p ? p.name : color;
+    }
+
+    function finishName(color) {
+        const sp = window.BitCatalog && window.BitCatalog.special && window.BitCatalog.special(color);
+        return sp ? (sp.finish === "chrome" ? "Reflective paint" : "Animated paint") : "Paint";
     }
 
     function rewardName(t) {
@@ -139,7 +146,7 @@ window.BitBattlePass = (function () {
             <div class="bp-next-items">${items.map(t => {
                 const s = t.skin && S && S.get(t.skin);
                 return `<div class="bp-next-item" title="${rewardName(t)}">${art(t)}<span>${t.skin ? (s ? s.name : t.skin) : paintName(t.paint)}</span>
-                    <small>${t.skin ? "Animated pilot" : "Chrome paint"}</small></div>`;
+                    <small>${t.skin ? "Animated pilot" : finishName(t.paint)}</small></div>`;
             }).join("")}</div>
         </div>`;
     }
@@ -182,6 +189,7 @@ window.BitBattlePass = (function () {
                     <div class="bp-art">${art(t)}</div>
                     <span class="bp-name">${rewardName(t)}</span>
                     <span class="bp-state">${claimed ? "✓ Claimed" : reached && locked ? "🔒 Unlock the pass" : reached ? "Ready" : locked ? "🔒" : ""}</span>
+                    ${t.paint && finishName(t.paint) !== "Paint" ? `<span class="bp-fx">${finishName(t.paint) === "Reflective paint" ? "✨ Reflective" : "🌈 Animated"}</span>` : ""}
                     ${t.skin || t.paint ? `<span class="bp-excl">Season exclusive</span>` : ""}
                 </div>`;
             }).join("")}</div>${preview()}`;

@@ -2196,15 +2196,25 @@ main .lobby {
     color: #a9bdd8;
 }
 
+.side-shop-item {
+    background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rar, #2a7de1) 75%, #fff 10%), color-mix(in srgb, var(--rar, #2a7de1) 45%, #06102a));
+}
+
+.side-shop-item span {
+    background: rgba(4, 8, 20, 0.75);
+    font-size: 9px;
+    letter-spacing: 0.5px;
+}
+
 .itemshop {
     z-index: 1040;
 }
 
 .itemshop .panel.is-panel {
-    width: min(980px, calc(100vw - 32px));
+    width: min(1060px, calc(100vw - 32px));
     max-height: calc(100vh - 40px);
     overflow: auto;
-    background: linear-gradient(180deg, #0f2a5c, #0a1a3a);
+    background: linear-gradient(180deg, #14244a, #0a1530);
     color: #fff;
 }
 
@@ -2212,13 +2222,8 @@ main .lobby {
     color: #fff;
 }
 
-.is-timer,
 .is-note {
-    margin: 4px 0 12px;
-    color: #c9d6f0;
-}
-
-.is-note {
+    margin: 0 0 12px;
     padding: 8px 12px;
     border-radius: 4px;
     background: rgba(255, 225, 77, 0.14);
@@ -2226,30 +2231,78 @@ main .lobby {
     font-weight: 800;
 }
 
+.is-sections {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 22px;
+}
+
+.is-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: rgba(160, 185, 225, 0.22);
+    color: #dfe9f5;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.is-bar b {
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+    text-transform: none;
+}
+
 .is-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     gap: 12px;
+}
+
+.is-grid.weekly {
+    grid-template-columns: 1fr 1fr;
+}
+
+.is-grid.daily {
+    grid-template-columns: 1fr 1fr;
 }
 
 .is-card {
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 10px;
-    border-radius: 6px;
-    border-bottom: 4px solid var(--rar);
-    background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--rar) 55%, transparent), rgba(6, 14, 32, 0.92) 75%);
+    padding: 0;
+    overflow: hidden;
+    border: 3px solid color-mix(in srgb, var(--rar) 70%, #fff);
+    border-radius: 3px;
+    background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--rar) 80%, #fff 12%), color-mix(in srgb, var(--rar) 70%, #000 30%) 80%);
+    color: #fff;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
 }
 
-.is-card.featured {
-    grid-column: span 2;
-    grid-row: span 2;
+.is-card:hover,
+.is-card:focus-visible {
+    border-color: #ffe14d;
+    box-shadow: 0 0 0 2px #ffe14d;
+    outline: none;
+    transform: translateY(-2px);
+}
+
+.is-card.weekly {
+    min-height: 400px;
+}
+
+.is-card.daily {
+    min-height: 192px;
 }
 
 .is-card.have {
-    opacity: 0.7;
+    filter: saturate(0.55);
 }
 
 .is-art {
@@ -2257,70 +2310,109 @@ main .lobby {
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 110px;
+    min-height: 0;
+    padding: 10px 10px 0;
 }
 
 .is-art img {
-    max-width: 90%;
-    max-height: 150px;
+    max-width: 92%;
+    max-height: 100%;
     object-fit: contain;
+    filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.35));
 }
 
-.is-art img.is-plane {
-    width: 85%;
+.is-card.weekly .is-art img.is-skin {
+    height: 290px;
 }
 
-.is-card.featured .is-art img {
-    max-height: 300px;
+.is-card.daily .is-art img.is-skin {
+    height: 118px;
 }
 
-.is-card small {
-    color: #c9d6f0;
-    margin-bottom: 6px;
+.is-card.weekly .is-art img.is-plane {
+    width: 92%;
 }
 
-.is-off {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    padding: 2px 6px;
-    border-radius: 3px;
-    background: #ff4d6a;
+.is-card.daily .is-art img.is-plane {
+    width: 84%;
+}
+
+.is-label {
+    display: flex;
+    flex-direction: column;
+    padding: 6px 6px 5px;
+    background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.28));
+}
+
+.is-label b {
+    font-size: 19px;
     font-weight: 900;
+    text-transform: uppercase;
+    line-height: 1.05;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
 }
 
-.is-buy {
+.is-card.daily .is-label b {
+    font-size: 15px;
+}
+
+.is-label small {
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 12px;
+}
+
+.is-price {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 8px;
-    border: 0;
-    border-radius: 4px;
-    background: #ffe14d;
-    color: #1a1400;
-    font: inherit;
+    padding: 7px;
+    background: rgba(6, 12, 32, 0.88);
+    font-size: 18px;
     font-weight: 900;
-    cursor: pointer;
 }
 
-.is-buy s {
-    opacity: 0.55;
-    font-weight: 700;
+.is-card.daily .is-price {
+    padding: 5px;
+    font-size: 15px;
 }
 
-.is-buy:disabled {
-    background: rgba(255, 255, 255, 0.18);
-    color: #c9d6f0;
-    cursor: not-allowed;
+.is-card[aria-disabled] .is-price {
+    color: #a9bdd8;
 }
 
-.is-owned {
-    padding: 8px;
-    border-radius: 4px;
-    background: rgba(60, 200, 120, 0.25);
+.is-card.have .is-price {
     color: #8ff0b4;
+}
+
+.is-rarity,
+.is-fx {
+    position: absolute;
+    top: 6px;
+    padding: 1px 6px;
+    border-radius: 2px;
+    background: rgba(4, 8, 20, 0.6);
+    font-size: 10px;
     font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.is-rarity {
+    left: 6px;
+}
+
+.is-fx {
+    right: 6px;
+    font-size: 13px;
+}
+
+.is-foot {
+    margin: 14px 0 0;
+    padding: 8px 12px;
+    background: rgba(160, 185, 225, 0.14);
+    color: #c9d6f0;
+    font-size: 13px;
     text-align: center;
 }
 
@@ -2329,9 +2421,9 @@ main .lobby {
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    margin-top: 16px;
+    margin-top: 12px;
     padding: 12px;
-    border-radius: 6px;
+    border-radius: 4px;
     background: rgba(255, 255, 255, 0.06);
 }
 
@@ -2358,10 +2450,17 @@ main .lobby {
     cursor: pointer;
 }
 
-@media (max-width: 640px) {
-    .is-card.featured {
-        grid-column: span 1;
-        grid-row: span 1;
+@media (max-width: 860px) {
+    .is-sections {
+        grid-template-columns: 1fr;
+    }
+
+    .is-card.weekly {
+        min-height: 300px;
+    }
+
+    .is-card.weekly .is-art img.is-skin {
+        height: 200px;
     }
 }
 
@@ -2454,4 +2553,14 @@ main .lobby {
     .side-shop {
         display: none;
     }
+}
+
+.bp-fx {
+    align-self: center;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 900;
 }

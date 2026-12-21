@@ -51,6 +51,20 @@ window.BitCustomization = (function () {
             cap: "jet", capColor: "#e8f1ff", visor: "#7fe3ff", jacket: "#dce8f7", pants: "#b8c8de", scarf: "#a9f0ff", collar: "#f4f8ff", skin: "#f4f8ff", gloves: "#e8f1ff", shine: true, stars: "#a9f0ff"},
         {id: "diamond", name: "Diamond Ace", rarity: "legendary", price: 40000, desc: "The rarest pilot in the sky.",
             cap: "leather", capColor: "#5fd8ff", jacket: "#9fe8ff", pants: "#3fa9d6", scarf: "#ffffff", collar: "#e6faff", lens: "#ffffff", skin: "#ffdbac", gloves: "#e6faff", shine: true, stars: "#ffffff", medals: true},
+        {id: "mechanic", name: "Mechanic", rarity: "common", price: 800, desc: "Grease on the gloves, a wrench in every pocket.",
+            cap: "leather", capColor: "#3d5a80", jacket: "#5b7da8", pants: "#3d5a80", scarf: "#e63946", collar: "#98c1d9", lens: "#e0fbfc", skin: "#c68642", gloves: "#2b2b2b"},
+        {id: "coral", name: "Coral Reef", rarity: "rare", price: 3500, desc: "Bright as a tropical reef.",
+            cap: "jet", capColor: "#ff6f61", visor: "#40e0d0", jacket: "#ff8a7a", pants: "#2a6f7a", scarf: "#40e0d0", collar: "#ffd1c9", skin: "#ffdbac", gloves: "#40e0d0", stars: "#ffffff"},
+        {id: "glacier", name: "Glacier", rarity: "rare", price: 4000, desc: "Cold blue steel, colder nerves.",
+            cap: "jet", capColor: "#dff6ff", stripe: "#3a8dde", visor: "#3a8dde", jacket: "#b8e2f8", pants: "#5f8fb4", scarf: "#ffffff", collar: "#eaf8ff", skin: "#f1c27d", gloves: "#3a8dde", chevrons: "#3a8dde"},
+        {id: "midnight", name: "Midnight", rarity: "epic", price: 9000, desc: "Flies by the light of the moon.",
+            cap: "jet", capColor: "#0b0f2a", stripe: "#c9b8ff", visor: "#c9b8ff", jacket: "#151a3d", pants: "#0b0f2a", scarf: "#c9b8ff", collar: "#262c5e", skin: "#8d5524", gloves: "#c9b8ff", stars: "#fff6c8", shine: true},
+        {id: "inferno", name: "Inferno", rarity: "legendary", price: 22000, desc: "Animated: a burning aura that never goes out.",
+            cap: "jet", capColor: "#2a0a00", stripe: "#ff7a00", visor: "#ffb300", jacket: "#3a1200", pants: "#1a0600", scarf: "#ff7a00", collar: "#5a1e00", skin: "#e0ac69", gloves: "#ff7a00",
+            flames: true, neon: "#ffb300", anim: ["plasma"], glow: "#ff6a00"},
+        {id: "glitch", name: "Glitch", rarity: "legendary", price: 24000, desc: "Animated: flickers in and out of the sky.",
+            cap: "leather", capColor: "#ff2bd6", jacket: "#7a1fff", pants: "#2a0a5e", scarf: "#2bffe5", collar: "#ff2bd6", lens: "#2bffe5", skin: "#ffdbac", gloves: "#2bffe5",
+            anim: ["holo", "prism"], colors: ["#ff2bd6", "#2bffe5", "#7a1fff", "#f5ff3b"], glow: "#ff2bd6"},
         // Season 1: Thunderstorm. Only from the Battle Pass, never sold.
         {id: "stormchaser", name: "Storm Chaser", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass. Flies straight into the storm.",
             cap: "jet", capColor: "#2b2f4a", stripe: "#ffd23f", visor: "#ffd23f", jacket: "#3b3f6b", pants: "#23264a", scarf: "#ffd23f", collar: "#4a4f80", skin: "#e0ac69", gloves: "#ffd23f", chevrons: "#ffd23f"},
@@ -85,13 +99,14 @@ window.BitCustomization = (function () {
                 const c = s.colors, cycle = c.concat(c[0]), shifted = c.slice(2).concat(c.slice(0, 2), c[2]);
                 if (!bust) front.push(`<g clip-path="url(#torso)"><rect x="30" y="60" width="60" height="80" opacity=".72" fill="${c[0]}">${loop("fill", cycle, 4)}</rect></g>`,
                     `<path d="M70 77 Q86 84 98 76 Q92 92 72 87 Z" opacity=".8" fill="${c[3]}">${loop("fill", shifted, 4)}</path>`);
-                front.push(`<path d="${visor}" fill="${c[2]}" stroke="#1b1b1b" stroke-width="2.2">${loop("fill", shifted, 4)}</path>`,
+                if (s.cap === "jet") front.push(`<path d="${visor}" fill="${c[2]}" stroke="#1b1b1b" stroke-width="2.2">${loop("fill", shifted, 4)}</path>`,
                     `<path d="M48 39 Q55 36 61 37" stroke="#fff" stroke-opacity=".7" stroke-width="2.5" fill="none" stroke-linecap="round"/>`);
+                else front.push(`<g opacity=".85"><circle cx="52" cy="33" r="4" fill="${c[0]}">${loop("fill", cycle, 2)}</circle><circle cx="68" cy="33" r="4" fill="${c[1]}">${loop("fill", shifted, 2)}</circle></g>`);
             } else if (kind === "plasma") {
                 back.push(`<ellipse cx="60" cy="${bust ? 46 : 110}" rx="${bust ? 30 : 54}" ry="${bust ? 30 : 104}" fill="url(#aura)">${loop("opacity", [0.25, 0.85, 0.25], 1.8)}</ellipse>`);
                 if (!bust && s.neon) front.push(`<g clip-path="url(#torso)" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="10 34">
                     <path d="M38 96 L82 88">${loop("stroke-dashoffset", [44, 0], 0.9)}</path><path d="M38 112 L82 104">${loop("stroke-dashoffset", [0, 44], 0.9)}</path></g>`);
-                front.push(`<path d="${visor}" fill="#fff" opacity="0">${loop("opacity", [0, 0.45, 0], 1.8)}</path>`);
+                if (s.cap === "jet") front.push(`<path d="${visor}" fill="#fff" opacity="0">${loop("opacity", [0, 0.45, 0], 1.8)}</path>`);
             } else if (kind === "holo") {
                 const lines = Array.from({length: 26}, (_, i) => `M0 ${i * 9} H120`).join(" ");
                 front.push(`<g opacity=".35"><path d="${lines}" stroke="${s.glow}" stroke-width="2.5">

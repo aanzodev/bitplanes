@@ -148,6 +148,23 @@ window.BitCatalog = {
         {name: "Gold Chrome", color: "#e6b422", season: "s2", finish: "chrome"},
         {name: "Rose Chrome", color: "#e89ab0", season: "s2", finish: "chrome"},
         {name: "Cobalt Chrome", color: "#3a6fd8", season: "s2", finish: "chrome"},
+        // More season paints: reflective (chrome) and animated (anim: the colors loop).
+        {name: "Storm Chrome", color: "#6a6f8a", season: "s1", finish: "chrome"},
+        {name: "Lightning Pulse", color: "#ffcc1b", season: "s1", finish: "anim", colors: ["#ffcc1a", "#fff6c8", "#5b2a86"], speed: 1.6},
+        {name: "Thunder Arc", color: "#18c8fe", season: "s1", finish: "anim", colors: ["#18c8ff", "#0a1a3a", "#bff4ff"], speed: 1.1},
+        {name: "Plasma Pulse", color: "#ff4fd7", season: "s2", finish: "anim", colors: ["#ff4fd8", "#3a0a4a"], speed: 1.4},
+        {name: "Prism Shift", color: "#ff3b6a", season: "s2", finish: "anim", colors: ["#ff3b6b", "#ffb43b", "#f5ff3b", "#3bff8a", "#3bc8ff", "#8a5cff"], speed: 0.5},
+        {name: "Galaxy Shift", color: "#2a0a5d", season: "s2", finish: "anim", colors: ["#2a0a5e", "#ff4fd8", "#3bc8ff", "#2a0a5e"], speed: 0.4},
+    ],
+
+    // Paints sold only in the Item Shop.
+    shopPaints: [
+        {name: "Arctic Chrome", color: "#a8e6ff", finish: "chrome", price: 4000, rarity: "rare"},
+        {name: "Sunset Chrome", color: "#ff7a3d", finish: "chrome", price: 6000, rarity: "epic"},
+        {name: "Black Mirror", color: "#1e2228", finish: "chrome", price: 8000, rarity: "legendary"},
+        {name: "Toxic Glow", color: "#39ff15", finish: "anim", colors: ["#39ff14", "#0b3d0b"], speed: 1.2, price: 5000, rarity: "rare"},
+        {name: "Ocean Wave", color: "#00b4d7", finish: "anim", colors: ["#00b4d8", "#0077b6", "#90e0ef"], speed: 0.7, price: 7000, rarity: "epic"},
+        {name: "Lava Flow", color: "#ff3d01", finish: "anim", colors: ["#ff3d00", "#ffb300", "#7a0000"], speed: 0.8, price: 9000, rarity: "legendary"},
     ],
 
     patterns: [
@@ -175,4 +192,10 @@ window.BitCatalog = {
         {id: "radar", name: "Radar", desc: "3D Flight Mode: +20% radar and lock range", max: 3, base: 120, df: true},
         {id: "airframe", name: "Reinforced airframe", desc: "3D Flight Mode: +10% health", max: 3, base: 160, df: true},
     ],
+};
+
+// The special finish (chrome or animated) of a paint color, or null for a plain paint.
+window.BitCatalog.special = function (color) {
+    const c = String(color || "").toLowerCase(), C = window.BitCatalog;
+    return (C.seasonPaints || []).concat(C.shopPaints || []).find(p => p.finish && p.color.toLowerCase() === c) || null;
 };

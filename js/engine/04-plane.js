@@ -105,9 +105,27 @@ BitModules[4] = function (M, j, t) {
     }
 
     // Chrome paints: a mirror finish with a shine that sweeps along the body.
-    function isChrome(color) {
-        const C = window.BitCatalog && window.BitCatalog.seasonPaints;
-        return !!C && C.some(p => p.finish === "chrome" && p.color.toLowerCase() === String(color).toLowerCase());
+    function special(color) {
+        return window.BitCatalog && window.BitCatalog.special ? window.BitCatalog.special(color) : null;
+    }
+
+    // Animated paints: the body color loops through the paint's colors.
+    function withAnim(uri, skin, sp) {
+        const body = BODY[skin] || BODY[""];
+        let svg = atob(uri.split(",")[1]);
+        const cols = sp.colors.concat(sp.colors[0]).join(";"), dur = (sp.colors.length / (sp.speed || 1)).toFixed(2);
+        const art = `<path d="${body.d}" fill="${sp.colors[0]}" opacity=".92"><animate attributeName="fill" values="${cols}" dur="${dur}s" repeatCount="indefinite"/></path>
+            <path d="${body.d}" fill="#fff" opacity="0"><animate attributeName="opacity" values="0;.28;0" dur="${(dur / 2).toFixed(2)}s" repeatCount="indefinite"/></path>`;
+        let at = -1;
+        if (skin) {
+            const k = svg.indexOf(`d="${body.d}"`);
+            if (k >= 0) at = svg.indexOf("/>", k) + 2;
+        } else {
+            const k = svg.indexOf('id="Path-2"');
+            if (k >= 0) at = svg.indexOf("</path>", k) + 7;
+        }
+        svg = at > 0 ? svg.slice(0, at) + art + svg.slice(at) : svg.replace("</svg>", art + "</svg>");
+        return "data:image/svg+xml;base64," + btoa(svg);
     }
 
     function withChrome(uri, skin) {
@@ -133,7 +151,9 @@ BitModules[4] = function (M, j, t) {
     }
 
     function P(M, j = !0, t, pat) {
-        if (isChrome(M)) return withChrome(P0(M, j, t, pat), t || "");
+        const sp = special(M);
+        if (sp && sp.finish === "chrome") return withChrome(P0(M, j, t, pat), t || "");
+        if (sp && sp.finish === "anim") return withAnim(P0(M, j, t, pat), t || "", sp);
         return P0(M, j, t, pat);
     }
 
