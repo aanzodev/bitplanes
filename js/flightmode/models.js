@@ -29,7 +29,10 @@
         const key = [color, opts.pattern || "", opts.rough || 0, opts.metal || 0, D.pbr ? 1 : 0].join("|");
         if (matCache.has(key)) return matCache.get(key);
         let m;
-        if (!D.pbr) {
+        if (!D.pbr && opts.metal === 1) {
+            // Low and medium quality: no reflections, so chrome gets a bright mirror-like highlight instead.
+            m = new T.MeshPhongMaterial({color, specular: 0xffffff, shininess: 140, emissive: new T.Color(color).multiplyScalar(0.18)});
+        } else if (!D.pbr) {
             m = new T.MeshLambertMaterial({color, flatShading: false});
         } else {
             m = new T.MeshStandardMaterial({color, roughness: opts.rough || 0.55, metalness: opts.metal || 0.25});

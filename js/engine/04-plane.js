@@ -143,7 +143,7 @@ BitModules[4] = function (M, j, t) {
         return "data:image/svg+xml;base64," + btoa(svg);
     }
 
-    function withChrome(uri, skin) {
+    function withChrome(uri, skin, sheenX) {
         const body = BODY[skin] || BODY[""];
         let svg = atob(uri.split(",")[1]);
         const defs = `<clipPath id="cbd"><path d="${body.d}"/></clipPath>
@@ -151,7 +151,8 @@ BitModules[4] = function (M, j, t) {
             <stop offset=".5" stop-color="#000" stop-opacity=".45"/><stop offset=".62" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
             <linearGradient id="cshn" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
         const art = `<g clip-path="url(#cbd)"><path d="${body.d}" fill="url(#cmir)"/>
-            <rect x="-8" y="0" width="5" height="22" fill="url(#cshn)" transform="skewX(-20)"><animate attributeName="x" values="-8;44" dur="2.2s" repeatCount="indefinite"/></rect></g>`;
+            ${sheenX === undefined ? `<rect x="-8" y="0" width="5" height="22" fill="url(#cshn)" transform="skewX(-20)"><animate attributeName="x" values="-8;44" dur="2.2s" repeatCount="indefinite"/></rect>`
+                : `<rect x="${sheenX.toFixed(2)}" y="0" width="8" height="22" fill="url(#cshn)" transform="skewX(-20)"/><rect x="${(sheenX + 9).toFixed(2)}" y="0" width="2.5" height="22" fill="url(#cshn)" transform="skewX(-20)"/>`}</g>`;
         svg = svg.includes("<defs>") ? svg.replace("<defs>", "<defs>" + defs) : svg.replace(/(<svg[^>]*>)/, `$1<defs>${defs}</defs>`);
         let at = -1;
         if (skin) {
@@ -185,8 +186,54 @@ BitModules[4] = function (M, j, t) {
         );
     }
 
+    // In flight, sprites are pictures copied to a canvas once, so SVG animation would freeze.
+    // Chrome and animated paints get a set of pre-drawn frames that play by the clock instead.
+    const mix = (a, b, f) => {
+        const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+        const x = p(a), y = p(b);
+        return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * f).toString(16).padStart(2, "0")).join("");
+    };
+    const animCache = new Map();
+
+    function animatedSprite(M, j, t, pat, sp) {
+        const key = [M, j ? 1 : 0, t || "", pat || ""].join("|");
+        if (animCache.has(key)) return animCache.get(key);
+        let uris, period;
+        if (sp.finish === "anim") {
+            const c = sp.colors, per = 6, n = c.length * per;
+            period = c.length / (sp.speed || 1);
+            uris = Array.from({length: n}, (_, k) => {
+                const i = Math.floor(k / per), f = (k % per) / per, s = f * f * (3 - 2 * f);
+                return P0(mix(c[i], c[(i + 1) % c.length], s), j, t, pat);
+            });
+        } else {
+            // The shine crosses the plane, then a short pause before the next pass.
+            period = 2.6;
+            const n = 20;
+            uris = Array.from({length: n}, (_, k) => withChrome(P0(M, j, t, pat), t || "", k < 15 ? -8 + (52 * k) / 14 : -20));
+        }
+        const frames = uris.map(u => new L.a(u, 36, 22));
+        const first = frames[0];
+        const s = {
+            width: first.width, height: first.height, scale: first.scale, dpr: first.dpr, frames, period, animated: true,
+            get canvas() {
+                const x = (performance.now() / 1000 / period) % 1;
+                return frames[Math.min(frames.length - 1, Math.floor(x * frames.length))].canvas;
+            },
+            drawMiddle(ctx) {
+                ctx.drawImage(this.canvas, -this.width / 2, -this.height / 2, this.width, this.height);
+            },
+            draw(ctx) {
+                ctx.drawImage(this.canvas, 0, 0, this.width, this.height);
+            },
+        };
+        animCache.set(key, s);
+        return s;
+    }
+
     function N(M, j = !0, t, pat) {
-        const i = new L.a(P(M, j, t, pat), 36, 22);
+        const sp = special(M);
+        const i = sp ? animatedSprite(M, j, t, pat, sp) : new L.a(P(M, j, t, pat), 36, 22);
         return ((i.planeKey = [M, j ? 1 : 0, t || "", pat || ""]), i);
     }
     window.bitPlaneImage = P;
