@@ -23,9 +23,9 @@
     const matCache = new Map();
 
     function paint(color, opts = {}) {
-        const C = window.BitCatalog && window.BitCatalog.seasonPaints;
-        const hex = "#" + new T.Color(color).getHexString();
-        if (C && C.some(p => p.finish === "chrome" && p.color.toLowerCase() === hex)) opts = Object.assign({}, opts, {rough: 0.07, metal: 1, chrome: true});
+        const sp = window.BitCatalog && window.BitCatalog.special ? window.BitCatalog.special(typeof color === "string" ? color : "#" + new T.Color(color).getHexString(T.LinearSRGBColorSpace || "")) : null;
+        if (sp && sp.finish === "chrome") opts = Object.assign({}, opts, {rough: 0.07, metal: 1});
+        if (sp && sp.finish === "anim") opts = Object.assign({}, opts, {rough: 0.3, metal: 0.4, anim: sp});
         const key = [color, opts.pattern || "", opts.rough || 0, opts.metal || 0, D.pbr ? 1 : 0].join("|");
         if (matCache.has(key)) return matCache.get(key);
         let m;
@@ -64,9 +64,23 @@
             };
             m.customProgramCacheKey = () => "paint";
         }
+        if (opts.anim) {
+            if (m.emissive) m.emissive = new T.Color(0x000000);
+            D.animPaints.push({m, cols: opts.anim.colors.map(c => new T.Color(c)), speed: opts.anim.speed || 1});
+        }
         matCache.set(key, m);
         return m;
     }
+
+    // Animated paints change color every frame (and glow a little in high quality).
+    D.animPaints = D.animPaints || [];
+    D.tickPaints = t => {
+        for (const a of D.animPaints) {
+            const n = a.cols.length, x = ((t * a.speed) % n + n) % n, i = Math.floor(x), f = x - i;
+            a.m.color.copy(a.cols[i]).lerp(a.cols[(i + 1) % n], f * f * (3 - 2 * f));
+            if (a.m.emissive) a.m.emissive.copy(a.m.color).multiplyScalar(0.25);
+        }
+    };
 
     function plain(color, rough = 0.5, metal = 0.3) {
         const key = "plain|" + color + "|" + rough + "|" + metal + "|" + (D.pbr ? 1 : 0);
@@ -1133,5 +1147,6 @@
     D.resetModelCache = () => {
         for (const m of matCache.values()) m.dispose();
         matCache.clear();
+        D.animPaints.length = 0;
     };
 })();

@@ -1,5 +1,6 @@
-// Item Shop: a new set of discounted planes and pilots every day (local
-// midnight), the same for everyone on the same day. Also redeem codes.
+// Item Shop: two big Weekly Items (new every Monday) and four Daily Items (new
+// every local midnight). Everyone sees the same shop on the same day. Some
+// paints are sold only here. Also redeem codes.
 window.BitItemShop = (function () {
     const CODES = {
         BITPLANES: {coins: 1000, text: "1,000 credits"},
@@ -8,18 +9,31 @@ window.BitItemShop = (function () {
         WELCOME: {coins: 300, text: "300 credits"},
         MAYDAY: {coins: 400, text: "400 credits"},
     };
-    let el = null, note = "";
+    // Card colors by rarity (shop cards only).
+    const LOOK = {
+        common: {name: "Common", color: "#3fa34d"},
+        rare: {name: "Rare", color: "#2a7de1"},
+        epic: {name: "Epic", color: "#9b3fd1"},
+        legendary: {name: "Legendary", color: "#e07b0a"},
+    };
+    let el = null, note = "", clock = 0;
 
     const shop = () => window.BitMarket;
     const skins = () => window.BitCustomization;
     const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
-    function today() {
-        const d = new Date();
+    function dayKey(d = new Date()) {
         return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
     }
 
-    // Small seeded random numbers, so a day's shop is the same on every device.
+    // The Monday that starts this week.
+    function weekStart(d = new Date()) {
+        const m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+        m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
+        return m;
+    }
+
+    // Small seeded random numbers, so the shop is the same on every device.
     function rng(seed) {
         let h = 2166136261;
         for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -41,27 +55,42 @@ window.BitItemShop = (function () {
         return a.slice(0, n);
     }
 
-    function offers() {
-        const r = rng("bitplanes-shop-" + today()), m = shop(), S = skins();
+    function planeRarity(p) {
+        return p.exclusive || p.price >= 20000 ? "legendary" : p.special || p.price >= 8000 ? "epic" : p.price >= 2000 ? "rare" : "common";
+    }
+
+    // Everything the shop can sell, as {kind, id, item, rarity, type, price}.
+    function pool() {
+        const m = shop(), S = skins();
         if (!m || !S) return [];
-        const planes = m.planes.filter(p => p.price > 0 && !p.exclusive);
-        const pilots = (S.shopList || S.list).filter(s => s.price > 0);
-        const fancy = pilots.filter(s => s.rarity === "legendary" || s.rarity === "epic");
-        const featured = pickN(fancy, 1, r);
-        const rest = pickN(pilots.filter(s => !featured.includes(s)), 3, r);
-        const off = (lo, hi) => Math.round((lo + r() * (hi - lo)) / 5) * 5;
         return [
-            ...featured.map(s => ({kind: "skin", id: s.id, off: off(30, 45), featured: true})),
-            ...pickN(planes, 2, r).map(p => ({kind: "plane", id: p.id, off: off(15, 30)})),
-            ...rest.map(s => ({kind: "skin", id: s.id, off: off(10, 30)})),
-        ].map(o => {
-            const item = o.kind === "plane" ? m.planes.find(p => p.id === o.id) : S.get(o.id);
-            return Object.assign(o, {item, price: Math.round(item.price * (1 - o.off / 100) / 10) * 10});
-        });
+            ...(S.shopList || S.list).filter(s => s.price > 0).map(s => ({kind: "skin", id: s.id, item: s, rarity: s.rarity === "legendary" || s.rarity === "epic" || s.rarity === "rare" ? s.rarity : "common",
+                type: s.anim ? "Animated pilot" : "Pilot", price: s.price})),
+            ...m.planes.filter(p => p.price > 0 && !p.exclusive).map(p => ({kind: "plane", id: p.id, item: p, rarity: planeRarity(p), type: "Plane", price: p.price})),
+            ...(m.shopPaints || []).map(p => ({kind: "paint", id: p.color, item: p, rarity: p.rarity, type: p.finish === "chrome" ? "Reflective paint" : "Animated paint", price: p.price})),
+        ];
+    }
+
+    function offers() {
+        const all = pool();
+        if (!all.length) return [];
+        const wk = weekStart();
+        const rw = rng("bitplanes-week-" + dayKey(wk)), rd = rng("bitplanes-day-" + dayKey());
+        const big = all.filter(o => o.rarity === "legendary" || o.rarity === "epic");
+        // Weekly: one big pilot and one exclusive paint or plane.
+        const weekly = pickN(big.filter(o => o.kind === "skin"), 1, rw).concat(pickN(big.filter(o => o.kind !== "skin"), 1, rw));
+        const left = all.filter(o => !weekly.includes(o));
+        // Daily: one of each kind, plus one more of anything.
+        const daily = [];
+        for (const k of ["skin", "plane", "paint"]) daily.push(...pickN(left.filter(o => o.kind === k), 1, rd));
+        daily.push(...pickN(left.filter(o => !daily.includes(o)), 1, rd));
+        return weekly.map(o => Object.assign({}, o, {section: "weekly"})).concat(daily.map(o => Object.assign({}, o, {section: "daily"})));
     }
 
     function owns(o) {
-        return o.kind === "plane" ? shop().state().owned.includes(o.id) : skins().state().owned.includes(o.id);
+        if (o.kind === "plane") return shop().state().owned.includes(o.id);
+        if (o.kind === "paint") return shop().ownsPaint(o.id);
+        return skins().state().owned.includes(o.id);
     }
 
     function buy(id) {
@@ -70,11 +99,14 @@ window.BitItemShop = (function () {
         if (o.kind === "plane") {
             shop().give(o.id);
             shop().selectPlane(o.id);
+        } else if (o.kind === "paint") {
+            shop().givePaint(o.id);
+            shop().setPaint(o.id);
         } else {
             skins().grant(o.id);
             skins().equip(o.id);
         }
-        note = `Bought ${o.item.name} for ${o.price.toLocaleString()} credits.`;
+        note = `Bought ${o.item.name} for ${o.price.toLocaleString()} credits.${o.kind === "paint" ? " It's on your plane now; change planes and pick it in the Locker." : ""}`;
         render();
         return true;
     }
@@ -102,28 +134,46 @@ window.BitItemShop = (function () {
         return {ok: true, text: `Code redeemed: ${c.text}!`};
     }
 
-    function timeLeft() {
+    function dailyLeft() {
         const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-        const ms = next - now, h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60;
-        return h ? `${h} h ${m} min` : `${m} min`;
+        const s = Math.max(0, Math.floor((next - now) / 1000));
+        const pad = n => String(n).padStart(2, "0");
+        return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+    }
+
+    function weeklyLeft() {
+        const end = weekStart();
+        end.setDate(end.getDate() + 7);
+        const days = Math.ceil((end - new Date()) / 864e5);
+        return `${days} Day${days === 1 ? "" : "s"}`;
+    }
+
+    function shortLeft() {
+        const t = dailyLeft().split(":");
+        return Number(t[0]) ? `${Number(t[0])} h ${Number(t[1])} min` : `${Number(t[1])} min`;
     }
 
     function art(o) {
         if (o.kind === "skin") return `<img class="is-skin" src="${skins().image(o.item)}" alt="">`;
-        return window.bitPlaneImage ? `<img class="is-plane" src="${window.bitPlaneImage(o.item.color, true, o.item.skin, "")}" alt="">` : "";
+        if (!window.bitPlaneImage) return "";
+        const m = shop();
+        if (o.kind === "paint") {
+            const p = m.selected();
+            return `<img class="is-plane" src="${window.bitPlaneImage(o.item.color, true, p.skin, "")}" alt="">`;
+        }
+        return `<img class="is-plane" src="${window.bitPlaneImage(o.item.color, true, o.item.skin, "")}" alt="">`;
     }
 
     function card(o) {
-        const have = owns(o), coins = shop().state().coins;
-        const r = o.kind === "skin" ? skins().rarity[o.item.rarity] : {name: o.item.special ? "Special plane" : "Plane", color: o.item.special ? "#8e44ad" : "#2a7de1"};
-        return `<div class="is-card ${o.featured ? "featured" : ""} ${have ? "have" : ""}" style="--rar: ${r.color}">
-            <span class="is-off">-${o.off}%</span>
-            <div class="is-art">${art(o)}</div>
-            <b>${esc(o.item.name)}</b>
-            <small>${r.name}${o.kind === "skin" ? " pilot" : ""}</small>
-            ${have ? `<span class="is-owned">✓ Owned</span>` : `<button type="button" class="is-buy" data-buy="${o.id}" ${coins < o.price ? "disabled" : ""}>
-                <s>${o.item.price.toLocaleString()}</s> ${o.price.toLocaleString()} <i class="coin"></i></button>`}
-        </div>`;
+        const have = owns(o), coins = shop().state().coins, look = LOOK[o.rarity] || LOOK.common;
+        const fx = o.kind === "paint" ? (o.item.finish === "chrome" ? "✨" : "🌈") : o.item.anim ? "🌈" : "";
+        return `<button type="button" class="is-card ${o.section} ${have ? "have" : ""}" data-buy="${esc(o.id)}" style="--rar: ${look.color}"
+                ${have || coins < o.price ? "aria-disabled=\"true\"" : ""} title="${esc(o.item.desc || o.item.name)}">
+            <span class="is-rarity">${look.name}</span>${fx ? `<span class="is-fx">${fx}</span>` : ""}
+            <span class="is-art">${art(o)}</span>
+            <span class="is-label"><b>${esc(o.item.name)}</b><small>${o.type}</small></span>
+            <span class="is-price">${have ? "✓ Owned" : `<i class="coin"></i> ${o.price.toLocaleString()}`}</span>
+        </button>`;
     }
 
     function render() {
@@ -132,9 +182,18 @@ window.BitItemShop = (function () {
         const list = offers(), coins = shop().state().coins;
         const typed = el.querySelector(".is-code") ? el.querySelector(".is-code").value : "";
         el.querySelector(".is-body").innerHTML = `
-            <p class="is-timer">New items in <b>${timeLeft()}</b>. Every pilot gets the same shop today.</p>
             ${note ? `<p class="is-note">${esc(note)}</p>` : ""}
-            <div class="is-grid">${list.map(card).join("")}</div>
+            <div class="is-sections">
+                <section class="is-section is-weekly">
+                    <div class="is-bar"><span>Weekly Items</span><b class="is-week-time">${weeklyLeft()}</b></div>
+                    <div class="is-grid weekly">${list.filter(o => o.section === "weekly").map(card).join("")}</div>
+                </section>
+                <section class="is-section is-daily">
+                    <div class="is-bar"><span>Daily Items</span><b class="is-day-time">${dailyLeft()}</b></div>
+                    <div class="is-grid daily">${list.filter(o => o.section === "daily").map(card).join("")}</div>
+                </section>
+            </div>
+            <p class="is-foot"><b>Note:</b> everything here is looks only. Planes fly the same whether you buy them here or in the hangar.</p>
             <div class="is-redeem">
                 <b>🎁 Redeem a code</b>
                 <input type="text" class="is-code" maxlength="20" placeholder="Code" autocomplete="off" spellcheck="false" value="${esc(typed)}">
@@ -145,19 +204,35 @@ window.BitItemShop = (function () {
 
     function renderSide() {
         const box = document.querySelector(".side-shop-list");
+        const timer = document.querySelector(".side-shop-time");
+        if (timer) timer.textContent = shortLeft();
         if (!box || !shop() || !skins()) return;
         const list = offers().slice(0, 3);
-        const key = today() + list.map(o => o.id + owns(o)).join();
+        const key = dayKey() + list.map(o => o.id + owns(o)).join();
         if (box.dataset.key === key) return;
         box.dataset.key = key;
-        box.innerHTML = list.map(o => `<button type="button" class="side-shop-item open-itemshop" title="${esc(o.item.name)}">
-            ${art(o)}<span>-${o.off}%</span></button>`).join("");
+        box.innerHTML = list.map(o => `<button type="button" class="side-shop-item open-itemshop" title="${esc(o.item.name)}" style="--rar: ${(LOOK[o.rarity] || LOOK.common).color}">
+            ${art(o)}<span>${o.section === "weekly" ? "WEEKLY" : "DAILY"}</span></button>`).join("");
+    }
+
+    function tickClock() {
+        if (!el || el.hidden) return;
+        const d = el.querySelector(".is-day-time");
+        if (d) d.textContent = dailyLeft();
+        if (dailyLeft() === "00:00:00") setTimeout(render, 1500);
     }
 
     function open() {
         note = "";
         el.hidden = false;
         render();
+        clearInterval(clock);
+        clock = setInterval(tickClock, 1000);
+    }
+
+    function close() {
+        el.hidden = true;
+        clearInterval(clock);
     }
 
     function init() {
@@ -173,9 +248,16 @@ window.BitItemShop = (function () {
         document.body.appendChild(el);
         el.addEventListener("click", ev => {
             const t = ev.target;
-            if (t === el || t.closest(".is-close")) return (el.hidden = true);
-            const b = t.closest(".is-buy");
-            if (b) return buy(b.dataset.buy);
+            if (t === el || t.closest(".is-close")) return close();
+            const b = t.closest(".is-card");
+            if (b) {
+                if (b.getAttribute("aria-disabled")) {
+                    const o = offers().find(x => x.id === b.dataset.buy);
+                    note = o && owns(o) ? `You already own ${o.item.name}.` : o ? `You need ${(o.price - shop().state().coins).toLocaleString()} more credits for ${o.item.name}.` : "";
+                    return render();
+                }
+                return buy(b.dataset.buy);
+            }
             if (t.closest(".is-go")) {
                 const input = el.querySelector(".is-code");
                 note = redeem(input.value).text;
@@ -186,17 +268,12 @@ window.BitItemShop = (function () {
         el.addEventListener("keydown", ev => {
             if (ev.key === "Enter" && ev.target.classList.contains("is-code")) el.querySelector(".is-go").click();
         });
-        document.addEventListener("keydown", ev => ev.key === "Escape" && (el.hidden = true));
+        document.addEventListener("keydown", ev => ev.key === "Escape" && !el.hidden && close());
         document.addEventListener("click", ev => {
             if (ev.target.closest && ev.target.closest(".open-itemshop")) open();
         });
-        const timer = document.querySelector(".side-shop-time");
-        const tick = () => {
-            if (timer) timer.textContent = timeLeft();
-            render();
-        };
-        tick();
-        setInterval(tick, 30000);
+        renderSide();
+        setInterval(renderSide, 30000);
         if (shop()) shop().onChange(render);
         if (skins()) skins().onChange(render);
     }
@@ -204,5 +281,5 @@ window.BitItemShop = (function () {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
     else init();
 
-    return {open, offers, buy, redeem, codes: () => Object.keys(CODES)};
+    return {open, offers, buy, redeem, pool, codes: () => Object.keys(CODES)};
 })();

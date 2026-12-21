@@ -64,8 +64,17 @@ async function page(opts = {}) {
         for (const [k, v] of Object.entries(init)) localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
     }, opts.storage || {});
     if (opts.now) await ctx.addInitScript(t => {
-        const real = Date.now, off = t - real();
-        Date.now = () => real() + off;
+        const Real = Date, off = t - Real.now();
+        class Shifted extends Real {
+            constructor(...a) {
+                if (a.length) super(...a);
+                else super(Real.now() + off);
+            }
+            static now() {
+                return Real.now() + off;
+            }
+        }
+        window.Date = Shifted;
     }, new Date(opts.now).getTime());
     const p = await ctx.newPage();
     p.errors = [];
@@ -522,17 +531,22 @@ async function run() {
     });
 
     await test("flightmode", "3D Free Flight and photo mode: no enemies, the HUD hides, a picture saves", async open => {
-        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
-        await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16")));
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "high"}}});
+        await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16"), BitMarket.givePaint("#ff3d01"), BitMarket.setPaint("#ff3d01")));
         await p.evaluate(() => (document.querySelector('input[value="flightfree"]').checked = true));
         await p.click(".play-btn");
         await p.waitForFunction(() => BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
         const r = await p.evaluate(() => {
             const D = BitFlightMode, g = D.state();
             D.advance(2);
-            return {others: g.others.length, free: g.free, over: g.match.over, alive: g.player.alive};
+            const a = D.animPaints[0];
+            D.tickPaints(1);
+            const c1 = a && a.m.color.getHex();
+            D.tickPaints(1.7);
+            const c2 = a && a.m.color.getHex();
+            return {others: g.others.length, free: g.free, over: g.match.over, alive: g.player.alive, anim: D.animPaints.length, moved: c1 !== c2};
         });
-        check(r.others === 0 && r.free && !r.over && r.alive, JSON.stringify(r));
+        check(r.others === 0 && r.free && !r.over && r.alive && r.anim > 0 && r.moved, JSON.stringify(r));
         await p.keyboard.press("KeyP");
         const photo = await p.evaluate(() => ({on: !!BitFlightMode.state().photo, hud: getComputedStyle(document.querySelector(".fm-hud")).display, bar: !!document.querySelector(".fm-photo-bar")}));
         check(photo.on && photo.hud === "none" && photo.bar, "photo mode: " + JSON.stringify(photo));
@@ -545,27 +559,40 @@ async function run() {
         check(!back.on && !back.paused, "leaving photo mode: " + JSON.stringify(back));
     });
 
-    await test("lobby", "item shop: today's deals are discounted, buying gives the item, codes redeem once", async open => {
-        const p = await open({storage: {shop: {coins: 60000, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});
+    await test("lobby", "item shop: weekly and daily items, buying pilots, planes and shop-only paints, codes redeem once", async open => {
+        const p = await open({storage: {shop: {coins: 90000, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});
         await p.click(".bottom-shop");
         const r = await p.evaluate(() => {
             const offers = BitItemShop.offers(), again = BitItemShop.offers();
-            const o = offers.find(x => x.kind === "plane"), coins = BitMarket.state().coins;
-            const out = {n: offers.length, same: offers.map(x => x.id).join() === again.map(x => x.id).join(),
-                cheaper: offers.every(x => x.price < x.item.price), cards: document.querySelectorAll(".is-card").length};
-            document.querySelector(`.is-buy[data-buy="${o.id}"]`).click();
+            const weekly = offers.filter(x => x.section === "weekly"), daily = offers.filter(x => x.section === "daily");
+            const out = {weekly: weekly.length, daily: daily.length, same: offers.map(x => x.id).join() === again.map(x => x.id).join(),
+                kinds: [...new Set(daily.map(x => x.kind))].sort().join(), big: weekly.every(x => x.rarity === "legendary" || x.rarity === "epic"),
+                cards: document.querySelectorAll(".is-weekly .is-card").length + "+" + document.querySelectorAll(".is-daily .is-card").length,
+                clock: /^\d\d:\d\d:\d\d$/.test(document.querySelector(".is-day-time").textContent), days: /Days?$/.test(document.querySelector(".is-week-time").textContent)};
+            const o = daily.find(x => x.kind === "plane"), coins = BitMarket.state().coins;
+            document.querySelector(`.is-card[data-buy="${o.id}"]`).click();
             out.owned = BitMarket.state().owned.includes(o.id);
             out.paid = coins - BitMarket.state().coins === o.price;
             out.twice = BitItemShop.buy(o.id);
             const s = offers.find(x => x.kind === "skin");
             out.skin = BitItemShop.buy(s.id) && BitCustomization.state().owned.includes(s.id);
+            const paint = daily.find(x => x.kind === "paint");
+            out.paintBefore = BitMarket.paints.some(x => x.color === paint.id);
+            out.paint = BitItemShop.buy(paint.id) && BitMarket.paints.some(x => x.color === paint.id) && BitMarket.colorOf(BitMarket.selected()) === paint.id;
+            const svg = atob(window.bitPlaneImage(paint.id, true, "", "").split(",")[1]);
+            out.fx = paint.item.finish === "chrome" ? /cmir/.test(svg) : /<animate/.test(svg);
             const c = BitMarket.state().coins;
             out.code = BitItemShop.redeem("bitplanes").ok && BitMarket.state().coins === c + 1000;
             out.codeAgain = BitItemShop.redeem("BITPLANES").ok;
             out.bad = BitItemShop.redeem("NOPE").ok;
             return out;
         });
-        check(r.n === 6 && r.same && r.cheaper && r.cards === 6 && r.owned && r.paid && !r.twice && r.skin && r.code && !r.codeAgain && !r.bad, JSON.stringify(r));
+        check(r.weekly === 2 && r.daily === 4 && r.same && r.kinds === "paint,plane,skin" && r.big && r.cards === "2+4" && r.clock && r.days && r.owned && r.paid && !r.twice
+            && r.skin && !r.paintBefore && r.paint && r.fx && r.code && !r.codeAgain && !r.bad, JSON.stringify(r));
+        const ids = async now => (await open({now})).evaluate(() => BitItemShop.offers().map(x => x.section + ":" + x.id));
+        const [wed, thu, nextWed] = [await ids("2027-01-13T12:00:00"), await ids("2027-01-14T12:00:00"), await ids("2027-01-20T12:00:00")];
+        const wk = l => l.filter(x => x.startsWith("weekly")).join(), dy = l => l.filter(x => x.startsWith("daily")).join();
+        check(wk(wed) === wk(thu) && dy(wed) !== dy(thu) && wk(wed) !== wk(nextWed), "rotation: " + JSON.stringify({wed, thu, nextWed}));
     });
 
     await test("lobby", "plane mastery: flying and kills level a plane, levels unlock its paints", async open => {
@@ -591,7 +618,7 @@ async function run() {
             sold: BitCustomization.shopList.some(s => s.season === "s2")}));
         check(pre.season === "s1" && pre.next === "s2" && !pre.sold, "before: " + JSON.stringify(pre));
         await now.click(".open-battlepass");
-        check(await now.evaluate(() => document.querySelectorAll(".bp-next-item").length === 8), "no Season 2 preview");
+        check(await now.evaluate(() => document.querySelectorAll(".bp-next-item").length === 11), "no Season 2 preview");
         const p = await open({now: "2027-04-02T12:00:00", storage: {
             battlePass: {season: "s1", owned: true, xp: 20000, claimed: [1, 2, 3, 4, 5, 6, 7], paintsKept: []},
             shop: {coins: 6000, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});

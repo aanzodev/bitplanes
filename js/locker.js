@@ -38,7 +38,7 @@
             const current = (st.paint && st.paint[p.id]) || null;
             return m.paints.map(x => ({
                 id: x.color || "", name: x.name, on: (x.color || null) === current, img: planeImg(p, x.color || null), wide: true, season: x.season || "",
-                sub: x.season ? `Season ${x.season.slice(1)}${x.finish === "chrome" ? " · chrome" : ""}` : x.mastery ? `Mastery ${x.mastery}` : x.color ? "Paint" : "Factory", color: x.season ? "#18c8ff" : x.color || p.color, swatch: x.color || p.color, masteryPaint: !!x.mastery,
+                sub: (x.season ? `Season ${x.season.slice(1)}` : x.price ? "Item Shop" : "") + (x.finish ? `${x.season || x.price ? " · " : ""}${x.finish === "chrome" ? "reflective" : "animated"}` : "") || (x.mastery ? `Mastery ${x.mastery}` : x.color ? "Paint" : "Factory"), color: x.season ? "#18c8ff" : x.color || p.color, swatch: x.color || p.color, masteryPaint: !!x.mastery,
             }));
         }
         const pat = m.patternOf(p);

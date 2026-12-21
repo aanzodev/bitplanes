@@ -4,11 +4,13 @@
     const BASE_THRUST = 17;
     const {planes: PLANES, upgrades: UPGRADES, paints: PAINTS, patterns: PATTERNS} = window.BitCatalog;
     const SEASON_PAINTS = window.BitCatalog.seasonPaints || [];
+    const SHOP_PAINTS = window.BitCatalog.shopPaints || [];
 
     // Regular paints, plus the season paints this pilot has unlocked.
     function paints() {
         const B = window.BitBattlePass, M = window.BitMastery;
-        return PAINTS.concat(SEASON_PAINTS.filter(p => B && B.ownsPaint(p.color)), M ? M.paintsFor(selectedPlane().id) : []);
+        const bought = state.paintsOwned || [];
+        return PAINTS.concat(SEASON_PAINTS.filter(p => B && B.ownsPaint(p.color)), SHOP_PAINTS.filter(p => bought.includes(p.color)), M ? M.paintsFor(selectedPlane().id) : []);
     }
 
     let state = {coins: 0, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}};
@@ -251,6 +253,14 @@
             return paints();
         },
         seasonPaints: SEASON_PAINTS,
+        shopPaints: SHOP_PAINTS,
+        ownsPaint: color => (state.paintsOwned || []).includes(color),
+        givePaint(color) {
+            if (!SHOP_PAINTS.some(p => p.color === color)) return false;
+            state.paintsOwned = [...new Set((state.paintsOwned || []).concat(color))];
+            save();
+            return true;
+        },
         patterns: PATTERNS,
         selected: selectedPlane,
         state: () => state,
