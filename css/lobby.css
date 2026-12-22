@@ -2796,3 +2796,49 @@ tr.galaxy-banner td {
         align-self: flex-start;
     }
 }
+
+/* Who shot you down, with their level crest (2D). */
+.lvb-label {
+    display: block;
+    color: #cfe0f2;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+}
+.lvb-label.t1 { color: #f0b27a; }
+.lvb-label.t2 { color: #e6edf3; }
+.lvb-label.t3 { color: #ffd34d; }
+.lvb-label.t4 { color: #ff8a8a; }
+.lvb-label.t5 { color: #d9b8ff; }
+.kill-card {
+    position: fixed;
+    left: 50%;
+    top: 22%;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 22px 12px 14px;
+    border-radius: 10px;
+    background: rgba(10, 14, 22, 0.82);
+    color: #fff;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -10px);
+    transition: opacity 0.25s, transform 0.25s;
+}
+.kill-card.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+.kill-card small {
+    display: block;
+    color: #ff8a80;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    font-size: 12px;
+}
+.kill-card b {
+    display: block;
+    font-size: 24px;
+    line-height: 1.1;
+}

@@ -87,5 +87,42 @@ window.BitBadge = (function () {
         return `<span class="lvb t${t}" style="--s: ${size}px" title="Level ${Math.floor(Number(level) || 1)} · ${TIERS[t].name}">${svg(level)}</span>`;
     }
 
-    return {html, svg, tierOf, tiers: TIERS, banner: level => tierOf(level) === 5};
+    // A pilot's level: yours from your career, other people's from what they sent,
+    // and bots get a steady made-up level from their name so they show a crest too.
+    function botLevel(name) {
+        let h = 7;
+        for (const ch of String(name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+        const x = (h % 1000) / 1000;
+        return Math.max(1, Math.min(100, Math.round(Math.pow(x, 1.6) * 99) + 1));
+    }
+
+    function levelOf(p) {
+        if (!p) return 1;
+        const own = window.BitProgress ? window.BitProgress.levelInfo().level : 1;
+        const sent = p.pilotLevel || (p.loadout && p.loadout.pilotLevel) || (p.shopPlayer && p.shopPlayer.loadout && p.shopPlayer.loadout.pilotLevel);
+        if (sent) return sent;
+        if (p.isHuman || (window.BitFlightMode && window.BitFlightMode.state && window.BitFlightMode.state() && window.BitFlightMode.state().player === p)) return own;
+        return botLevel(p.name);
+    }
+
+    const label = lv => `<span class="lvb-label t${tierOf(lv)}">Level ${Math.floor(lv)} · ${TIERS[tierOf(lv)].name}</span>`;
+
+    // 2D: who shot you down, with their crest. Shown for a few seconds over the action.
+    let card = null, hideAt = 0;
+    function killCard(killer) {
+        if (!killer || !document.body) return;
+        const lv = levelOf(killer);
+        if (!card) {
+            card = document.createElement("div");
+            card.className = "kill-card";
+            document.body.appendChild(card);
+        }
+        const name = String(killer.name || "Pilot").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+        card.className = "kill-card show" + (tierOf(lv) === 5 ? " galaxy-banner" : "");
+        card.innerHTML = `${html(lv, 64)}<div><small>Shot down by</small><b style="color: ${killer.color || "#fff"}">${name}</b>${label(lv)}</div>`;
+        clearTimeout(hideAt);
+        hideAt = setTimeout(() => card && card.classList.remove("show"), 3600);
+    }
+
+    return {html, svg, tierOf, tiers: TIERS, banner: level => tierOf(level) === 5, botLevel, levelOf, label, killCard};
 })();

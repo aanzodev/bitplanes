@@ -138,6 +138,7 @@ BitModules[9] = function (M, j, t) {
                 ? M.kills--
                 : (M.kills++, window.BitMarket && window.BitMarket.onKill(M)),
             j.deaths++,
+            window.BitEngine && j === window.BitEngine.player && M !== j && window.BitBadge && window.BitBadge.killCard(M),
             M.isHuman && M !== j && !(j.team && j.team == M.team) && i.c.killed++,
             j.isHuman && i.c.deaths++);
     }
