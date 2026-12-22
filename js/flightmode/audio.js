@@ -254,21 +254,48 @@
             shot([n, r, th], 2.4);
         }
 
+        // Flares: our own sound. Each pair leaves the dispenser with a sharp metal "chk" and a
+        // punchy pop, then burns with a hiss, and the whole salvo fans out with a rising whoosh.
         function flares(pos, mine) {
-            const out = mine ? own : panner(pos);
-            for (let k = 0; k < 20; k++) {
-                const t = now() + Math.floor(k / 2) * 0.14 + (k % 2) * 0.035, o = osc("sine", 900), g = gain(0);
-                chain(o, g, out);
-                o.frequency.setValueAtTime(900, t);
-                o.frequency.exponentialRampToValueAtTime(180, t + 0.08);
-                env(g, 0.35, 0.003, 0.08, t);
-                o.start(t);
-                o.stop(t + 0.12);
+            const out = mine ? own : panner(pos), t0 = now();
+            for (let k = 0; k < 10; k++) {
+                const t = t0 + k * 0.14 + Math.random() * 0.012;
+                // dispenser click
+                const c = osc("square", 2600 + Math.random() * 400), cg = gain(0);
+                chain(c, filt("highpass", 1800), cg, out);
+                env(cg, 0.16, 0.001, 0.018, t);
+                c.start(t);
+                c.stop(t + 0.04);
+                // the pop: a noise crack and a low thump
+                const n = noise(false), ng = gain(0);
+                chain(n, filt("bandpass", 1500 + Math.random() * 500, 1.3), ng, out);
+                env(ng, 0.7, 0.001, 0.06, t + 0.004);
+                n.start(t + 0.004);
+                n.stop(t + 0.1);
+                const th = osc("sine", 150), tg = gain(0);
+                chain(th, tg, out);
+                th.frequency.setValueAtTime(150, t);
+                th.frequency.exponentialRampToValueAtTime(55, t + 0.09);
+                env(tg, 0.45, 0.002, 0.09, t);
+                th.start(t);
+                th.stop(t + 0.13);
+                // the burn: a hiss that fades as the flare falls away
+                const h = noise(false), hf = filt("highpass", 5200), hg = gain(0);
+                chain(h, hf, hg, out);
+                hf.frequency.setValueAtTime(5200, t + 0.02);
+                hf.frequency.exponentialRampToValueAtTime(2600, t + 0.9);
+                env(hg, 0.07, 0.03, 0.85, t + 0.02);
+                h.start(t + 0.02);
+                h.stop(t + 1);
             }
-            const n = noise(false), g = gain(0);
-            chain(n, filt("highpass", 3000), g, out);
-            env(g, 0.12, 0.05, 2.6);
-            shot([n], 2.7);
+            // the salvo whoosh
+            const w = noise(false), wf = filt("bandpass", 400, 0.8), wg = gain(0);
+            chain(w, wf, wg, out);
+            wf.frequency.setValueAtTime(400, t0);
+            wf.frequency.exponentialRampToValueAtTime(2800, t0 + 1.5);
+            env(wg, 0.2, 0.25, 1.6, t0);
+            w.start(t0);
+            w.stop(t0 + 2);
         }
 
 

@@ -185,6 +185,15 @@ window.BitCatalog = {
         {id: "checkers", name: "Checkers"},
         {id: "shark", name: "Shark mouth"},
         {id: "flames", name: "Flames"},
+        // Sold in the Item Shop.
+        {id: "digital", name: "Digital camo", price: 1200, rarity: "rare"},
+        {id: "zebra", name: "Zebra", price: 1500, rarity: "rare"},
+        {id: "dots", name: "Polka dots", price: 900, rarity: "common"},
+        {id: "racing", name: "Racing stripes", price: 2500, rarity: "epic"},
+        {id: "splinter", name: "Splinter camo", price: 3000, rarity: "epic"},
+        // Battle Pass only (season 2): never sold, and bots never get them.
+        {id: "lightning", name: "Lightning bolts", season: "s2", rarity: "pass"},
+        {id: "hexgrid", name: "Hex grid", season: "s2", rarity: "pass"},
     ],
 
     upgrades: [
@@ -202,6 +211,7 @@ window.BitCatalog = {
         {id: "seeker", name: "Missile seeker", desc: "3D Flight Mode: missiles lock on 15% faster", max: 3, base: 150, df: true},
         {id: "radar", name: "Radar", desc: "3D Flight Mode: +20% radar and lock range", max: 3, base: 120, df: true},
         {id: "airframe", name: "Reinforced airframe", desc: "3D Flight Mode: +10% health", max: 3, base: 160, df: true},
+        {id: "rapidfire", name: "Rapid-fire guns", desc: "3D Flight Mode: guns fire 10% faster", max: 3, base: 180, df: true},
         {id: "rounds", name: "Armor-piercing rounds", desc: "3D Flight Mode: +8% gun damage", max: 3, base: 170, df: true},
         {id: "warhead", name: "Bigger warhead", desc: "3D Flight Mode: +10% missile damage", max: 3, base: 180, df: true},
         {id: "guidance", name: "Missile guidance", desc: "3D Flight Mode: missiles turn 10% sharper", max: 3, base: 170, df: true},

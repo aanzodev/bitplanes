@@ -18,7 +18,7 @@ window.BitBattlePass = (function () {
         {title: "Chrome Rush", items: [
             {paint: "#c9d1d9"}, {skin: "hologram"}, {paint: "#3a6fd8"}, {paint: "#2bffe5"}, {skin: "plasma"}, {paint: "#e89ab0"},
             {paint: "#ff6fb5"}, {skin: "prism"}, {paint: "#e6b422"}, {skin: "neonflux"}, {paint: "#ff4fd7"}, {paint: "#9aa4b0"},
-            {skin: "chromeace"}, {paint: "#ff3b6a"}, {paint: "#2a0a5d"}]},
+            {pattern: "lightning"}, {skin: "chromeace"}, {paint: "#ff3b6a"}, {pattern: "hexgrid"}, {paint: "#2a0a5d"}]},
     ];
     // Later seasons are made from a theme, so there is always a next one.
     const THEMES = [
@@ -102,7 +102,7 @@ window.BitBattlePass = (function () {
     });
     const SEASON = SEASONS[CUR];
     const TIERS = SEASON.tiers;
-    const keyOf = t => (t.skin ? "skin:" + t.skin : t.paint ? "paint:" + t.paint : "t" + t.tier);
+    const keyOf = t => (t.skin ? "skin:" + t.skin : t.paint ? "paint:" + t.paint : t.pattern ? "pattern:" + t.pattern : "t" + t.tier);
 
     // Saves from before the 100-tier passes: 25 tiers of 1,000 XP, claimed by tier number.
     const OLD = {
@@ -183,6 +183,10 @@ window.BitBattlePass = (function () {
             return s ? `${s.name} pilot` : t.skin;
         }
         if (t.paint) return `${paintName(t.paint)} paint`;
+        if (t.pattern) {
+            const x = ((window.BitCatalog && window.BitCatalog.patterns) || []).find(y => y.id === t.pattern);
+            return `${x ? x.name : t.pattern} pattern`;
+        }
         return "";
     }
 
@@ -197,6 +201,7 @@ window.BitBattlePass = (function () {
                 if (window.BitStatistics && window.BitStatistics.addEarned) window.BitStatistics.addEarned(t.coins);
             }
             if (t.skin && window.BitCustomization) window.BitCustomization.grant(t.skin);
+            if (t.pattern && window.BitMarket && window.BitMarket.givePattern) window.BitMarket.givePattern(t.pattern, true);
             got.push(t);
         }
         if (got.length) {
@@ -246,6 +251,11 @@ window.BitBattlePass = (function () {
             const img = p && window.bitPlaneImage ? window.bitPlaneImage(t.paint, true, p.skin, "") : "";
             return `<span class="bp-paint" style="--paint: ${t.paint}">${img ? `<img src="${img}" alt="">` : ""}</span>`;
         }
+        if (t.pattern) {
+            const shop = window.BitMarket, p = shop && shop.selected();
+            const img = p && window.bitPlaneImage ? window.bitPlaneImage(shop.colorOf(p) || p.color, true, p.skin, t.pattern) : "";
+            return `<span class="bp-paint">${img ? `<img src="${img}" alt="">` : ""}</span>`;
+        }
         return `<span class="bp-coins"><i class="coin"></i><b>${t.coins >= 1000 ? t.coins / 1000 + "K" : t.coins}</b></span>`;
     }
 
@@ -288,7 +298,7 @@ window.BitBattlePass = (function () {
                     <span class="bp-name">${rewardName(t)}</span>
                     <span class="bp-state">${claimed ? "✓ Claimed" : reached && locked ? "🔒 Unlock the pass" : reached ? "Ready" : locked ? "🔒" : ""}</span>
                     ${t.paint && finishName(t.paint) !== "Paint" ? `<span class="bp-fx">${finishName(t.paint).replace(" paint", "")}</span>` : ""}
-                    ${t.skin || t.paint ? `<span class="bp-excl">Season exclusive</span>` : ""}
+                    ${t.skin || t.paint || t.pattern ? `<span class="bp-excl">Season exclusive</span>` : ""}
                 </div>`;
             }).join("")}</div>
             ${state.carried ? `<p class="bp-carry">${state.carried.toLocaleString()} XP carried over from last season.</p>` : ""}`;

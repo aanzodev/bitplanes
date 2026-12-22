@@ -712,7 +712,7 @@ async function run() {
             out.bad = BitItemShop.redeem("NOPE").ok;
             return out;
         });
-        check(r.weekly === 3 && r.daily === 6 && r.same && r.kinds === "paint,plane,skin" && r.big && r.cards === "3+6" && r.clock && r.days && r.owned && r.paid && !r.twice
+        check(r.weekly === 3 && r.daily === 6 && r.same && r.kinds === "paint,pattern,plane,skin" && r.big && r.cards === "3+6" && r.clock && r.days && r.owned && r.paid && !r.twice
             && r.skin && !r.paintBefore && r.paint && r.fx && r.code && !r.codeAgain && !r.bad, JSON.stringify(r));
         const ids = async now => (await open({now})).evaluate(() => BitItemShop.offers().map(x => x.section + ":" + x.id));
         const [wed, thu, nextWed] = [await ids("2027-01-13T12:00:00"), await ids("2027-01-14T12:00:00"), await ids("2027-01-20T12:00:00")];
@@ -906,6 +906,35 @@ async function run() {
         check(s.targets === 6 && s.url.startsWith("http"), JSON.stringify(s));
     });
 
+    await test("lobby", "new patterns: shop ones are bought, season ones only from the pass, bots never get them; new pilots", async open => {
+        const p = await open({storage: {shop: {coins: 0, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});
+        const r = await p.evaluate(() => {
+            const M = BitMarket, C = BitCatalog, S = BitCustomization;
+            const out = {free: ["", "camo", "tiger", "checkers", "shark", "flames"].every(M.ownsPattern), digital0: M.ownsPattern("digital"), set0: M.setPattern("digital")};
+            out.lockerHas = (BitLocker.open("pattern"), [...document.querySelectorAll(".lk-item")].map(e => e.dataset.id).join());
+            BitLocker.open("pilot");
+            out.seasonGift = M.givePattern("lightning"), out.lightning = M.ownsPattern("lightning");
+            out.bought = M.givePattern("digital"), out.set1 = M.setPattern("digital"), out.on = M.patternOf(M.selected());
+            out.pass = M.givePattern("hexgrid", true) && M.ownsPattern("hexgrid");
+            const pool = BitItemShop.pool();
+            out.inShop = pool.filter(o => o.kind === "pattern").map(o => o.item.id).sort().join();
+            const seasonIds = C.patterns.filter(x => x.season).map(x => x.id);
+            out.seasonInShop = pool.some(o => o.kind === "pattern" && seasonIds.includes(o.item.id));
+            const bot = new Set();
+            for (let i = 0; i < 400; i++) { const l = M.botLoadout(); bot.add(l.pattern || ""); if (C.planes.find(x => x.id === l.planeId && x.smartMissiles)) bot.add("SMART:" + l.planeId); }
+            out.bot = [...bot].sort().join();
+            out.svg = ["digital", "zebra", "dots", "racing", "splinter", "lightning", "hexgrid"].every(id => atob(bitPlaneImage("#d33", true, "jet", id).split(",")[1]).includes('id="pt"'));
+            const NEW = ["quicksilver", "goldrush", "mirrorcadet", "northlights", "lavalamp", "toxic", "stardust", "cybersamurai", "specter", "steelcommando"];
+            out.pilots = NEW.filter(id => S.shopList.some(x => x.id === id) && pool.some(o => o.kind === "skin" && o.id === id) && /<animate/.test(atob(S.image(S.get(id)).split(",")[1]))).length;
+            return out;
+        });
+        check(r.free && !r.digital0 && !r.set0 && r.lockerHas === ",camo,tiger,checkers,shark,flames", JSON.stringify(r));
+        check(!r.seasonGift && !r.lightning && r.bought && r.set1 && r.on === "digital" && r.pass, JSON.stringify(r));
+        check(r.inShop === "digital,dots,racing,splinter,zebra" && !r.seasonInShop, JSON.stringify(r));
+        check(r.bot === ",camo,checkers,flames,shark,tiger" && r.svg && r.pilots === 10, JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
     await test("lobby", "locker: pick pilot, plane, paint and pattern", async open => {
         const p = await open({storage: {shop: {coins: 0, owned: ["classic", "mig21"], selected: "classic", upgrades: {}, paint: {}, pattern: {}},
             skins: {owned: ["rookie", "ace"], selected: "rookie"}}});
@@ -1028,7 +1057,7 @@ async function run() {
     });
 
     await test("flightmode", "F-35 smart missiles and the new 3D upgrades change real flying", async open => {
-        const ups = {rounds: 3, warhead: 3, guidance: 3, decoys: 3, gsuit: 3, extinguisher: 3};
+        const ups = {rapidfire: 3, rounds: 3, warhead: 3, guidance: 3, decoys: 3, gsuit: 3, extinguisher: 3};
         const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"},
             shop: {coins: 0, owned: ["classic", "f35"], selected: "f35", upgrades: ups, paint: {}, pattern: {}}}});
         await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "team", size: 4, difficulty: "normal"}));
@@ -1051,14 +1080,15 @@ async function run() {
             const names = BitCatalog.upgrades.map(u => u.id);
             return {f35: !!BitCatalog.planes.find(x => x.id === "f35").smartMissiles, smart: pl.smartMissiles && mine.smart,
                 turn: +(mine.turn / plain.turn).toFixed(2), dmg: mine.dmg, plainDmg: plain.dmg, smartFooled,
-                stats: ["rounds", "warhead", "guidance", "decoys", "gsuit", "extinguisher"].every(k => pl.stats[k] === 3),
-                listed: ["rounds", "warhead", "guidance", "decoys", "gsuit", "extinguisher"].every(k => names.includes(k)),
+                stats: ["rapidfire", "rounds", "warhead", "guidance", "decoys", "gsuit", "extinguisher"].every(k => pl.stats[k] === 3),
+                listed: ["rapidfire", "rounds", "warhead", "guidance", "decoys", "gsuit", "extinguisher"].every(k => names.includes(k)),
+                botsNoSmart: g.planes.filter(e => e !== pl).every(e => !e.smartMissiles),
                 buyable: BitCatalog.upgrades.filter(u => names.includes(u.id) && u.df).length};
         });
         // F-35 smart (3.2) + guidance 3 (+30%) vs a plain bot missile (2.4).
         check(r.f35 && r.smart && r.turn > 1.6 && Math.abs(r.dmg - 71.5) < 0.01 && r.plainDmg === 55, JSON.stringify(r));
         check(r.smartFooled > 100 && r.smartFooled < 230, "flares fooled the smart missile " + r.smartFooled + "/300");
-        check(r.stats && r.listed, JSON.stringify(r));
+        check(r.stats && r.listed && r.botsNoSmart, JSON.stringify(r));
         check(!p.errors.length, p.errors.join(" | "));
     });
 

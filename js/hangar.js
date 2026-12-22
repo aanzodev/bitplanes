@@ -387,7 +387,7 @@ window.BitHangar = (function () {
             }
         } else {
             const pat = m.patternOf(p) || "";
-            list = m.patterns.map(x => ({id: x.id, name: x.name, on: (x.id || "") === pat,
+            list = m.ownedPatterns().map(x => ({id: x.id, name: x.name, on: (x.id || "") === pat,
                 art: window.bitPlaneImage ? `<img src="${window.bitPlaneImage(m.colorOf(p) || p.color, true, p.skin, x.id)}" alt="">` : ""}));
         }
         box.innerHTML = list.map(it => it.head ? `<p class="hv-head">${escH(it.head)}</p>`

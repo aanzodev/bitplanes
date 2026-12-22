@@ -260,11 +260,12 @@
         const selected = shop.selected();
         const lvl = id => shop.level(id);
         const extra = {boost: lvl("boost"), seeker: lvl("seeker"), radar: lvl("radar"), airframe: lvl("airframe"),
-            rounds: lvl("rounds"), warhead: lvl("warhead"), guidance: lvl("guidance"), decoys: lvl("decoys"), gsuit: lvl("gsuit"), extinguisher: lvl("extinguisher")};
+            rapidfire: lvl("rapidfire"), rounds: lvl("rounds"), warhead: lvl("warhead"), guidance: lvl("guidance"), decoys: lvl("decoys"), gsuit: lvl("gsuit"), extinguisher: lvl("extinguisher")};
         const teams = setup.mode === "team";
         const player = makePlane(scene, selected, shop.colorOf(selected), cleanName(), {isPlayer: true, team: teams ? "blue" : null, loadout: shop.loadout(), extra, pattern: shop.patternOf(selected)});
         player.setPilot(window.BitCustomization ? window.BitCustomization.selected() : null);
-        const pool = shop.planes.filter(p => !p.exclusive);
+        // Bots never fly exclusive planes or planes with smart missiles (F-22, F-35).
+        const pool = shop.planes.filter(p => !p.exclusive && !p.smartMissiles);
         const names = CALLSIGNS.slice().sort(() => Math.random() - 0.5);
         const [lo, hi] = SKILL[setup.difficulty] || SKILL.normal;
         // Bots wear shop pilots only: never Battle Pass (season) or admin suits.
@@ -775,7 +776,7 @@
             plane.ammo = plane.maxAmmo;
         }
         if (plane.gunT > 0 || plane.reloadAt || plane.ammo <= 0) return;
-        plane.gunT = 0.07 * Math.max(0.6, plane.stats.reload || 1) * (plane.heavyGun ? 1.25 : 1);
+        plane.gunT = 0.07 * Math.max(0.6, plane.stats.reload || 1) * (plane.heavyGun ? 1.25 : 1) / (1 + 0.1 * (plane.stats.rapidfire || 0));
         plane.aimDir = plane === g.player && D.aimbot ? aimbotDir(plane) : null;
         if (!g.combat.fire(plane)) return;
         plane.ammo--;

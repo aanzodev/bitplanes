@@ -87,6 +87,22 @@ BitModules[4] = function (M, j, t) {
         checkers: `<pattern id="pt" width="4" height="4" patternUnits="userSpaceOnUse">
             <rect width="2" height="2" fill="#000" opacity=".4"/><rect x="2" y="2" width="2" height="2" fill="#000" opacity=".4"/>
             <rect x="2" width="2" height="2" fill="#fff" opacity=".3"/><rect y="2" width="2" height="2" fill="#fff" opacity=".3"/></pattern>`,
+        digital: `<pattern id="pt" width="6" height="6" patternUnits="userSpaceOnUse">
+            <rect width="2" height="1" fill="#000" opacity=".35"/><rect x="1" y="1" width="2" height="1" fill="#000" opacity=".35"/>
+            <rect x="3" y="3" width="2" height="2" fill="#fff" opacity=".22"/><rect x="4" y="2" width="1" height="1" fill="#fff" opacity=".22"/>
+            <rect x="0" y="4" width="1" height="2" fill="#000" opacity=".25"/><rect x="5" y="5" width="1" height="1" fill="#000" opacity=".35"/></pattern>`,
+        zebra: `<pattern id="pt" width="5" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-15)">
+            <path d="M0 0 Q2.2 2.5 .8 5 Q-.4 7.5 1.4 10 L2.6 10 Q1 7.5 2.2 5 Q3.4 2.5 1.4 0Z" fill="#111" opacity=".8"/></pattern>`,
+        dots: `<pattern id="pt" width="3" height="3" patternUnits="userSpaceOnUse">
+            <circle cx="1.5" cy="1.5" r=".7" fill="#fff" opacity=".55"/></pattern>`,
+        racing: `<pattern id="pt" width="40" height="22" patternUnits="userSpaceOnUse">
+            <rect y="9.4" width="40" height="1" fill="#fff" opacity=".9"/><rect y="11.2" width="40" height="1" fill="#fff" opacity=".9"/></pattern>`,
+        splinter: `<pattern id="pt" width="9" height="7" patternUnits="userSpaceOnUse">
+            <path d="M0 0 L4 1 L2 3Z M5 4 L9 2 L8 6Z" fill="#000" opacity=".35"/><path d="M3 4 L6 7 L1 6Z M6 0 L9 1 L6 2Z" fill="#fff" opacity=".2"/></pattern>`,
+        lightning: `<pattern id="pt" width="8" height="12" patternUnits="userSpaceOnUse">
+            <path d="M3 0 L1.5 4 L3.5 4 L2 8.5 L5.5 3.4 L3.5 3.4 L5 0Z" fill="#ffd23f" stroke="#7a5a00" stroke-width=".2"/></pattern>`,
+        hexgrid: `<pattern id="pt" width="3" height="5.2" patternUnits="userSpaceOnUse">
+            <path d="M1.5 0 L3 .87 L3 2.6 L1.5 3.46 L0 2.6 L0 .87Z M1.5 3.46 L1.5 5.2" fill="none" stroke="#2bffe5" stroke-width=".22" opacity=".85"/></pattern>`,
     };
     const DECALS = {
         shark: `<path d="M0 0 L6.5 -1.3 L5.5 1.7 Z" fill="#b3001b" stroke="#000" stroke-width=".4"/>
@@ -96,7 +112,7 @@ BitModules[4] = function (M, j, t) {
         flames: `<path d="M0 0 C3 -2.4 5 -.6 8.5 -2.8 C7 -.6 10.5 -.2 14 -1.6 C11 1.2 6 1.8 0 1.6 Z" fill="#ff5a00"/>
             <path d="M.5 .3 C3 -1.2 4.5 0 7 -1.2 C6 .2 8.5 .4 10.5 -.3 C8 1 5 1.2 .5 1.2 Z" fill="#ffd23f"/>`,
     };
-    const PATTERN_NAMES = ["camo", "tiger", "checkers", "shark", "flames"];
+    const PATTERN_NAMES = ["camo", "tiger", "checkers", "shark", "flames", "digital", "zebra", "dots", "racing", "splinter", "lightning", "hexgrid"];
 
     function withPattern(uri, skin, pat) {
         const body = BODY[skin] || BODY[""];

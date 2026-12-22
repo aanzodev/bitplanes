@@ -254,11 +254,12 @@
             },
         },
         pattern: {
-            args: "<pattern>", help: "Paint pattern (camo, tiger, checkers, shark, flames, none)",
+            args: "<pattern>", help: "Pick a pattern you own (none, camo, tiger, checkers, shark, flames…)",
             run(a) {
                 const q = String(a[0] || "").toLowerCase();
                 const pat = shop().patterns.find(x => (x.id || "none") === q || x.name.toLowerCase().replace(/\s+/g, "") === q);
                 if (!pat) throw new Error("Patterns: " + shop().patterns.map(x => x.id || "none").join(", "));
+                if (!shop().ownsPattern(pat.id)) throw new Error(`You don't own ${pat.name} yet (${pat.season ? "Battle Pass" : "Item Shop"}).`);
                 window.BitPause.paint(undefined, pat.id);
                 print(`Pattern: ${pat.name}.`, "ok");
             },

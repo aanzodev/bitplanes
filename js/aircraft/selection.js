@@ -7,7 +7,7 @@
 
     function patternButtons(p) {
         const current = shop.patternOf(p);
-        return `<div class="pattern-list">${shop.patterns.map(({id, name}) => `
+        return `<div class="pattern-list">${(shop.ownedPatterns ? shop.ownedPatterns() : shop.patterns).map(({id, name}) => `
             <button type="button" class="pattern-btn${id === current ? " active" : ""}" data-pattern="${id}" title="${name}">
                 <img src="${planeImage(p, shop.colorOf(p), id)}" alt=""><span>${name}</span></button>`).join("")}</div>`;
     }
