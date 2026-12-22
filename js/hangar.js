@@ -337,12 +337,21 @@ window.BitHangar = (function () {
     function lobbyTick() {
         const host = document.querySelector(".lh-stage"), m = window.BitMarket;
         if (!host || !m || !host.offsetWidth) return;
-        const p = m.selected(), color = m.colorOf(p) || p.color, pattern = m.patternOf(p) || "";
+        const p = m.selected(), pattern = m.patternOf(p) || "";
+        // A paint you are only trying on (Item Shop preview) shows instead of yours.
+        if (preview && (m.ownsPaint(preview.color) || preview.plane !== p.id)) preview = null;
+        const color = (preview && preview.color) || m.colorOf(p) || p.color;
         const card = host.closest(".hangar-view");
         const fin = window.BitCatalog && window.BitCatalog.finishName ? window.BitCatalog.finishName(color) : "";
         const name = card.querySelector(".lh-name"), paint = card.querySelector(".lh-paint");
         if (name.textContent !== p.name) name.textContent = p.name;
-        const pt = (fin ? fin + " paint" : "Standard paint") + " · drag to turn";
+        const pt = preview ? `Preview: ${preview.name} · ${preview.price.toLocaleString()} credits in the Item Shop`
+            : (fin ? fin + " paint" : "Standard paint") + " · drag to turn";
+        const buy = card.querySelector(".hv-buy");
+        if (buy) buy.hidden = !preview;
+        card.classList.toggle("previewing", !!preview);
+        const sig = (m.state().paintsOwned || []).length + "|" + p.id;
+        if (sig !== pickSig) (pickSig = sig), renderPick();
         if (paint.textContent !== pt) paint.textContent = pt;
         const key = [p.id, color, pattern, p.skin || ""].join("|");
         if (key === lobbyKey && (raf || failed)) return;
@@ -353,7 +362,7 @@ window.BitHangar = (function () {
     }
 
     // The hangar's own picker: change plane, paint or pattern and see it right here.
-    let pickTab = "paint";
+    let pickTab = "paint", preview = null, pickSig = "";
     const escH = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
     const FX = {chrome: "✨", anim: "🌈", both: "✨🌈", galaxy: "🌌"};
     function renderPick() {
@@ -366,23 +375,38 @@ window.BitHangar = (function () {
             list = m.planes.filter(x => st.owned.includes(x.id)).map(x => ({id: x.id, name: x.name, on: x.id === p.id,
                 art: window.bitPlaneImage ? `<img src="${window.bitPlaneImage(m.colorOf(x) || x.color, true, x.skin, m.patternOf(x) || "")}" alt="">` : ""}));
         } else if (pickTab === "paint") {
-            const cur = (st.paint && st.paint[p.id]) || "";
-            list = m.paints.map(x => ({id: x.color || "", name: x.name, on: (x.color || "") === cur,
-                art: `<i class="hv-sw ${x.finish ? "fx-" + x.finish : ""}" style="--c: ${x.color || p.color}">${FX[x.finish] || ""}</i>`}));
+            const cur = preview ? null : (st.paint && st.paint[p.id]) || "";
+            const sw = x => `<i class="hv-sw ${x.finish ? "fx-" + x.finish : ""}" style="--c: ${x.color || p.color}">${FX[x.finish] || ""}</i>`;
+            list = m.paints.map(x => ({id: x.color || "", name: x.name, on: (x.color || "") === cur, art: sw(x)}));
+            // Item Shop paints you don't own yet: try them on. Battle Pass and admin paints never show here.
+            const shopOnes = (m.shopPaints || []).filter(x => !m.ownsPaint(x.color) && !x.season && !x.admin);
+            if (shopOnes.length) {
+                list.push({head: "Try on · Item Shop"});
+                for (const x of shopOnes) list.push({id: x.color, name: x.name, on: !!preview && preview.color === x.color, art: sw(x),
+                    price: x.price, try: true});
+            }
         } else {
             const pat = m.patternOf(p) || "";
             list = m.patterns.map(x => ({id: x.id, name: x.name, on: (x.id || "") === pat,
                 art: window.bitPlaneImage ? `<img src="${window.bitPlaneImage(m.colorOf(p) || p.color, true, p.skin, x.id)}" alt="">` : ""}));
         }
-        box.innerHTML = list.map(it => `<button type="button" class="hv-item ${it.on ? "on" : ""}" data-id="${escH(it.id)}" title="${escH(it.name)}">${it.art}<span>${escH(it.name)}</span></button>`).join("")
+        box.innerHTML = list.map(it => it.head ? `<p class="hv-head">${escH(it.head)}</p>`
+            : `<button type="button" class="hv-item ${it.on ? "on" : ""} ${it.try ? "hv-try" : ""}" data-id="${escH(it.id)}" ${it.try ? 'data-try="1"' : ""} title="${escH(it.name)}${it.try ? " (preview)" : ""}">${it.art}<span>${escH(it.name)}</span>${it.try ? `<em><i class="coin"></i> ${it.price.toLocaleString()}</em>` : ""}</button>`).join("")
             || `<p class="hv-empty">Nothing here yet. Get more in the Item Shop and the Battle Pass.</p>`;
         const on = box.querySelector(".on");
         if (on && on.scrollIntoView) on.scrollIntoView({block: "nearest", inline: "center"});
     }
 
-    function pickItem(id) {
+    function pickItem(id, tryOn) {
         const m = window.BitMarket;
         if (!m) return;
+        preview = null;
+        if (tryOn) {
+            const x = (m.shopPaints || []).find(q => q.color === id);
+            if (x) preview = {color: x.color, name: x.name, price: x.price, plane: m.selected().id};
+            renderPick();
+            return lobbyTick();
+        }
         if (pickTab === "plane") m.selectPlane(id);
         else if (pickTab === "paint") m.setPaint(id || null);
         else m.setPattern(id);
@@ -405,7 +429,8 @@ window.BitHangar = (function () {
         setInterval(thumb, 1000);
         thumb();
         document.addEventListener("keydown", e => {
-            if (e.key === "Escape" && view && !view.hidden) view.hidden = true;
+            const shopOpen = document.querySelector(".itemshop:not([hidden])");
+            if (e.key === "Escape" && view && !view.hidden && !shopOpen) (view.hidden = true), (preview = null);
         });
         document.addEventListener("click", e => {
             if (e.target.closest(".open-hangar") && view) {
@@ -417,8 +442,11 @@ window.BitHangar = (function () {
             const tb = e.target.closest(".hv-tab");
             if (tb) (pickTab = tb.dataset.tab), renderPick();
             const it = e.target.closest(".hv-item");
-            if (it) pickItem(it.dataset.id);
-            if (view && (e.target.closest(".hv-close") || e.target.closest(".hv-customize"))) view.hidden = true;
+            if (it) pickItem(it.dataset.id, !!it.dataset.try);
+            if (view && (e.target.closest(".hv-close") || e.target.closest(".hv-customize"))) {
+                view.hidden = true;
+                if (preview) (preview = null), renderPick();
+            }
             if (e.target.closest(".lh-photo") && window.BitShare) {
                 const m = window.BitMarket;
                 window.BitShare.savePicture(snapshot(), "bitplanes-" + (m ? m.selected().id : "plane"));

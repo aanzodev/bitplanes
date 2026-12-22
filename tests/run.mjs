@@ -801,7 +801,15 @@ async function run() {
         await p.click('.hv-item[data-id="#ff3d01"]');
         await p.waitForFunction(() => BitHangar.state().key.includes("#ff3d01"), null, {timeout: 30000});
         a.picked = await p.evaluate(() => BitMarket.colorOf(BitMarket.selected()) === "#ff3d01" && !!document.querySelector('.hv-item.on[data-id="#ff3d01"]'));
-        await p.click('.hv-tab[data-tab="plane"]');
+        // Try on an Item Shop paint you don't own: it shows, but nothing is bought or applied.
+        const tryId = await p.evaluate(() => document.querySelector(".hv-item.hv-try").dataset.id);
+        await p.click(`.hv-item.hv-try[data-id="${tryId}"]`);
+        await p.waitForFunction(id => BitHangar.state().key.includes(id), tryId, {timeout: 30000});
+        a.preview = await p.evaluate(id => ({owned: BitMarket.ownsPaint(id), applied: BitMarket.colorOf(BitMarket.selected()) === id,
+            buy: !document.querySelector(".hv-buy").hidden, label: /Preview/.test(document.querySelector(".hangar-view .lh-paint").textContent),
+            noPass: [...document.querySelectorAll(".hv-try")].every(b => !BitCatalog.seasonPaints.some(x => x.color === b.dataset.id) && !BitCatalog.adminPaints.some(x => x.color === b.dataset.id)),
+            coins: BitMarket.state().coins}), tryId);
+                await p.click('.hv-tab[data-tab="plane"]');
         a.planes = await p.evaluate(() => document.querySelectorAll(".hv-item").length);
         await p.click('.hv-tab[data-tab="paint"]');
         await p.click('.hv-item[data-id="#1e2228"]');
@@ -813,7 +821,7 @@ async function run() {
         await p.click(".open-hangar");
         await p.waitForFunction(() => BitHangar.state().key.includes("#ff3d01"), null, {timeout: 30000});
         const shot = await p.evaluate(() => (BitHangar.snapshot() || "").length);
-        check(a.key.includes("f16") && a.key.includes("#1e2228") && a.canvas && a.name === "F-16 Falcon" && /Reflective/.test(a.label) && a.above && a.idle && a.full && a.closed && a.picked && a.planes === 2 && !a.inLocker && shot > 5000,
+        check(a.key.includes("f16") && a.key.includes("#1e2228") && a.canvas && a.name === "F-16 Falcon" && /Reflective/.test(a.label) && a.above && a.idle && a.full && a.closed && a.picked && a.planes === 2 && !a.preview.owned && !a.preview.applied && a.preview.buy && a.preview.label && a.preview.noPass && a.preview.coins === 0 && !a.inLocker && shot > 5000,
             JSON.stringify(Object.assign(a, {shot})));
         check(!p.errors.length, p.errors.join(" | "));
     });
