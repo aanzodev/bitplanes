@@ -352,6 +352,45 @@ window.BitHangar = (function () {
         mount(host, {shape: p.skin || "", color, id: p.id, pattern}).then(ok => host.classList.toggle("lh-3d", ok));
     }
 
+    // The hangar's own picker: change plane, paint or pattern and see it right here.
+    let pickTab = "paint";
+    const escH = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+    const FX = {chrome: "✨", anim: "🌈", both: "✨🌈", galaxy: "🌌"};
+    function renderPick() {
+        const box = document.querySelector(".hv-items"), m = window.BitMarket;
+        if (!box || !m) return;
+        const p = m.selected(), st = m.state();
+        document.querySelectorAll(".hv-tab").forEach(t => t.classList.toggle("on", t.dataset.tab === pickTab));
+        let list;
+        if (pickTab === "plane") {
+            list = m.planes.filter(x => st.owned.includes(x.id)).map(x => ({id: x.id, name: x.name, on: x.id === p.id,
+                art: window.bitPlaneImage ? `<img src="${window.bitPlaneImage(m.colorOf(x) || x.color, true, x.skin, m.patternOf(x) || "")}" alt="">` : ""}));
+        } else if (pickTab === "paint") {
+            const cur = (st.paint && st.paint[p.id]) || "";
+            list = m.paints.map(x => ({id: x.color || "", name: x.name, on: (x.color || "") === cur,
+                art: `<i class="hv-sw ${x.finish ? "fx-" + x.finish : ""}" style="--c: ${x.color || p.color}">${FX[x.finish] || ""}</i>`}));
+        } else {
+            const pat = m.patternOf(p) || "";
+            list = m.patterns.map(x => ({id: x.id, name: x.name, on: (x.id || "") === pat,
+                art: window.bitPlaneImage ? `<img src="${window.bitPlaneImage(m.colorOf(p) || p.color, true, p.skin, x.id)}" alt="">` : ""}));
+        }
+        box.innerHTML = list.map(it => `<button type="button" class="hv-item ${it.on ? "on" : ""}" data-id="${escH(it.id)}" title="${escH(it.name)}">${it.art}<span>${escH(it.name)}</span></button>`).join("")
+            || `<p class="hv-empty">Nothing here yet. Get more in the Item Shop and the Battle Pass.</p>`;
+        const on = box.querySelector(".on");
+        if (on && on.scrollIntoView) on.scrollIntoView({block: "nearest", inline: "center"});
+    }
+
+    function pickItem(id) {
+        const m = window.BitMarket;
+        if (!m) return;
+        if (pickTab === "plane") m.selectPlane(id);
+        else if (pickTab === "paint") m.setPaint(id || null);
+        else m.setPattern(id);
+        if (window.BitOnline && window.BitOnline.role === "guest" && window.BitOnline.sendToHost) window.BitOnline.sendToHost({t: "loadout", l: m.loadout()});
+        renderPick();
+        lobbyTick();
+    }
+
     function initLobby() {
         const view = document.querySelector(".hangar-view");
         const thumb = () => {
@@ -373,7 +412,12 @@ window.BitHangar = (function () {
                 view.hidden = false;
                 lobbyKey = "";
                 lobbyTick();
+                renderPick();
             }
+            const tb = e.target.closest(".hv-tab");
+            if (tb) (pickTab = tb.dataset.tab), renderPick();
+            const it = e.target.closest(".hv-item");
+            if (it) pickItem(it.dataset.id);
             if (view && (e.target.closest(".hv-close") || e.target.closest(".hv-customize"))) view.hidden = true;
             if (e.target.closest(".lh-photo") && window.BitShare) {
                 const m = window.BitMarket;

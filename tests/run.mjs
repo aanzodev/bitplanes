@@ -797,6 +797,14 @@ async function run() {
                 label: v.querySelector(".lh-paint").textContent, full: v.offsetWidth === innerWidth && v.offsetHeight === innerHeight, inLocker: false};
         });
         Object.assign(a, {above, idle});
+        // Change paint right in the hangar.
+        await p.click('.hv-item[data-id="#ff3d01"]');
+        await p.waitForFunction(() => BitHangar.state().key.includes("#ff3d01"), null, {timeout: 30000});
+        a.picked = await p.evaluate(() => BitMarket.colorOf(BitMarket.selected()) === "#ff3d01" && !!document.querySelector('.hv-item.on[data-id="#ff3d01"]'));
+        await p.click('.hv-tab[data-tab="plane"]');
+        a.planes = await p.evaluate(() => document.querySelectorAll(".hv-item").length);
+        await p.click('.hv-tab[data-tab="paint"]');
+        await p.click('.hv-item[data-id="#1e2228"]');
         await p.click(".hangar-view .open-locker");
         a.closed = await p.evaluate(() => document.querySelector(".hangar-view").hidden);
         a.inLocker = await p.evaluate(() => !!document.querySelector(".locker .hangar-canvas, .locker .lk-stage"));
@@ -805,7 +813,7 @@ async function run() {
         await p.click(".open-hangar");
         await p.waitForFunction(() => BitHangar.state().key.includes("#ff3d01"), null, {timeout: 30000});
         const shot = await p.evaluate(() => (BitHangar.snapshot() || "").length);
-        check(a.key.includes("f16") && a.key.includes("#1e2228") && a.canvas && a.name === "F-16 Falcon" && /Reflective/.test(a.label) && a.above && a.idle && a.full && a.closed && !a.inLocker && shot > 5000,
+        check(a.key.includes("f16") && a.key.includes("#1e2228") && a.canvas && a.name === "F-16 Falcon" && /Reflective/.test(a.label) && a.above && a.idle && a.full && a.closed && a.picked && a.planes === 2 && !a.inLocker && shot > 5000,
             JSON.stringify(Object.assign(a, {shot})));
         check(!p.errors.length, p.errors.join(" | "));
     });
