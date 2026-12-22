@@ -1096,3 +1096,12 @@
 .fm-free .fm-score {
     display: none;
 }
+
+/* Killer's level crest on the kill cam (js/badges.js). */
+.fm-killcam .lvb {
+    display: block;
+    margin: -46px auto 4px;
+}
+.fm-killcam .lvb-label {
+    margin-top: 2px;
+}

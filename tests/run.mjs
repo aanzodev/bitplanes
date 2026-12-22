@@ -284,6 +284,21 @@ async function run() {
         }
     });
 
+    await test("2d", "getting shot down shows who did it, with their level crest", async open => {
+        const p = await open();
+        await p.click(".play-btn");
+        await p.waitForTimeout(1500);
+        const r = await p.evaluate(() => {
+            const W = BitEngine.world, me = BitEngine.player;
+            const foe = W.participants.find(x => x !== me);
+            BitBadge.killCard(foe);
+            const c = document.querySelector(".kill-card");
+            return {shown: c.classList.contains("show"), crest: !!c.querySelector(".lvb svg"), name: c.querySelector("b").textContent === foe.name,
+                label: c.querySelector(".lvb-label").textContent, lv: BitBadge.levelOf(foe), mine: BitBadge.levelOf(me) === BitProgress.levelInfo().level};
+        });
+        check(r.shown && r.crest && r.name && r.label.startsWith("Level " + r.lv) && r.mine, JSON.stringify(r));
+    });
+
     await test("2d", "galaxy paint: the stars stay put on screen while the plane moves", async open => {
         const p = await open({storage: {shop: {coins: 0, owned: ["classic", "f16"], selected: "f16", upgrades: {}, paint: {f16: "#07031a"}, pattern: {}},
             battlePass: {v: 2, season: "s1", owned: true, xp: 50000, claimed: ["paint:#07031a"]}}});
@@ -538,6 +553,21 @@ async function run() {
             return out;
         });
         check(r.others === 0 && r.count === 12 && r.afterTwo === 2 && r.done && r.best && r.results, JSON.stringify(r));
+    });
+
+    await test("flightmode", "getting shot down shows who did it, with their level crest", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16"), document.querySelector('input[value="flightmode"]').checked = true));
+        await p.click(".play-btn");
+        await p.waitForFunction(() => BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state(), foe = g.planes.find(x => x !== g.player && x.team !== g.player.team);
+            D.hit(g.player, 1e6, foe);
+            const k = document.querySelector(".fm-killcam");
+            return {shown: !k.hidden, crest: !!k.querySelector(".lvb svg"), label: (k.querySelector(".lvb-label") || {}).textContent || "",
+                lv: BitBadge.levelOf(foe), same: BitBadge.botLevel(foe.name) === BitBadge.botLevel(foe.name)};
+        });
+        check(r.shown && r.crest && r.label === "Level " + r.lv + " · " + ["Cadet", "Bronze Wings", "Silver Laurel", "Gold Crown", "Storm Crest", "Galaxy"][r.lv >= 100 ? 5 : Math.min(4, Math.floor(r.lv / 20))] && r.lv >= 1 && r.lv <= 100 && r.same, JSON.stringify(r));
     });
 
     await test("flightmode", "3D Survival: waves grow, clearing one pays, losing 3 lives ends the run", async open => {

@@ -130,7 +130,7 @@
         let conn;
         try {
             conn = await D.skyConnect({map: setup.map, weather: setup.sky, name: cleanName(), plane: sel.id, color: shop.colorOf(sel),
-                pattern: shop.patternOf(sel) || "", pilot: S ? S.selected().id : ""});
+                pattern: shop.patternOf(sel) || "", pilot: S ? S.selected().id : "", level: window.BitProgress ? window.BitProgress.levelInfo().level : 1});
         } catch (e) {
             joining = false;
             return status(e.message);
@@ -147,6 +147,7 @@
                 const e = makePlane(g.scene, def, info.color || def.color, info.name || "Pilot", {pattern: info.pattern || ""});
                 const S = window.BitCustomization, skin = S && S.list.find(x => x.id === info.pilot);
                 e.setPilot(skin || null);
+                e.pilotLevel = info.level || 1;
                 e.hide();
                 g.others.push(e);
                 g.planes.push(e);
@@ -643,7 +644,7 @@
             g.killcam = killer ? {target: killer, until: g.time + 3.5} : null;
             const dist = killer ? Math.round(killer.pos.distanceTo(plane.pos)) : 0;
             g.hud.killcam(killer
-                ? `<small>Shot down by</small><b class="fm-n ${killer.team || "red"}">${killer.name}</b><span>${killer.label} · ${dist} m · ${Math.max(0, Math.ceil(100 * killer.health / killer.maxHealth))}% health left</span><em class="fm-respawn"></em>`
+                ? `${window.BitBadge ? window.BitBadge.html(window.BitBadge.levelOf(killer), 64) : ""}<small>Shot down by</small><b class="fm-n ${killer.team || "red"}">${killer.name}</b>${window.BitBadge ? window.BitBadge.label(window.BitBadge.levelOf(killer)) : ""}<span>${killer.label} · ${dist} m · ${Math.max(0, Math.ceil(100 * killer.health / killer.maxHealth))}% health left</span><em class="fm-respawn"></em>`
                 : `<b>${how === "eject" ? "You ejected" : collidedWith ? `You collided with ${collidedWith.name}` : "You crashed"}</b><em class="fm-respawn"></em>`);
         }
         if (g.survival && plane === g.player) {
