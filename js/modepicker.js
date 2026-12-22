@@ -1,11 +1,11 @@
 // Activity mode picker: a grid of mode cards with a details panel and Accept.
 (function () {
     const CARDS = [
-        {id: "flightmode", name: "3D Flight Mode", sub: "Team battle · bots", tag: "BETA", art: "flight",
+        {id: "flightmode", name: "3D Flight Mode", sub: "Team battle · bots", tag: "BETA", art: "flight", bots: true,
             text: "Fly over real terrain in full 3D. Blue team against red, with guns, missiles and flares. First team to the goal wins.", three: true},
         {id: "flightrace", name: "3D Ring Race", sub: "Time trial · solo", tag: "BETA", art: "race",
             text: "Fly through 12 rings as fast as you can. Follow the yellow ring and its light beam, and beat your best time.", three: true},
-        {id: "flightsurvival", name: "3D Survival", sub: "Endless waves · solo", tag: "NEW", art: "survival", three: true,
+        {id: "flightsurvival", name: "3D Survival", sub: "Endless waves · solo", tag: "NEW", art: "survival", three: true, bots: true,
             text: "Waves of enemy planes, each one bigger and sharper than the last. You have 3 lives. Clearing a wave pays credits. How far can you get?"},
         {id: "flightfree", name: "3D Free Flight", sub: "No enemies · explore", tag: "NEW", art: "free", three: true,
             text: "Just you and the sky. Explore any map at your own pace, with no enemies and no timer. Press P for photo mode and save pictures."},
@@ -99,6 +99,7 @@
                 <h2>${c.name}</h2>
                 <p class="mp-sub">${c.sub}</p>
                 <p class="mp-text">${c.text}</p>
+                ${c.bots && window.BitFlightMode && window.BitFlightMode.DIFFICULTIES ? difficultyRow() : ""}
                 ${lock ? '<p class="mp-warn">🔒 Unlocks at level 10, or with a special plane.</p>' : ""}
                 ${needsServer ? '<p class="mp-warn">Needs the online server, which isn\'t set up here.</p>' : ""}
                 <div class="mp-buttons">
@@ -107,6 +108,13 @@
                 </div>
             </aside>` : ""}
         </div>`;
+    }
+
+    function difficultyRow() {
+        const F = window.BitFlightMode, cur = F.difficulty(), d = F.DIFFICULTIES.find(x => x.id === cur);
+        return `<div class="mp-diff"><span>Bot difficulty</span>
+            <div class="mp-diff-row">${F.DIFFICULTIES.map(x => `<button type="button" class="mp-diff-btn ${x.id === cur ? "on" : ""}" data-diff="${x.id}">${x.name}</button>`).join("")}</div>
+            <small>${d.text}${d.pay !== 1 ? ` · ${d.pay > 1 ? "+" : ""}${Math.round((d.pay - 1) * 100)}% credits per kill` : ""}</small></div>`;
     }
 
     function accept() {
@@ -130,6 +138,11 @@
                 if (cardEl) {
                     if (pick === cardEl.dataset.id && ev.detail >= 2) return accept();
                     pick = cardEl.dataset.id;
+                    return render();
+                }
+                const df = t.closest(".mp-diff-btn");
+                if (df) {
+                    window.BitFlightMode.difficulty(df.dataset.diff);
                     return render();
                 }
                 if (t.closest(".mp-accept")) return accept();

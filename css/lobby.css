@@ -3246,3 +3246,47 @@ tr.galaxy-banner td {
         flex-wrap: wrap;
     }
 }
+
+/* Bot difficulty in the mode picker (3D modes with bots). */
+.mp-diff {
+    margin: 10px 0 4px;
+}
+.mp-diff > span {
+    display: block;
+    margin-bottom: 6px;
+    color: #9fb3c8;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.mp-diff-row {
+    display: flex;
+    gap: 6px;
+}
+.mp-diff-btn {
+    flex: 1;
+    padding: 8px 4px;
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+.mp-diff-btn.on {
+    border-color: #f7e72a;
+    background: #f7e72a;
+    color: #111;
+}
+.mp-diff-btn[data-diff="ace"].on {
+    border-color: #ff5a6e;
+    background: linear-gradient(135deg, #ff5a6e, #a01a3a);
+    color: #fff;
+}
+.mp-diff small {
+    display: block;
+    margin-top: 6px;
+    color: #c9d6e3;
+    font-size: 12px;
+}

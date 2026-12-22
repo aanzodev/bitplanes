@@ -570,6 +570,44 @@ async function run() {
         check(r.shown && r.crest && r.label === "Level " + r.lv + " · " + ["Cadet", "Bronze Wings", "Silver Laurel", "Gold Crown", "Storm Crest", "Galaxy"][r.lv >= 100 ? 5 : Math.min(4, Math.floor(r.lv / 20))] && r.lv >= 1 && r.lv <= 100 && r.same, JSON.stringify(r));
     });
 
+    await test("flightmode", "bots: difficulty picker, fast flying, Ace every 5th Survival wave", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => BitModePicker.open());
+        await p.click('.mp-card[data-id="flightmode"]');
+        await p.click('.mp-diff-btn[data-diff="hard"]');
+        const picked = await p.evaluate(() => ({saved: BitFlightMode.difficulty(), setup: BitFlightMode.pickSetup().difficulty,
+            on: !!document.querySelector('.mp-diff-btn.on[data-diff="hard"]'), n: document.querySelectorAll(".mp-diff-btn").length}));
+        check(picked.saved === "hard" && picked.setup === "hard" && picked.on && picked.n === 4, JSON.stringify(picked));
+        await p.evaluate(() => BitModePicker.close());
+        await p.evaluate(() => BitFlightMode.start({map: "farmlands", sky: "day", mode: "team", size: 4, difficulty: "normal"}));
+        await p.waitForFunction(() => BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const sp = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state();
+            let sum = 0, n = 0;
+            for (let k = 0; k < 30; k++) {
+                D.advance(1);
+                for (const e of g.others) if (e.alive) (sum += e.speed / e.topSpeed), n++;
+            }
+            return sum / n;
+        });
+        check(sp > 0.85, "bots fly slow: " + sp.toFixed(2) + " of top speed");
+        await p.evaluate(() => BitFlightMode.stop());
+        await p.evaluate(() => BitFlightMode.start({map: "farmlands", sky: "day", mode: "survival", size: 0, difficulty: "normal"}));
+        await p.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().survival && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const ace = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state(), sv = g.survival;
+            g.player.maxHealth = g.player.health = 1e9;
+            for (let k = 0; k < 400 && sv.wave < 5; k++) {
+                D.advance(0.5);
+                g.player.health = 1e9;
+                if (sv.wave < 5) for (const e of g.others) if (e.alive) D.hit(e, 1e6, g.player);
+            }
+            const aces = g.others.filter(e => e.ace);
+            return {wave: sv.wave, aces: aces.length, name: aces[0] && aces[0].name, lv: aces[0] && aces[0].pilotLevel, tough: aces[0] && aces[0].maxHealth > 150};
+        });
+        check(ace.wave === 5 && ace.aces === 1 && /^Ace /.test(ace.name) && ace.lv > 100 && ace.tough, JSON.stringify(ace));
+    });
+
     await test("flightmode", "3D Survival: waves grow, clearing one pays, losing 3 lives ends the run", async open => {
         const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
         await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16")));

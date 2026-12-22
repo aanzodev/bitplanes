@@ -361,7 +361,7 @@
         } else if (g.free) {
             hud.message(`<b>Free Flight · ${world.theme.name}</b><br>No enemies, no timer. Fly anywhere and take pictures.<br><small>${keyName("photo")} photo mode · ${keyName("camera")} cockpit view · Esc to leave</small>`, 6000);
         } else if (g.race) hud.message(`<b>Ring Race · ${world.theme.name}</b><br>Fly through all ${g.race.count} rings as fast as you can. Follow the yellow ring and its light beam.<br><small>Esc pauses · ${keyName("camera")} cockpit view</small>`, 6000);
-        else hud.message(`<b>${world.theme.name}</b><br>${teams ? `You fly for the <span class="fm-blue-t">blue team</span>. First to ${g.match.goal} eliminations wins.` : `Open Flight: first to ${g.match.goal} eliminations.`}<br><small>Esc pauses · ${keyName("camera")} cockpit view · ${setting("dfMouse") ? "click to fly with the mouse" : "keys to fly"}</small>`, 6000);
+        else hud.message(`<b>${world.theme.name}</b> · ${(((D.DIFFICULTIES || []).find(d => d.id === setup.difficulty)) || {name: "Normal"}).name} bots<br>${teams ? `You fly for the <span class="fm-blue-t">blue team</span>. First to ${g.match.goal} eliminations wins.` : `Open Flight: first to ${g.match.goal} eliminations.`}<br><small>Esc pauses · ${keyName("camera")} cockpit view · ${setting("dfMouse") ? "click to fly with the mouse" : "keys to fly"}</small>`, 6000);
         loop();
     }
 
@@ -605,8 +605,9 @@
             if (p === g.player) g.hud.ribbon(50, `Assist · ${plane.name}`);
         }
         if (killer === g.player) {
-            g.coins += COINS_PER_KILL;
-            window.BitMarket && window.BitMarket.addCoins(COINS_PER_KILL);
+            const pay = Math.round(COINS_PER_KILL * ((D.DIFFICULTIES || []).find(d => d.id === g.setup.difficulty) || {pay: 1}).pay * (plane.ace ? 3 : 1));
+            g.coins += pay;
+            window.BitMarket && window.BitMarket.addCoins(pay);
             g.hud.kill();
             g.audio.killConfirm();
             g.hud.ribbon(100, `Target down · ${plane.name}`, true);
@@ -865,10 +866,21 @@
         g.planes = [p, ...g.others];
         sv.wave++;
         sv.nextAt = 0;
-        const n = Math.min(8, 1 + sv.wave), skill = Math.min(1, 0.3 + sv.wave * 0.07);
+        // Waves get sharper from the difficulty's start; every 5th wave brings an Ace.
+        const base = {easy: 0.2, normal: 0.3, hard: 0.45, ace: 0.6}[g.setup.difficulty] || 0.3;
+        const n = Math.min(8, 1 + sv.wave), skill = Math.min(1, base + sv.wave * 0.07);
         const at = p.alive ? p.pos : new T.Vector3();
+        const aceWave = sv.wave % 5 === 0;
         for (let k = 0; k < n; k++) {
-            const e = g.makeBot("red", Math.min(1, skill + Math.random() * 0.08));
+            const ace = aceWave && k === 0;
+            const e = g.makeBot("red", ace ? 1 : Math.min(1, skill + Math.random() * 0.08));
+            if (ace) {
+                e.ace = true;
+                e.name = "Ace " + e.name;
+                e.pilotLevel = Math.min(100 + Math.floor(sv.wave / 5), 199);
+                e.maxHealth = e.health = Math.round(e.maxHealth * 1.8);
+                e.maxMissiles += 2;
+            }
             g.others.push(e);
             g.planes.push(e);
             const a = Math.random() * Math.PI * 2, d = 2200 + Math.random() * 800;
@@ -876,7 +888,7 @@
             pos.y = g.world.ground(pos.x, pos.z) + 800 + Math.random() * 500;
             e.spawn(pos, at.clone().setY(pos.y));
         }
-        g.hud.ribbon(0, `Wave ${sv.wave} · ${n} enemies incoming`, true);
+        g.hud.ribbon(0, aceWave ? `Wave ${sv.wave} · ${n} enemies · an Ace is with them!` : `Wave ${sv.wave} · ${n} enemies incoming`, true);
     }
 
     function survivalStep() {

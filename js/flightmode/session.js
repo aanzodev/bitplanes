@@ -2,6 +2,23 @@
     const D = window.BitFlightMode = window.BitFlightMode || {};
     const LAST = "dfLastMap";
 
+    // Bot difficulty the player picked in the mode picker (Easy, Normal, Hard, Ace).
+    D.DIFFICULTIES = [
+        {id: "easy", name: "Easy", text: "Bots aim loosely and rarely flare.", pay: 0.75},
+        {id: "normal", name: "Normal", text: "A fair fight.", pay: 1},
+        {id: "hard", name: "Hard", text: "Sharp aim, wingmen, fast missile locks.", pay: 1.25},
+        {id: "ace", name: "Ace", text: "The best pilots in the sky. Pays the most.", pay: 1.5},
+    ];
+    D.difficulty = function (set) {
+        try {
+            if (set && D.DIFFICULTIES.some(d => d.id === set)) localStorage.setItem("dfDifficulty", set);
+            const v = localStorage.getItem("dfDifficulty");
+            return D.DIFFICULTIES.some(d => d.id === v) ? v : "normal";
+        } catch (e) {
+            return "normal";
+        }
+    };
+
     function pickSetup() {
         let last = "";
         try {
@@ -13,7 +30,7 @@
             localStorage.setItem(LAST, map.id);
         } catch (e) {}
         const skies = Object.keys(D.SKIES);
-        return {map: map.id, sky: map.fixedSky ? map.sky : skies[Math.floor(Math.random() * skies.length)], mode: "team", size: 6, difficulty: "normal"};
+        return {map: map.id, sky: map.fixedSky ? map.sky : skies[Math.floor(Math.random() * skies.length)], mode: "team", size: 6, difficulty: D.difficulty()};
     }
     D.pickSetup = pickSetup;
 

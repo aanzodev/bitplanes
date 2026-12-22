@@ -65,7 +65,8 @@
         const locked = r.value.startsWith("flight") && D && D.access && !D.access().ok;
         document.querySelector(".mode-title").innerHTML = (locked ? "🔒 " : "") + m.name + (m.beta ? ' <span class="beta-tag">Beta</span>' : "") + (m.isNew ? ' <span class="beta-tag new-tag">New</span>' : "");
         document.querySelector(".mode-name").textContent = m.name;
-        document.querySelector(".mode-desc").textContent = locked ? "Unlocks at level 10, or with a special plane" : m.desc;
+        const diff = D && D.difficulty && ["flightmode", "flightsurvival"].includes(r.value) ? ` · ${(D.DIFFICULTIES.find(d => d.id === D.difficulty()) || {}).name} bots` : "";
+        document.querySelector(".mode-desc").textContent = locked ? "Unlocks at level 10, or with a special plane" : m.desc + diff;
         const play = document.querySelector(".play-btn");
         if (play) play.textContent = locked ? "🔒 Locked" : "Play";
     }
