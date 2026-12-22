@@ -118,7 +118,7 @@
                     try {
                         localStorage.setItem("adminCode", code);
                     } catch (e) {}
-                    print("Admin commands unlocked on this device: setlevel", "ok");
+                    print("Admin commands unlocked on this device: setlevel, adminpaint", "ok");
                 });
             },
         },
@@ -142,6 +142,23 @@
                     }
                     print(`You are now level ${P.setLevel(n)}.`, "ok");
                     if (window.BitSocial && window.BitSocial.refreshMe) window.BitSocial.refreshMe();
+                });
+            },
+        },
+        adminpaint: {
+            args: "<name|all>", help: "Admin: unlock an admin-only patterned chrome paint",
+            run(a) {
+                const list = window.BitCatalog.adminPaints || [];
+                const q = a.join(" ").toLowerCase().trim();
+                const pick = q === "all" ? list : list.filter(p => p.name.toLowerCase().replace(/\s+/g, "") === q.replace(/\s+/g, ""));
+                if (!pick.length) throw new Error("Admin paints: all, " + list.map(p => p.name.toLowerCase().replace(/\s+/g, "")).join(", "));
+                const code = adminCode();
+                if (!code) throw new Error("Admin only. Type: admin <code>");
+                print("Checking…", "dim");
+                adminCheck(code).then(r => {
+                    if (r !== "ok") return print(ADMIN_WHY[r] || ADMIN_WHY.wrong, "err");
+                    pick.forEach(p => shop().givePaint(p.color));
+                    print(`Unlocked: ${pick.map(p => p.name).join(", ")}. Find them in the Locker.`, "ok");
                 });
             },
         },

@@ -7,6 +7,7 @@ window.BitCustomization = (function () {
         legendary: {name: "Legendary", color: "#e5a50a"},
         season: {name: "Season 1", color: "#18c8ff"},
         season2: {name: "Season 2 · Animated", color: "#ff4fd8"},
+        pass: {name: "Battle Pass", color: "#18c8ff"},
     };
     const SKINS = [
         {id: "rookie", name: "Rookie", rarity: "common", price: 0, desc: "Fresh out of flight school.",
@@ -51,7 +52,7 @@ window.BitCustomization = (function () {
             cap: "jet", capColor: "#e8f1ff", visor: "#7fe3ff", jacket: "#dce8f7", pants: "#b8c8de", scarf: "#a9f0ff", collar: "#f4f8ff", skin: "#f4f8ff", gloves: "#e8f1ff", shine: true, stars: "#a9f0ff"},
         {id: "diamond", name: "Diamond Ace", rarity: "legendary", price: 40000, desc: "The rarest pilot in the sky.",
             cap: "leather", capColor: "#5fd8ff", jacket: "#9fe8ff", pants: "#3fa9d6", scarf: "#ffffff", collar: "#e6faff", lens: "#ffffff", skin: "#ffdbac", gloves: "#e6faff", shine: true, stars: "#ffffff", medals: true},
-        {id: "mechanic", name: "Mechanic", rarity: "common", price: 800, desc: "Grease on the gloves, a wrench in every pocket.",
+        {id: "groundcrew", name: "Ground Crew", rarity: "common", price: 800, desc: "Grease on the gloves, a wrench in every pocket.",
             cap: "leather", capColor: "#3d5a80", jacket: "#5b7da8", pants: "#3d5a80", scarf: "#e63946", collar: "#98c1d9", lens: "#e0fbfc", skin: "#c68642", gloves: "#2b2b2b"},
         {id: "coral", name: "Coral Reef", rarity: "rare", price: 3500, desc: "Bright as a tropical reef.",
             cap: "jet", capColor: "#ff6f61", visor: "#40e0d0", jacket: "#ff8a7a", pants: "#2a6f7a", scarf: "#40e0d0", collar: "#ffd1c9", skin: "#ffdbac", gloves: "#40e0d0", stars: "#ffffff"},
@@ -65,6 +66,19 @@ window.BitCustomization = (function () {
         {id: "glitch", name: "Glitch", rarity: "legendary", price: 24000, desc: "Animated: flickers in and out of the sky.",
             cap: "leather", capColor: "#ff2bd6", jacket: "#7a1fff", pants: "#2a0a5e", scarf: "#2bffe5", collar: "#ff2bd6", lens: "#2bffe5", skin: "#ffdbac", gloves: "#2bffe5",
             anim: ["holo", "prism"], colors: ["#ff2bd6", "#2bffe5", "#7a1fff", "#f5ff3b"], glow: "#ff2bd6"},
+        {id: "sunburst", name: "Sunburst", rarity: "common", price: 600, desc: "Always flies toward the sunrise.",
+            cap: "leather", capColor: "#ffb703", jacket: "#fb8500", pants: "#7a4a12", scarf: "#ffe8a3", collar: "#ffd166", lens: "#fff3c4", skin: "#f1c27d", gloves: "#7a4a12"},
+        {id: "safari", name: "Safari Scout", rarity: "rare", price: 2500, desc: "Maps the plains from a thousand feet.",
+            cap: "leather", capColor: "#a68a5b", jacket: "#c2a878", pants: "#6f5b3e", scarf: "#3a5a40", collar: "#e9dcc0", lens: "#d4f1a6", skin: "#8d5524", gloves: "#5a4630", camo: ["#8a7650", "#b89f72", "#5a4a30"]},
+        {id: "retro", name: "Retro Racer", rarity: "rare", price: 3200, desc: "Chrome trim and a 1950s grin.",
+            cap: "jet", capColor: "#e63946", stripe: "#f1faee", visor: "#a8dadc", jacket: "#f1faee", pants: "#1d3557", scarf: "#e63946", collar: "#457b9d", skin: "#ffdbac", gloves: "#e63946", chevrons: "#1d3557"},
+        {id: "nightshade", name: "Nightshade", rarity: "epic", price: 8500, desc: "Purple dusk, silent approach.",
+            cap: "jet", capColor: "#2a1240", stripe: "#c77dff", visor: "#c77dff", jacket: "#3c1a5b", pants: "#1f0d30", scarf: "#e0aaff", collar: "#5a2a80", skin: "#c68642", gloves: "#e0aaff", stars: "#e0aaff", neon: "#c77dff"},
+        {id: "astronaut", name: "Astronaut", rarity: "epic", price: 11000, desc: "Took the long way down from orbit.",
+            cap: "jet", capColor: "#f4f4f4", stripe: "#d62828", visor: "#e6b422", jacket: "#ececec", pants: "#d9d9d9", scarf: "#1d4ed8", collar: "#ffffff", skin: "#ffdbac", gloves: "#f4f4f4", medals: true, shine: true},
+        {id: "phoenix", name: "Phoenix", rarity: "legendary", price: 26000, desc: "Animated: wings of fire that pulse with every heartbeat.",
+            cap: "jet", capColor: "#5a0f00", stripe: "#ffb703", visor: "#ffd60a", jacket: "#9d0208", pants: "#370617", scarf: "#ffba08", collar: "#dc2f02", skin: "#e0ac69", gloves: "#ffba08",
+            flames: true, anim: ["plasma", "prism"], colors: ["#ff3d00", "#ffb703", "#ffd60a", "#dc2f02"], glow: "#ff6a00"},
         // Season 1: Thunderstorm. Only from the Battle Pass, never sold.
         {id: "stormchaser", name: "Storm Chaser", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass. Flies straight into the storm.",
             cap: "jet", capColor: "#2b2f4a", stripe: "#ffd23f", visor: "#ffd23f", jacket: "#3b3f6b", pants: "#23264a", scarf: "#ffd23f", collar: "#4a4f80", skin: "#e0ac69", gloves: "#ffd23f", chevrons: "#ffd23f"},
@@ -74,6 +88,11 @@ window.BitCustomization = (function () {
             cap: "jet", capColor: "#0f2a3a", visor: "#39ff88", jacket: "#123c4f", pants: "#0b2533", scarf: "#39ff88", collar: "#1f5a6b", skin: "#ffdbac", gloves: "#b388ff", neon: "#39ff88", stars: "#b388ff"},
         {id: "thunderbolt", name: "Thunderbolt", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass, final tier. Strikes twice.",
             cap: "jet", capColor: "#141414", stripe: "#18c8ff", visor: "#18c8ff", jacket: "#1c1c24", pants: "#101016", scarf: "#18c8ff", collar: "#2a2a36", skin: "#e0ac69", gloves: "#18c8ff", flames: true, shine: true},
+        {id: "cloudbreaker", name: "Cloudbreaker", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass. Punches holes in the clouds.",
+            cap: "jet", capColor: "#cfd8e3", stripe: "#ffd23f", visor: "#2b3a55", jacket: "#9fb3c8", pants: "#4a5d75", scarf: "#ffd23f", collar: "#e6edf5", skin: "#ffdbac", gloves: "#2b3a55", chevrons: "#ffd23f"},
+        {id: "tempest", name: "Tempest", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass. Animated: lightning glows through the suit.",
+            cap: "jet", capColor: "#1a1f3a", stripe: "#7fd8ff", visor: "#7fd8ff", jacket: "#232a50", pants: "#141834", scarf: "#7fd8ff", collar: "#30386a", skin: "#8d5524", gloves: "#7fd8ff",
+            neon: "#7fd8ff", anim: ["plasma"], glow: "#7fd8ff"},
         // Season 2: Chrome Rush. Animated pilots, only from the Season 2 Battle Pass.
         {id: "prism", name: "Prism", rarity: "season2", season: "s2", price: 0, desc: "Season 2 Battle Pass. Animated: the suit and visor cycle through every color.",
             cap: "jet", capColor: "#f2f2f7", visor: "#ff3b6b", jacket: "#e8e8f0", pants: "#2a2a3a", scarf: "#ffffff", collar: "#d0d0e0", skin: "#ffdbac", gloves: "#2a2a3a",
@@ -87,6 +106,9 @@ window.BitCustomization = (function () {
         {id: "chromeace", name: "Chrome Ace", rarity: "season2", season: "s2", price: 0, desc: "Season 2 Battle Pass, final tier. Animated: a mirror-chrome suit with a sweeping shine and a golden aura.",
             cap: "jet", capColor: "#d8dde4", stripe: "#e6b422", visor: "#e6b422", jacket: "#b9c2cc", pants: "#6b7480", scarf: "#e6b422", collar: "#e9edf2", skin: "#e0ac69", gloves: "#e6b422",
             anim: ["chrome", "plasma"], glow: "#ffd34d", medals: true},
+        {id: "neonflux", name: "Neon Flux", rarity: "season2", season: "s2", price: 0, desc: "Season 2 Battle Pass. Animated: neon colors race across the suit.",
+            cap: "leather", capColor: "#111", jacket: "#161616", pants: "#0b0b0b", scarf: "#2bffe5", collar: "#ff2bd6", lens: "#2bffe5", skin: "#e0ac69", gloves: "#ff2bd6",
+            neon: "#2bffe5", anim: ["prism"], colors: ["#2bffe5", "#ff2bd6", "#f5ff3b", "#3bff8a"]},
     ];
 
     // Animated pilots: SVG animation inside the picture, so it plays everywhere the pilot is shown.

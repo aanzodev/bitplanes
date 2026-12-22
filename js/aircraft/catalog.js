@@ -155,6 +155,16 @@ window.BitCatalog = {
         {name: "Plasma Pulse", color: "#ff4fd7", season: "s2", finish: "anim", colors: ["#ff4fd8", "#3a0a4a"], speed: 1.4},
         {name: "Prism Shift", color: "#ff3b6a", season: "s2", finish: "anim", colors: ["#ff3b6b", "#ffb43b", "#f5ff3b", "#3bff8a", "#3bc8ff", "#8a5cff"], speed: 0.5},
         {name: "Galaxy Shift", color: "#2a0a5d", season: "s2", finish: "anim", colors: ["#2a0a5e", "#ff4fd8", "#3bc8ff", "#2a0a5e"], speed: 0.4},
+        // More Season 1 and 2 rewards for the 100-tier passes.
+        {name: "Rain Slate", color: "#4a5566", season: "s1"},
+        {name: "Monsoon Green", color: "#2f6f5a", season: "s1"},
+        {name: "Hail Chrome", color: "#b8c4d6", season: "s1", finish: "chrome"},
+        {name: "Supercell", color: "#3a2a6b", season: "s1", finish: "both", colors: ["#3a2a6b", "#18c8ff", "#ffcc1a"], speed: 0.7},
+        // Season 1, tier 100: stars you see through the plane, fixed in space as you turn.
+        {name: "Galaxy", color: "#07031a", season: "s1", finish: "galaxy"},
+        {name: "Liquid Metal", color: "#9aa4b0", season: "s2", finish: "both", colors: ["#9aa4b0", "#e9eef3", "#5a6470"], speed: 0.6},
+        {name: "Neon Chrome", color: "#2bffe5", season: "s2", finish: "chrome"},
+        {name: "Candy Chrome", color: "#ff6fb5", season: "s2", finish: "both", colors: ["#ff6fb5", "#ffd36f", "#6fd8ff"], speed: 0.9},
     ],
 
     // Paints sold only in the Item Shop.
@@ -195,7 +205,28 @@ window.BitCatalog = {
 };
 
 // The special finish (chrome or animated) of a paint color, or null for a plain paint.
+// Admin paints: reflective with special patterns. Only an admin can hand them out (console: adminpaint).
+// They are never sold, never in a pass, and can't be redeemed with a public code.
+window.BitCatalog.adminPaints = [
+    {name: "Obsidian Circuit", color: "#101418", finish: "chrome", motif: "circuit", motifColor: "#2bf0ff", admin: true},
+    {name: "Royal Hex", color: "#4a1f8a", finish: "chrome", motif: "hex", motifColor: "#ffd34d", admin: true},
+    {name: "Dragon Scale", color: "#8a0f1a", finish: "chrome", motif: "scales", motifColor: "#ffb347", admin: true},
+    {name: "Damascus Gold", color: "#c89a2a", finish: "chrome", motif: "damascus", motifColor: "#5a3a08", admin: true},
+    {name: "Frost Shard", color: "#bfe8ff", finish: "chrome", motif: "shards", motifColor: "#ffffff", admin: true},
+    {name: "Void Rift", color: "#0a0a12", finish: "both", motif: "shards", motifColor: "#ff3bd0", colors: ["#0a0a12", "#2a0a3a", "#0a1a3a"], speed: 0.5, admin: true},
+    {name: "Developer", color: "#22ff88", finish: "both", motif: "circuit", motifColor: "#ffffff", colors: ["#22ff88", "#22c8ff", "#a855ff", "#ff3b6b"], speed: 0.6, admin: true},
+];
+
+// The special finish of a paint color, or null for a plain paint:
+// chrome (reflective), anim (color loop), both (reflective and color loop), galaxy (stars).
 window.BitCatalog.special = function (color) {
     const c = String(color || "").toLowerCase(), C = window.BitCatalog;
-    return (C.seasonPaints || []).concat(C.shopPaints || []).find(p => p.finish && p.color.toLowerCase() === c) || null;
+    return (C.seasonPaints || []).concat(C.shopPaints || [], C.adminPaints || []).find(p => p.finish && p.color.toLowerCase() === c) || null;
+};
+
+window.BitCatalog.finishName = function (color) {
+    const sp = window.BitCatalog.special(color);
+    if (!sp) return "";
+    const base = {chrome: "Reflective", anim: "Animated", both: "Reflective + animated", galaxy: "Galaxy"}[sp.finish] || "";
+    return sp.motif ? base + " · patterned" : base;
 };

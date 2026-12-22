@@ -10,6 +10,17 @@ window.BitMaps = (function () {
             objects: [["palm", 40, 48], ["bush", 36, 25]]},
         {id: "night", name: "Night", sky: "#1a2748", space: "#060a18", cloudAlpha: 0.2,
             objects: [["bush", 36, 25], ["lamp", 16, 44]]},
+        // More environments that reuse the art above under a different sky.
+        {id: "dunes", name: "Desert Dusk", dir: "desert", sky: "#e88a5a", space: "#2a1a4a", cloudAlpha: 0.35,
+            objects: [["cactus", 30, 44], ["rock", 40, 22]]},
+        {id: "polar", name: "Polar Night", dir: "arctic", sky: "#2a3a6a", space: "#05081a", cloudAlpha: 0.3,
+            objects: [["snowy-pine", 28, 40], ["snowman", 24, 36]]},
+        {id: "tropics", name: "Tropical Morning", dir: "sunset", sky: "#9fe0ff", space: "#2f6fc0", cloudAlpha: 0.8,
+            objects: [["palm", 40, 48], ["bush", 36, 25]]},
+        {id: "aurora", name: "Aurora Sky", dir: "night", sky: "#1f5a5a", space: "#0a0a2a", cloudAlpha: 0.25,
+            objects: [["bush", 36, 25], ["lamp", 16, 44]]},
+        {id: "storm", name: "Storm Front", dir: "arctic", sky: "#7f8a96", space: "#2a3038", cloudAlpha: 1,
+            objects: [["snowy-pine", 28, 40]]},
     ];
     const cache = {};
 
@@ -18,7 +29,7 @@ window.BitMaps = (function () {
         if (cache[def.id]) return cache[def.id];
         const theme = {id: def.id, name: def.name};
         if (def.id !== "countryside") {
-            const Sprite = window.BitEngine.Sprite, dir = BASE + def.id + "/";
+            const Sprite = window.BitEngine.Sprite, dir = BASE + (def.dir || def.id) + "/";
             Object.assign(theme, {
                 sky: def.sky,
                 space: def.space,

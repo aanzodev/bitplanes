@@ -10,7 +10,9 @@
     function paints() {
         const B = window.BitBattlePass, M = window.BitMastery;
         const bought = state.paintsOwned || [];
-        return PAINTS.concat(SEASON_PAINTS.filter(p => B && B.ownsPaint(p.color)), SHOP_PAINTS.filter(p => bought.includes(p.color)), M ? M.paintsFor(selectedPlane().id) : []);
+        const ADMIN = window.BitCatalog.adminPaints || [];
+        return PAINTS.concat(SEASON_PAINTS.filter(p => B && B.ownsPaint(p.color)), SHOP_PAINTS.filter(p => bought.includes(p.color)),
+            ADMIN.filter(p => bought.includes(p.color)), M ? M.paintsFor(selectedPlane().id) : []);
     }
 
     let state = {coins: 0, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}};

@@ -119,58 +119,86 @@ BitModules[4] = function (M, j, t) {
         return "data:image/svg+xml;base64," + btoa(svg);
     }
 
-    // Chrome paints: a mirror finish with a shine that sweeps along the body.
     function special(color) {
         return window.BitCatalog && window.BitCatalog.special ? window.BitCatalog.special(color) : null;
     }
 
-    // Animated paints: the body color loops through the paint's colors.
-    function withAnim(uri, skin, sp) {
+    // Adds defs and art right on top of the plane's body (under the wings and cockpit).
+    function inject(uri, skin, defs, art) {
         const body = BODY[skin] || BODY[""];
         let svg = atob(uri.split(",")[1]);
-        const cols = sp.colors.concat(sp.colors[0]).join(";"), dur = (sp.colors.length / (sp.speed || 1)).toFixed(2);
-        const art = `<path d="${body.d}" fill="${sp.colors[0]}" opacity=".92"><animate attributeName="fill" values="${cols}" dur="${dur}s" repeatCount="indefinite"/></path>
-            <path d="${body.d}" fill="#fff" opacity="0"><animate attributeName="opacity" values="0;.28;0" dur="${(dur / 2).toFixed(2)}s" repeatCount="indefinite"/></path>`;
+        if (defs) svg = svg.replace(/(<svg[^>]*>)/, `$1<defs>${defs}</defs>`);
         let at = -1;
+        const from = Math.max(0, svg.lastIndexOf("</defs>"));
         if (skin) {
-            const k = svg.indexOf(`d="${body.d}"`);
+            const k = svg.indexOf(`d="${body.d}"`, from);
             if (k >= 0) at = svg.indexOf("/>", k) + 2;
         } else {
-            const k = svg.indexOf('id="Path-2"');
+            const k = svg.indexOf('id="Path-2"', from);
             if (k >= 0) at = svg.indexOf("</path>", k) + 7;
         }
         svg = at > 0 ? svg.slice(0, at) + art + svg.slice(at) : svg.replace("</svg>", art + "</svg>");
         return "data:image/svg+xml;base64," + btoa(svg);
     }
+    let svgId = 0;
 
-    function withChrome(uri, skin, sheenX) {
+    // Animated paints: the body color loops through the paint's colors.
+    function withAnim(uri, skin, sp) {
         const body = BODY[skin] || BODY[""];
-        let svg = atob(uri.split(",")[1]);
-        const defs = `<clipPath id="cbd"><path d="${body.d}"/></clipPath>
-            <linearGradient id="cmir" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".38" stop-color="#fff" stop-opacity=".1"/>
+        const cols = sp.colors.concat(sp.colors[0]).join(";"), dur = (sp.colors.length / (sp.speed || 1)).toFixed(2);
+        return inject(uri, skin, "", `<path d="${body.d}" fill="${sp.colors[0]}" opacity="${sp.finish === "both" ? ".7" : ".92"}"><animate attributeName="fill" values="${cols}" dur="${dur}s" repeatCount="indefinite"/></path>
+            <path d="${body.d}" fill="#fff" opacity="0"><animate attributeName="opacity" values="0;.28;0" dur="${(dur / 2).toFixed(2)}s" repeatCount="indefinite"/></path>`);
+    }
+
+    // Chrome paints: a mirror finish with a shine that sweeps along the body.
+    function withChrome(uri, skin, sheenX) {
+        const body = BODY[skin] || BODY[""], id = "c" + ++svgId;
+        const defs = `<clipPath id="${id}b"><path d="${body.d}"/></clipPath>
+            <linearGradient id="${id}m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".38" stop-color="#fff" stop-opacity=".1"/>
             <stop offset=".5" stop-color="#000" stop-opacity=".45"/><stop offset=".62" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
-            <linearGradient id="cshn" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
-        const art = `<g clip-path="url(#cbd)"><path d="${body.d}" fill="url(#cmir)"/>
-            ${sheenX === undefined ? `<rect x="-8" y="0" width="5" height="22" fill="url(#cshn)" transform="skewX(-20)"><animate attributeName="x" values="-8;44" dur="2.2s" repeatCount="indefinite"/></rect>`
-                : `<rect x="${sheenX.toFixed(2)}" y="0" width="8" height="22" fill="url(#cshn)" transform="skewX(-20)"/><rect x="${(sheenX + 9).toFixed(2)}" y="0" width="2.5" height="22" fill="url(#cshn)" transform="skewX(-20)"/>`}</g>`;
-        svg = svg.includes("<defs>") ? svg.replace("<defs>", "<defs>" + defs) : svg.replace(/(<svg[^>]*>)/, `$1<defs>${defs}</defs>`);
-        let at = -1;
-        if (skin) {
-            const k = svg.indexOf(`d="${body.d}"`, svg.indexOf("</defs>"));
-            if (k >= 0) at = svg.indexOf("/>", k) + 2;
-        } else {
-            const k = svg.indexOf('id="Path-2"');
-            if (k >= 0) at = svg.indexOf("</path>", k) + 7;
-        }
-        svg = at > 0 ? svg.slice(0, at) + art + svg.slice(at) : svg.replace("</svg>", art + "</svg>");
-        return "data:image/svg+xml;base64," + btoa(svg);
+            <linearGradient id="${id}s" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+        return inject(uri, skin, defs, `<g clip-path="url(#${id}b)"><path d="${body.d}" fill="url(#${id}m)"/>
+            ${sheenX === undefined ? `<rect x="-8" y="0" width="5" height="22" fill="url(#${id}s)" transform="skewX(-20)"><animate attributeName="x" values="-8;44" dur="2.2s" repeatCount="indefinite"/></rect>`
+                : `<rect x="${sheenX.toFixed(2)}" y="0" width="8" height="22" fill="url(#${id}s)" transform="skewX(-20)"/><rect x="${(sheenX + 9).toFixed(2)}" y="0" width="2.5" height="22" fill="url(#${id}s)" transform="skewX(-20)"/>`}</g>`);
+    }
+
+    // Admin paints: a pattern pressed into the chrome.
+    const MOTIFS = {
+        circuit: c => `<pattern id="ID" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 3 H2 V1 H6 M3 6 V4.4 H6 M4.5 1 V2.6" fill="none" stroke="${c}" stroke-width=".38"/>
+            <circle cx="2" cy="1" r=".55" fill="${c}"/><circle cx="3" cy="4.4" r=".55" fill="${c}"/></pattern>`,
+        hex: c => `<pattern id="ID" width="3" height="5.2" patternUnits="userSpaceOnUse"><path d="M1.5 0 L3 .87 L3 2.6 L1.5 3.47 L0 2.6 L0 .87 Z M1.5 3.47 L1.5 5.2" fill="none" stroke="${c}" stroke-width=".3"/></pattern>`,
+        scales: c => `<pattern id="ID" width="3" height="2.2" patternUnits="userSpaceOnUse"><path d="M0 2.2 A1.5 1.5 0 0 1 3 2.2 M-1.5 1.1 A1.5 1.5 0 0 1 1.5 1.1 M1.5 1.1 A1.5 1.5 0 0 1 4.5 1.1" fill="none" stroke="${c}" stroke-width=".32"/></pattern>`,
+        damascus: c => `<pattern id="ID" width="12" height="2.4" patternUnits="userSpaceOnUse"><path d="M0 .8 Q3 -.2 6 .8 T12 .8 M0 2 Q3 1.2 6 2 T12 2" fill="none" stroke="${c}" stroke-width=".35" opacity=".8"/></pattern>`,
+        shards: c => `<pattern id="ID" width="8" height="6" patternUnits="userSpaceOnUse"><path d="M0 0 L3 2 L8 1 M3 2 L2 6 M3 2 L6 5 L8 1 M6 5 L8 6 M0 4 L2 6" fill="none" stroke="${c}" stroke-width=".3"/></pattern>`,
+    };
+    function withMotif(uri, skin, sp) {
+        if (!sp.motif || !MOTIFS[sp.motif]) return uri;
+        const body = BODY[skin] || BODY[""], id = "m" + ++svgId;
+        return inject(uri, skin, `<clipPath id="${id}b"><path d="${body.d}"/></clipPath>${MOTIFS[sp.motif](sp.motifColor || "#fff").replace('id="ID"', `id="${id}p"`)}`,
+            `<g clip-path="url(#${id}b)"><rect x="0" y="0" width="36" height="22" fill="url(#${id}p)" opacity=".9"/></g>`);
+    }
+
+    // Galaxy paint: a night sky with a nebula. In flight the stars stay fixed in space (see galaxySprite).
+    function withGalaxy(uri, skin, stars = true) {
+        const body = BODY[skin] || BODY[""], id = "g" + ++svgId;
+        let dots = "", seed = 7;
+        const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        if (stars) for (let i = 0; i < 40; i++) dots += `<circle cx="${(rnd() * 36).toFixed(1)}" cy="${(rnd() * 22).toFixed(1)}" r="${(rnd() < 0.15 ? 0.45 : 0.22).toFixed(2)}" fill="#fff" opacity="${(0.5 + rnd() * 0.5).toFixed(2)}"/>`;
+        return inject(uri, skin, `<clipPath id="${id}b"><path d="${body.d}"/></clipPath>
+            <radialGradient id="${id}n1"><stop offset="0" stop-color="#ff4fd8" stop-opacity=".55"/><stop offset="1" stop-color="#ff4fd8" stop-opacity="0"/></radialGradient>
+            <radialGradient id="${id}n2"><stop offset="0" stop-color="#3bc8ff" stop-opacity=".45"/><stop offset="1" stop-color="#3bc8ff" stop-opacity="0"/></radialGradient>`,
+            `<g clip-path="url(#${id}b)"><ellipse cx="14" cy="11" rx="9" ry="4" fill="url(#${id}n1)"/><ellipse cx="25" cy="12" rx="8" ry="3.5" fill="url(#${id}n2)"/>${dots}</g>`);
     }
 
     function P(M, j = !0, t, pat) {
         const sp = special(M);
-        if (sp && sp.finish === "chrome") return withChrome(P0(M, j, t, pat), t || "");
-        if (sp && sp.finish === "anim") return withAnim(P0(M, j, t, pat), t || "", sp);
-        return P0(M, j, t, pat);
+        if (!sp) return P0(M, j, t, pat);
+        const base = withMotif(P0(M, j, t, pat), t || "", sp);
+        if (sp.finish === "galaxy") return withGalaxy(base, t || "");
+        if (sp.finish === "chrome") return withChrome(base, t || "");
+        if (sp.finish === "anim") return withAnim(base, t || "", sp);
+        if (sp.finish === "both") return withAnim(withChrome(base, t || ""), t || "", sp);
+        return base;
     }
 
     function P0(M, j = !0, t, pat) {
@@ -198,19 +226,24 @@ BitModules[4] = function (M, j, t) {
     function animatedSprite(M, j, t, pat, sp) {
         const key = [M, j ? 1 : 0, t || "", pat || ""].join("|");
         if (animCache.has(key)) return animCache.get(key);
+        if (sp.finish === "galaxy") return galaxySprite(key, M, j, t, pat);
         let uris, period;
-        if (sp.finish === "anim") {
+        const sk = t || "";
+        // The shine crosses the plane, then a short pause before the next pass.
+        const sheen = f => (f < 0.75 ? -8 + (52 * f) / 0.7 : -20);
+        if (sp.finish === "anim" || sp.finish === "both") {
             const c = sp.colors, per = 6, n = c.length * per;
             period = c.length / (sp.speed || 1);
+            const passes = Math.max(1, Math.round(period / 2.6));
             uris = Array.from({length: n}, (_, k) => {
                 const i = Math.floor(k / per), f = (k % per) / per, s = f * f * (3 - 2 * f);
-                return P0(mix(c[i], c[(i + 1) % c.length], s), j, t, pat);
+                const u = withMotif(P0(mix(c[i], c[(i + 1) % c.length], s), j, t, pat), sk, sp);
+                return sp.finish === "both" ? withChrome(u, sk, sheen(((k / n) * passes) % 1)) : u;
             });
         } else {
-            // The shine crosses the plane, then a short pause before the next pass.
             period = 2.6;
             const n = 20;
-            uris = Array.from({length: n}, (_, k) => withChrome(P0(M, j, t, pat), t || "", k < 15 ? -8 + (52 * k) / 14 : -20));
+            uris = Array.from({length: n}, (_, k) => withChrome(withMotif(P0(M, j, t, pat), sk, sp), sk, sheen(k / n)));
         }
         const frames = uris.map(u => new L.a(u, 36, 22));
         const first = frames[0];
@@ -225,6 +258,111 @@ BitModules[4] = function (M, j, t) {
             },
             draw(ctx) {
                 ctx.drawImage(this.canvas, 0, 0, this.width, this.height);
+            },
+        };
+        animCache.set(key, s);
+        return s;
+    }
+
+    // Galaxy: the plane is a window into space. Stars are drawn in screen space, so they stay put
+    // while the plane turns and flies across them.
+    let starTile = null;
+    function stars() {
+        if (starTile) return starTile;
+        // 256 css px of sky, drawn at 2x for sharp stars.
+        const c = document.createElement("canvas"), S = 512;
+        c.width = c.height = S;
+        const g = c.getContext("2d");
+        g.fillStyle = "#06021a";
+        g.fillRect(0, 0, S, S);
+        let seed = 11;
+        const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        const cols = ["rgba(255,79,216,.8)", "rgba(59,200,255,.7)", "rgba(138,92,255,.85)", "rgba(122,60,255,.75)", "rgba(255,120,200,.65)"];
+        for (let i = 0; i < 26; i++) {
+            const x = rnd() * S, y = rnd() * S, r = 30 + rnd() * 70, col = cols[i % cols.length];
+            for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) {
+                const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+                gr.addColorStop(0, col);
+                gr.addColorStop(1, "rgba(0,0,0,0)");
+                g.fillStyle = gr;
+                g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+            }
+        }
+        for (let i = 0; i < 3600; i++) {
+            const big = rnd() < 0.06;
+            g.fillStyle = `rgba(255,255,255,${0.55 + rnd() * 0.45})`;
+            g.beginPath();
+            g.arc(rnd() * S, rnd() * S, big ? 1.9 : 0.6 + rnd() * 0.7, 0, 7);
+            g.fill();
+        }
+        return (starTile = c);
+    }
+
+    function galaxySprite(key, M, j, t, pat) {
+        const sk = t || "", body = BODY[sk] || BODY[""];
+        const base = new L.a(withGalaxy(P0(M, j, t, pat), sk, false), 36, 22);
+        const mask = new L.a("data:image/svg+xml;base64," + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="36" height="22" viewBox="0 0 36 22"><path d="${body.d}" fill="#fff"/></svg>`), 36, 22);
+        const tmp = document.createElement("canvas");
+        tmp.width = base.canvas.width;
+        tmp.height = base.canvas.height;
+        const tc = tmp.getContext("2d");
+        let pattern = null, sky = null;
+        // Where the sky shows: every dark-painted pixel (body, wings and tail), not the canopy or pilot.
+        function skyMask() {
+            if (sky) return sky;
+            const g = base.canvas.getContext("2d", {willReadFrequently: true}), W = base.canvas.width, H = base.canvas.height;
+            const d = g.getImageData(0, 0, W, H);
+            let any = 0;
+            for (let i = 0; i < d.data.length; i += 4) {
+                const r = d.data[i], gg = d.data[i + 1], b = d.data[i + 2], a = d.data[i + 3];
+                const dark = a > 0 && r < 60 && gg < 50 && b < 80 && b > 14 && b > r; // not the black outlines
+                any += a > 0;
+                d.data[i] = d.data[i + 1] = d.data[i + 2] = 255;
+                d.data[i + 3] = dark ? a : 0;
+            }
+            if (!any) return null; // not loaded yet
+            sky = document.createElement("canvas");
+            sky.width = W;
+            sky.height = H;
+            sky.getContext("2d").putImageData(d, 0, 0);
+            return sky;
+        }
+        const s = {
+            width: base.width, height: base.height, scale: base.scale, dpr: base.dpr, galaxy: true, frames: [base],
+            get canvas() {
+                return base.canvas;
+            },
+            drawMiddle(ctx) {
+                const w = this.width, h = this.height;
+                ctx.drawImage(base.canvas, -w / 2, -h / 2, w, h);
+                if (!ctx.getTransform) return;
+                const m = ctx.getTransform();
+                tc.setTransform(1, 0, 0, 1, 0, 0);
+                tc.globalCompositeOperation = "copy";
+                tc.drawImage(skyMask() || mask.canvas, 0, 0);
+                tc.globalCompositeOperation = "source-in";
+                if (!pattern) pattern = tc.createPattern(stars(), "repeat");
+                // Fill it with sky that ignores the plane's own turn and position: the stars stay
+                // where they are on screen while the plane rotates and moves across them.
+                const k = Math.hypot(m.a, m.b) || 1, ang = Math.atan2(m.b, m.a), flip = m.a * m.d - m.b * m.c < 0 ? -1 : 1;
+                tc.setTransform(1, 0, 0, 1, 0, 0);
+                tc.scale(tmp.width / w, tmp.height / h);
+                tc.translate(w / 2, h / 2);
+                tc.scale(1, flip);
+                tc.rotate(-ang * flip);
+                tc.translate(-m.e / k, -m.f / k);
+                pattern.setTransform && pattern.setTransform(new DOMMatrix().scale(0.5));
+                tc.fillStyle = pattern;
+                tc.fillRect(m.e / k - 60, m.f / k - 60, 120, 120);
+                tc.setTransform(1, 0, 0, 1, 0, 0);
+                tc.globalCompositeOperation = "source-over";
+                ctx.drawImage(tmp, -w / 2, -h / 2, w, h);
+            },
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.width / 2, this.height / 2);
+                this.drawMiddle(ctx);
+                ctx.restore();
             },
         };
         animCache.set(key, s);

@@ -67,7 +67,7 @@ window.BitItemShop = (function () {
             ...(S.shopList || S.list).filter(s => s.price > 0).map(s => ({kind: "skin", id: s.id, item: s, rarity: s.rarity === "legendary" || s.rarity === "epic" || s.rarity === "rare" ? s.rarity : "common",
                 type: s.anim ? "Animated pilot" : "Pilot", price: s.price})),
             ...m.planes.filter(p => p.price > 0 && !p.exclusive).map(p => ({kind: "plane", id: p.id, item: p, rarity: planeRarity(p), type: "Plane", price: p.price})),
-            ...(m.shopPaints || []).map(p => ({kind: "paint", id: p.color, item: p, rarity: p.rarity, type: p.finish === "chrome" ? "Reflective paint" : "Animated paint", price: p.price})),
+            ...(m.shopPaints || []).map(p => ({kind: "paint", id: p.color, item: p, rarity: p.rarity, type: ({chrome: "Reflective paint", anim: "Animated paint", both: "Reflective + animated paint"})[p.finish] || "Paint", price: p.price})),
         ];
     }
 
@@ -166,7 +166,7 @@ window.BitItemShop = (function () {
 
     function card(o) {
         const have = owns(o), coins = shop().state().coins, look = LOOK[o.rarity] || LOOK.common;
-        const fx = o.kind === "paint" ? (o.item.finish === "chrome" ? "✨" : "🌈") : o.item.anim ? "🌈" : "";
+        const fx = o.kind === "paint" ? (o.item.finish === "chrome" ? "✨" : o.item.finish === "both" ? "✨🌈" : "🌈") : o.item.anim ? "🌈" : "";
         return `<button type="button" class="is-card ${o.section} ${have ? "have" : ""}" data-buy="${esc(o.id)}" style="--rar: ${look.color}"
                 ${have || coins < o.price ? "aria-disabled=\"true\"" : ""} title="${esc(o.item.desc || o.item.name)}">
             <span class="is-rarity">${look.name}</span>${fx ? `<span class="is-fx">${fx}</span>` : ""}

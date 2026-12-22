@@ -263,6 +263,66 @@
                 return a > 0.6 ? 0x5a5652 : a > 0.4 ? 0x3a3634 : 0x45403c;
             },
         },
+        {
+            id: "dunes", name: "Sand Sea", icon: "🐪", desc: "Endless rippling dunes under a burning sky.",
+            sky: "sunset", water: -9999, cloudHeight: 3600, cloudAmount: 0.25, trees: {kind: "cactus", count: 500, min: 0, max: 300}, rock: 0x9a6a3a,
+            height(n, x, z) {
+                const wx = x + (n.fbm(x / 5000, z / 5000, 3) - 0.5) * 3000, wz = z + (n.fbm(x / 5000 + 9, z / 5000 - 4, 3) - 0.5) * 3000;
+                const ridge = Math.pow(Math.abs(Math.sin(wx / 900 + n.fbm(wx / 2600, wz / 2600, 2) * 3)), 0.7);
+                let h = 60 + ridge * 260 * (0.5 + n.fbm(x / 6000, z / 6000, 2)) + n.fbm(x / 400, z / 400, 2) * 12;
+                h += Math.pow(n.ridge(x / 7000 - 3, z / 7000 + 2, 3), 3) * 700;
+                return h + rim(x, z, 0.82, 1400);
+            },
+            color(h, slope, n, x, z) {
+                if (slope > 0.75) return 0x9a6a3a;
+                const a = n.fbm(x / 700, z / 700, 2);
+                return a > 0.6 ? 0xe8b878 : a > 0.4 ? 0xdcaa68 : 0xd09a5a;
+            },
+        },
+        {
+            id: "jungle", name: "Jungle River", icon: "🐒", desc: "A wide brown river through steep, dense rainforest.", shallow: 0x5a6a3a, erosion: 0.7,
+            sky: "overcast", water: 0, cloudHeight: 1500, cloudAmount: 1.6, trees: {kind: "broad", count: 9000, min: 6, max: 900}, rock: 0x4a5a3a,
+            height(n, x, z) {
+                let h = 120 + (n.fbm(x / 2400, z / 2400) - 0.35) * 900 + Math.pow(n.ridge(x / 3000 + 7, z / 3000 - 5, 4), 3) * 1100;
+                const river = Math.abs(n.fbm(x / 9000 - 20, z / 2600 + 3, 3) - 0.5);
+                h = mix(-60, h, smoothstep(0.02, 0.09, river));
+                return h + rim(x, z, 0.8, 1700);
+            },
+            color(h, slope, n, x, z) {
+                if (h < 6) return 0x7a6a45;
+                if (slope > 0.85) return 0x4a5a3a;
+                return n.fbm(x / 400, z / 400, 2) > 0.5 ? 0x2f6a2a : 0x3a7a32;
+            },
+        },
+        {
+            id: "saltflats", name: "Salt Flats", icon: "🧂", desc: "A blinding white salt lake ringed by bare mountains. Fly low and fast.",
+            sky: "day", water: -9999, cloudHeight: 4000, cloudAmount: 0.3, trees: {kind: "cactus", count: 120, min: 0, max: 200}, rock: 0x7a6a5a,
+            height(n, x, z) {
+                const d = Math.hypot(x, z) / (SIZE / 2);
+                const flat = 20 + n.fbm(x / 300, z / 300, 2) * 2;
+                const hills = Math.pow(n.ridge(x / 3600, z / 3600, 5), 2.4) * 2600 * smoothstep(0.45, 0.75, d);
+                return flat + hills + rim(x, z, 0.85, 1200);
+            },
+            color(h, slope, n, x, z) {
+                if (h < 40) return n.fbm(x / 120, z / 120, 2) > 0.55 ? 0xf4f2ec : 0xe9e6dc;
+                if (slope > 0.6) return 0x7a6a5a;
+                return h > 1500 ? 0xd8d2c8 : 0x9a8670;
+            },
+        },
+        {
+            id: "moonbay", name: "Moonlit Bay", icon: "🌙", desc: "Rocky pine islands in a calm bay under the moon. Always at night.", shallow: 0x1f4a5a,
+            sky: "night", fixedSky: true, water: 0, cloudHeight: 2400, cloudAmount: 0.6, trees: {kind: "pine", count: 2600, min: 8, max: 500}, rock: 0x4a4e56,
+            height(n, x, z) {
+                let h = (n.fbm(x / 2600, z / 2600) - 0.52) * 1400 + Math.pow(n.ridge(x / 1800 + 2, z / 1800, 4), 3) * 500;
+                if (Math.abs(x) < 1800 && Math.abs(z) < 1800) h = Math.max(h, 30 + n.fbm(x / 500, z / 500, 2) * 10);
+                return h + rim(x, z, 0.8, 1500);
+            },
+            color(h, slope, n, x, z) {
+                if (h < 8) return 0xb8ad8a;
+                if (slope > 0.7) return 0x4a4e56;
+                return n.fbm(x / 500, z / 500, 2) > 0.5 ? 0x3a5a3a : 0x30502f;
+            },
+        },
     ];
 
     const SKIES = {

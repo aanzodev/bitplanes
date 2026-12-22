@@ -6,6 +6,15 @@
           content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%88%EF%B8%8F%3C/text%3E%3C/svg%3E">
     <title>BitPlanes – Browser Flight Activity</title>
+    <meta name="description" content="Free plane dogfights in your browser. Fly 2D and 3D, collect chrome and galaxy paints, climb the Battle Pass and fly with friends online. No download.">
+    <meta name="theme-color" content="#142450">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="BitPlanes: dogfights in your browser">
+    <meta property="og:description" content="Fly 2D and 3D, collect chrome and galaxy paints, climb a 100-tier Battle Pass and fly with friends. Free, no download.">
+    <meta property="og:image" content="docs/screenshots/start.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="assets/icons/logo.svg">
     <link href="css/base.css" rel="stylesheet">
     <link href="css/menu.css" rel="stylesheet">
     <link href="css/lobby.css" rel="stylesheet">
@@ -35,6 +44,7 @@
         <div class="lobby-profile">
             <button type="button" class="lobby-level" title="Pilot Level"><small>LV</small><b>1</b><span class="level-track"><span class="level-fill"></span></span></button>
             <button type="button" class="lobby-account open-account" title="Account: log in on any device and keep your progress"><span class="acct-ico">👤</span><span class="account-label">Sign in</span></button>
+            <button type="button" class="lobby-share open-share" title="Invite friends: share a link that adds you as a friend">📣 Invite</button>
             <span class="lobby-coins" title="Credits"><i class="coin"></i> <span class="coin-short">0</span></span>
             <button type="button" class="lobby-avatar open-customization" title="Your pilot: buy and pick pilots"><img alt="Your pilot"></button>
             <button type="button" class="lobby-menu open-friends-menu" title="Friends: add friends and see what they are flying" aria-label="Friends"><i class="nav-dot friend-dot" hidden></i><span></span><span></span><span></span></button>
@@ -45,6 +55,7 @@
                 <div class="side-head">Pilot Career</div>
                 <div class="side-level-body">
                     <div class="side-badge"><span>LV</span><b class="side-lv">1</b></div>
+                    <div class="side-crest" hidden></div>
                     <div class="side-level-info">
                         <div class="side-level-title">Level <b class="side-lv">1</b></div>
                         <div class="side-xp-num">0 / 400 XP</div>
@@ -243,6 +254,7 @@
 <script src="js/statistics.js"></script>
 <script src="js/daily.js"></script>
 <script src="js/challenges.js"></script>
+<script src="js/badges.js"></script>
 <script src="js/lobby.js"></script>
 <script src="js/spin.js"></script>
 <script src="js/progress.js"></script>
@@ -264,6 +276,8 @@
 <script src="js/battlepass.js"></script>
 <script src="js/mastery.js"></script>
 <script src="js/itemshop.js"></script>
+<script src="js/hangar.js"></script>
+<script src="js/share.js"></script>
 <script src="js/locker.js"></script>
 <script src="js/modepicker.js"></script>
 <script src="js/menu.js"></script>
