@@ -1004,6 +1004,23 @@ async function run() {
         for (const [k, v] of Object.entries(r)) check(v, k + " failed: " + JSON.stringify(r));
     });
 
+    await test("flightmode", "admin aimbot points the guns at where the enemy ahead will be", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "ffa", size: 2, difficulty: "normal"}));
+        await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state(), pl = g.player, e = g.planes.find(x => x !== pl);
+            g.paused = true;
+            e.speed = 0;
+            e.pos.copy(pl.pos).addScaledVector(pl.forward, 500).addScaledVector(pl.right, 60);
+            const dir = D.aimbotDir(pl), to = e.pos.clone().sub(pl.pos).normalize();
+            return {got: !!dir, toEnemy: dir ? Math.acos(Math.min(1, dir.dot(to))) * 180 / Math.PI : 99,
+                offNose: dir ? Math.acos(Math.min(1, dir.dot(pl.forward))) * 180 / Math.PI : 0};
+        });
+        check(r.got && r.toEnemy < 3 && r.offNose > 3, JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
     await test("flightmode", "computer pilots fight (kills in 60 s, few crashes)", async open => {
         const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
         await p.evaluate(() => BitFlightMode.start({map: "canyon", mode: "team", size: 6, difficulty: "hard"}));
@@ -1096,8 +1113,16 @@ async function run() {
     await test("online", "setlevel needs the admin code from the server", async open => {
         const p = await open({query: q});
         const last = () => p.evaluate(() => [...document.querySelectorAll(".con-line")].pop().textContent);
-        await p.evaluate(() => BitConsole.run("setlevel 40"));
-        check(/Admin only/.test(await last()), "setlevel worked without a code");
+        const help = () => p.evaluate(() => (document.querySelector(".con-out").innerHTML = "", BitConsole.run("help"), document.querySelector(".con-out").textContent));
+        const h0 = await help();
+        check(/fps/.test(h0) && /ping/.test(h0) && !/setlevel|addcoins|aimbot|adminpanel|unlockall/.test(h0), "help shows admin commands to everyone: " + h0);
+        await p.evaluate(() => BitConsole.run("fps"));
+        check(/FPS counter on/.test(await last()), "fps needs admin");
+        for (const c of ["setlevel 40", "addcoins 500", "unlockall", "aimbot", "adminpanel"]) {
+            await p.evaluate(c => BitConsole.run(c), c);
+            check(/Admin only/.test(await last()), c + " worked without a code");
+        }
+        check(await p.evaluate(() => BitMarket.state().coins === 0 && !(window.BitFlightMode && BitFlightMode.aimbot) && !document.querySelector(".admin-panel:not([hidden])")), "an admin command ran without a code");
         await p.evaluate(() => BitConsole.run("admin nope-nope"));
         await p.waitForFunction(() => /Wrong admin code/.test(document.querySelector(".activity-console").textContent), null, {timeout: 15000});
         await p.evaluate(() => BitConsole.run("admin test-admin-code"));
@@ -1106,6 +1131,14 @@ async function run() {
         await p.waitForFunction(() => BitProgress.levelInfo().level === 40, null, {timeout: 15000});
         const r = await p.evaluate(() => ({coins: BitMarket.state().coins, pass: BitBattlePass.state().xp}));
         check(r.coins === 0 && r.pass === 0, "setlevel paid out: " + JSON.stringify(r));
+        const h1 = await help();
+        check(/setlevel/.test(h1) && /aimbot/.test(h1) && /adminpanel/.test(h1), "help hides admin commands from an admin: " + h1);
+        await p.evaluate(() => BitConsole.run("adminpanel"));
+        await p.waitForSelector(".admin-panel:not([hidden])", {timeout: 15000});
+        await p.click('.admin-panel .ap-run[data-cmd="addcoins"]');
+        await p.waitForFunction(() => BitMarket.state().coins === 10000, null, {timeout: 15000});
+        await p.click('.admin-panel .ap-run[data-cmd="aimbot"]');
+        await p.waitForFunction(() => window.BitFlightMode && BitFlightMode.aimbot === true, null, {timeout: 15000});
     });
 
     await test("online", "friends: request, accept, see each other online", async open => {

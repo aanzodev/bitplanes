@@ -100,9 +100,11 @@
     }
 
     // Runs fn only after the server confirms this device's admin code.
+    let adminOk = "";
     function asAdmin(fn) {
         const code = adminCode();
         if (!code) throw new Error("Admin only. Type: admin <code>");
+        if (adminOk && adminOk === code) return fn();
         print("Checking…", "dim");
         adminCheck(code).then(r => {
             if (r !== "ok") {
@@ -113,15 +115,25 @@
                 }
                 return print(ADMIN_WHY[r] || ADMIN_WHY.wrong, "err");
             }
-            fn();
+            adminOk = code;
+            try {
+                fn();
+            } catch (e) {
+                print(e.message, "err");
+            }
         });
     }
+
+    // Everyone can use these; every other command is admin only.
+    const PUBLIC = new Set(["help", "clear", "admin", "fps", "room", "ping", "mute", "unmute"]);
 
     const COMMANDS = {
         help: {
             help: "List commands",
             run() {
-                Object.entries(COMMANDS).forEach(([name, c]) => print(`${(name + " " + (c.args || "")).padEnd(22)} ${c.help}`, "dim"));
+                const admin = !!adminCode();
+                Object.entries(COMMANDS).filter(([name]) => admin || PUBLIC.has(name))
+                    .forEach(([name, c]) => print(`${(name + " " + (c.args || "")).padEnd(22)} ${c.help}`, "dim"));
             },
         },
         clear: {help: "Clear the console", run: () => (out.innerHTML = "")},
@@ -136,7 +148,8 @@
                     try {
                         localStorage.setItem("adminCode", code);
                     } catch (e) {}
-                    print("Admin commands unlocked on this device: setlevel, setprestige, settier, adminpaint", "ok");
+                    adminOk = code;
+                    print("Admin commands unlocked on this device. Type help to see them, or adminpanel.", "ok");
                 });
             },
         },
@@ -146,18 +159,7 @@
                 const P = window.BitProgress, max = (P && P.maxLevel) || 100;
                 const n = Math.floor(number(a[0], "setlevel"));
                 if (n < 1 || n > max) throw new Error(`Level must be 1 to ${max}.`);
-                const code = adminCode();
-                if (!code) throw new Error("Admin only. Type: admin <code>");
-                print("Checking…", "dim");
-                adminCheck(code).then(r => {
-                    if (r !== "ok") {
-                        if (r === "wrong") {
-                            try {
-                                localStorage.removeItem("adminCode");
-                            } catch (e) {}
-                        }
-                        return print(ADMIN_WHY[r] || ADMIN_WHY.wrong, "err");
-                    }
+                asAdmin(() => {
                     print(`You are now level ${P.setLevel(n)}.`, "ok");
                     if (window.BitSocial && window.BitSocial.refreshMe) window.BitSocial.refreshMe();
                 });
@@ -384,6 +386,16 @@
                 print(online() === "guest" && g && typeof g.rtt === "number" ? `${Math.round(g.rtt)} ms` : "Only players who joined a room have a ping.");
             },
         },
+        aimbot: {
+            help: "Toggle: your guns aim themselves at the plane ahead (3D Flight Mode: bots and online)",
+            run() {
+                const D = window.BitFlightMode;
+                if (!D) throw new Error("3D Flight Mode isn't loaded.");
+                D.aimbot = !D.aimbot;
+                print(`Aimbot ${D.aimbot ? "on" : "off"}. Works in every 3D Flight Mode match, bots and online.`, "ok");
+            },
+        },
+        adminpanel: {help: "Open the admin panel", run: () => openPanel()},
         js: {
             args: "<code>", help: "Run JavaScript",
             run(a, raw) {
@@ -405,10 +417,84 @@
         const cmd = COMMANDS[name.toLowerCase()];
         if (!cmd) return print(`Unknown command "${name}". Type: help`, "err");
         try {
-            cmd.run(args, text);
+            if (PUBLIC.has(name.toLowerCase())) cmd.run(args, text);
+            else asAdmin(() => cmd.run(args, text));
         } catch (e) {
             print(e.message, "err");
         }
+    }
+
+    // Admin panel: buttons for the admin commands. Each one runs through
+    // the console, so the server still checks the admin code.
+    const PANEL = [
+        {title: "Pilot", rows: [
+            {label: "Level", cmd: "setlevel", input: "1–100", value: "100"},
+            {label: "Prestige", cmd: "setprestige", input: "0–999", value: "1"},
+            {label: "Battle Pass tier", cmd: "settier", input: "0–100", value: "100"},
+            {label: "Unlock every plane, pilot and upgrade", cmd: "unlockall"},
+            {label: "Admin paints", cmd: "adminpaint all", button: "Unlock all"},
+        ]},
+        {title: "Credits", rows: [
+            {label: "Add credits", cmd: "addcoins", input: "amount", value: "10000"},
+            {label: "Set credits", cmd: "setcoins", input: "amount", value: "100000"},
+            {label: "Give a plane", cmd: "give", input: "plane id", value: "f22", button: "Give"},
+            {label: "Daily reward again", cmd: "daily reset"},
+            {label: "Reset credits, planes and upgrades", cmd: "reset", danger: true},
+        ]},
+        {title: "In flight", rows: [
+            {label: "Aimbot (3D: bots and online)", cmd: "aimbot", button: "Toggle", state: () => !!(window.BitFlightMode && window.BitFlightMode.aimbot)},
+            {label: "God mode (2D)", cmd: "god", button: "Toggle"},
+            {label: "Repair (2D)", cmd: "heal"},
+            {label: "Reload (2D)", cmd: "refill"},
+            {label: "Weather (2D)", cmd: "weather", input: "clear, rain, fog, storm", value: "storm"},
+            {label: "Map (2D)", cmd: "map", input: "map id", value: ""},
+            {label: "Skip match phase (online host)", cmd: "match skip"},
+        ]},
+    ];
+    let panel = null;
+
+    function openPanel() {
+        if (!panel) {
+            panel = document.createElement("div");
+            panel.className = "admin-panel";
+            panel.setAttribute("role", "dialog");
+            panel.setAttribute("aria-label", "Admin panel");
+            document.body.appendChild(panel);
+            panel.addEventListener("click", ev => {
+                if (ev.target.closest(".ap-close")) return (panel.hidden = true);
+                const b = ev.target.closest(".ap-run");
+                if (!b) return;
+                const inp = b.parentElement.querySelector("input");
+                if (b.dataset.danger && !confirm("Reset credits, planes and upgrades on this device?")) return;
+                run(b.dataset.cmd + (inp ? " " + inp.value.trim() : ""));
+                setTimeout(drawPanel, 50);
+                setTimeout(drawPanel, 1500);
+            });
+            panel.addEventListener("keydown", ev => {
+                ev.stopPropagation();
+                if (ev.key === "Enter" && ev.target.matches("input")) ev.target.parentElement.querySelector(".ap-run").click();
+                if (ev.key === "Escape") panel.hidden = true;
+            });
+        }
+        drawPanel();
+        panel.hidden = false;
+        hide();
+        print("Admin panel open.", "ok");
+    }
+
+    function drawPanel() {
+        if (!panel) return;
+        const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+        const P = window.BitProgress, info = P && P.levelInfo ? P.levelInfo() : null, M = window.BitMarket;
+        const lines = [...(out ? out.querySelectorAll(".con-line") : [])].slice(-4).map(l => `<div class="con-line ${l.className.replace("con-line", "")}">${esc(l.textContent)}</div>`).join("");
+        panel.innerHTML = `<div class="ap-head"><b>🛠 Admin panel</b>
+                <span>${info ? `Level ${info.level}${info.prestige ? " · Prestige " + info.prestige : ""}` : ""}${M ? ` · ${M.state().coins.toLocaleString()} credits` : ""}${window.BitBattlePass ? ` · Tier ${window.BitBattlePass.tier()}` : ""}</span>
+                <button type="button" class="ap-close" aria-label="Close">×</button></div>
+            <div class="ap-cols">${PANEL.map(s => `<section><h3>${s.title}</h3>${s.rows.map(r => `
+                <div class="ap-row"><span>${r.label}${r.state ? ` <i class="ap-state ${r.state() ? "on" : ""}">${r.state() ? "ON" : "OFF"}</i>` : ""}</span>
+                    ${r.input ? `<input type="text" placeholder="${esc(r.input)}" value="${esc(r.value)}" aria-label="${esc(r.label)}">` : ""}
+                    <button type="button" class="ap-run ${r.danger ? "danger" : ""}" data-cmd="${esc(r.cmd)}" ${r.danger ? 'data-danger="1"' : ""}>${r.button || (r.input ? "Set" : "Run")}</button></div>`).join("")}</section>`).join("")}</div>
+            <div class="ap-log">${lines}</div>`;
     }
 
 
@@ -496,7 +582,7 @@
         }, true);
     }
 
-    window.BitConsole = {run, show, hide, isOpen: () => open};
+    window.BitConsole = {run, show, hide, isOpen: () => open, openPanel};
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
     else init();

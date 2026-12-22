@@ -774,6 +774,7 @@
         }
         if (plane.gunT > 0 || plane.reloadAt || plane.ammo <= 0) return;
         plane.gunT = 0.07 * Math.max(0.6, plane.stats.reload || 1) * (plane.heavyGun ? 1.25 : 1);
+        plane.aimDir = plane === g.player && D.aimbot ? aimbotDir(plane) : null;
         if (!g.combat.fire(plane)) return;
         plane.ammo--;
         if (plane.ammo <= 0) plane.reloadAt = g.time + 3 * (plane.stats.reload || 1);
@@ -1334,6 +1335,33 @@
         });
     }
 
+    // Admin aimbot (console: aimbot): points your bullets at where the
+    // nearest enemy ahead will be when they arrive.
+    function aimbotDir(p) {
+        const g = fight, S = 1000 * (p.stats.bulletSpeed || 1);
+        let best = g.lock.target && g.lock.target.alive ? g.lock.target : null, bestDot = Math.cos(40 * Math.PI / 180);
+        if (!best) {
+            for (const e of g.planes) {
+                if (e === p || !e.alive || (p.team && e.team === p.team)) continue;
+                const to = e.pos.clone().sub(p.pos), d = to.length();
+                if (d > 1800) continue;
+                const dot = to.divideScalar(d || 1).dot(p.forward);
+                if (dot > bestDot) [best, bestDot] = [e, dot];
+            }
+        }
+        if (!best) return null;
+        let aim = best.pos.clone();
+        for (let i = 0; i < 3; i++) {
+            const tof = aim.distanceTo(p.pos) / (S + p.speed);
+            aim = best.pos.clone().addScaledVector(best.velocity, tof);
+            aim.y += 0.5 * 9.8 * tof * tof;
+        }
+        const tof = aim.distanceTo(p.pos) / (S + p.speed);
+        // Bullets also carry the plane's own speed, so take it back out.
+        const want = aim.sub(p.pos).divideScalar(tof || 1).addScaledVector(p.forward, -p.speed);
+        return want.lengthSq() > 1 ? want.normalize() : null;
+    }
+
     function nearestAhead() {
         const g = fight, p = g.player;
         let best = null, bestDot = Math.cos(15 * Math.PI / 180);
@@ -1415,6 +1443,7 @@
     D.start = start;
     D.stop = stop;
     D.state = () => fight;
+    D.aimbotDir = p => aimbotDir(p);
     D.hit = (target, dmg, by) => fight && onHit(by, target, dmg, "gun", target.pos.clone());
     D.advance = seconds => {
         for (let t = 0; fight && t < seconds; t += 1 / 60) step(1 / 60);
