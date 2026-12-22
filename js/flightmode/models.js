@@ -66,7 +66,8 @@
         const key = [color, opts.pattern || "", opts.rough || 0, opts.metal || 0, D.pbr ? 1 : 0].join("|");
         if (matCache.has(key)) return matCache.get(key);
         let m;
-        const pid = {camo: 1, tiger: 2, checkers: 3, "motif-circuit": 4, "motif-hex": 5, "motif-scales": 6, "motif-damascus": 7, "motif-shards": 8}[opts.pattern] || 0;
+        const pid = {camo: 1, tiger: 2, checkers: 3, "motif-circuit": 4, "motif-hex": 5, "motif-scales": 6, "motif-damascus": 7, "motif-shards": 8,
+            digital: 9, zebra: 10, dots: 11, racing: 12, splinter: 13, lightning: 14, hexgrid: 15}[opts.pattern] || 0;
         if (!D.pbr && opts.metal >= 0.85) {
             // Low and medium quality: no reflections, so chrome gets a bright mirror-like highlight instead.
             m = new T.MeshPhongMaterial({color, specular: 0xffffff, shininess: 140, emissive: new T.Color(color).multiplyScalar(0.18)});
@@ -77,7 +78,9 @@
         }
         if (D.pbr || pid >= 4) {
             const base = new T.Color(color);
-            const c2 = pid >= 4 ? new T.Color(opts.motifColor || 0xffffff) : pid === 2 ? new T.Color(0x151515) : pid === 3 ? new T.Color(0xf2f2f2) : base.clone().multiplyScalar(0.62).lerp(new T.Color(0x3d4a2a), 0.35);
+            const NEW_C2 = {9: base.clone().multiplyScalar(0.45), 10: new T.Color(0x111111), 11: new T.Color(0xf4f4f4), 12: new T.Color(0xf4f4f4),
+                13: base.clone().multiplyScalar(0.5), 14: new T.Color(0xffd23f), 15: new T.Color(0x2bffe5)};
+            const c2 = NEW_C2[pid] ? NEW_C2[pid] : pid >= 4 ? new T.Color(opts.motifColor || 0xffffff) : pid === 2 ? new T.Color(0x151515) : pid === 3 ? new T.Color(0xf2f2f2) : base.clone().multiplyScalar(0.62).lerp(new T.Color(0x3d4a2a), 0.35);
             const c3 = base.clone().multiplyScalar(0.82).lerp(new T.Color(0x6b5a3a), 0.25);
             m.onBeforeCompile = sh => {
                 sh.uniforms.pattern = {value: pid};
@@ -97,8 +100,31 @@
                             if (s > 0.72) diffuseColor.rgb = color2;
                         } else if (pattern > 2.5 && pattern < 3.5) {
                             if (mod(floor(vObj.x * 0.8) + floor(vObj.z * 0.8) + floor(vObj.y * 0.8), 2.0) > 0.5) diffuseColor.rgb = color2;
+                        } else if (pattern > 8.5 && pattern < 9.5) {
+                            float h = pHash(floor(vObj * 1.3));
+                            if (h > 0.68) diffuseColor.rgb = color2; else if (h < 0.3) diffuseColor.rgb = color3;
+                        } else if (pattern > 9.5 && pattern < 10.5) {
+                            if (sin(vObj.z * 1.7 + sin(vObj.x * 0.9 + vObj.y * 0.7) * 1.6) > 0.45) diffuseColor.rgb = color2;
+                        } else if (pattern > 10.5 && pattern < 11.5) {
+                            if (length(fract(vObj * 0.9) - 0.5) < 0.24) diffuseColor.rgb = color2;
+                        } else if (pattern > 11.5 && pattern < 12.5) {
+                            float ax = abs(vObj.x);
+                            if (vObj.y > -0.1 && (abs(ax - 0.22) < 0.1 || abs(ax - 0.5) < 0.1)) diffuseColor.rgb = color2;
+                        } else if (pattern > 12.5 && pattern < 13.5) {
+                            float a = fract(dot(vObj, vec3(0.55, 0.3, 0.8)) * 0.45 + pHash(floor(vObj * 0.45)));
+                            if (a < 0.32) diffuseColor.rgb = color2; else if (a > 0.82) diffuseColor.rgb = color3;
+                        } else if (pattern > 13.5 && pattern < 14.5) {
+                            float zz = abs(fract(vObj.z * 0.5) - 0.5) * 2.0;
+                            float d = abs(fract((vObj.x + vObj.y) * 0.22 + zz * 0.35) - 0.5);
+                            if (d < 0.05) diffuseColor.rgb = color2 * 1.6;
+                        } else if (pattern > 14.5 && pattern < 15.5) {
+                            vec2 hp = vec2(vObj.z, vObj.x + vObj.y * 0.6) * 1.1, hr = vec2(1.0, 1.732), hh = hr * 0.5;
+                            vec2 ha = mod(hp, hr) - hh, hb = mod(hp - hh, hr) - hh;
+                            vec2 hg = dot(ha, ha) < dot(hb, hb) ? ha : hb;
+                            float hd = max(dot(abs(hg), vec2(0.5, 0.866)), abs(hg.x));
+                            if (hd > 0.44) diffuseColor.rgb = color2 * 1.3;
                         }
-                        float motif = pattern > 3.5 ? pMotif(pattern, vObj) : 0.0;
+                        float motif = pattern > 3.5 && pattern < 8.5 ? pMotif(pattern, vObj) : 0.0;
                         diffuseColor.rgb = mix(diffuseColor.rgb, color2, motif * 0.9);
                         float pl = max(pLine(vObj.z, 1.45), pLine(vObj.x + vObj.y * 0.4, 1.9) * 0.8);
                         diffuseColor.rgb *= 1.0 - pl * 0.1;
@@ -187,7 +213,7 @@
         const key = "glass|" + (D.pbr ? 1 : 0);
         if (matCache.has(key)) return matCache.get(key);
         const m = D.pbr
-            ? new T.MeshPhysicalMaterial({color: 0x26394a, roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.08,
+            ? new T.MeshPhysicalMaterial({color: 0x26394a, roughness: 0.16, metalness: 0.15, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.2,
                 envMapIntensity: 3.2, depthWrite: false, side: T.DoubleSide})
             : new T.MeshPhongMaterial({color: 0x6fa8c8, shininess: 120, specular: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false});
         matCache.set(key, m);

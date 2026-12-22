@@ -712,7 +712,7 @@ async function run() {
             out.bad = BitItemShop.redeem("NOPE").ok;
             return out;
         });
-        check(r.weekly === 3 && r.daily === 6 && r.same && r.kinds === "paint,plane,skin" && r.big && r.cards === "3+6" && r.clock && r.days && r.owned && r.paid && !r.twice
+        check(r.weekly === 3 && r.daily === 6 && r.same && r.kinds === "paint,pattern,plane,skin" && r.big && r.cards === "3+6" && r.clock && r.days && r.owned && r.paid && !r.twice
             && r.skin && !r.paintBefore && r.paint && r.fx && r.code && !r.codeAgain && !r.bad, JSON.stringify(r));
         const ids = async now => (await open({now})).evaluate(() => BitItemShop.offers().map(x => x.section + ":" + x.id));
         const [wed, thu, nextWed] = [await ids("2027-01-13T12:00:00"), await ids("2027-01-14T12:00:00"), await ids("2027-01-20T12:00:00")];
@@ -906,6 +906,35 @@ async function run() {
         check(s.targets === 6 && s.url.startsWith("http"), JSON.stringify(s));
     });
 
+    await test("lobby", "new patterns: shop ones are bought, season ones only from the pass, bots never get them; new pilots", async open => {
+        const p = await open({storage: {shop: {coins: 0, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});
+        const r = await p.evaluate(() => {
+            const M = BitMarket, C = BitCatalog, S = BitCustomization;
+            const out = {free: ["", "camo", "tiger", "checkers", "shark", "flames"].every(M.ownsPattern), digital0: M.ownsPattern("digital"), set0: M.setPattern("digital")};
+            out.lockerHas = (BitLocker.open("pattern"), [...document.querySelectorAll(".lk-item")].map(e => e.dataset.id).join());
+            BitLocker.open("pilot");
+            out.seasonGift = M.givePattern("lightning"), out.lightning = M.ownsPattern("lightning");
+            out.bought = M.givePattern("digital"), out.set1 = M.setPattern("digital"), out.on = M.patternOf(M.selected());
+            out.pass = M.givePattern("hexgrid", true) && M.ownsPattern("hexgrid");
+            const pool = BitItemShop.pool();
+            out.inShop = pool.filter(o => o.kind === "pattern").map(o => o.item.id).sort().join();
+            const seasonIds = C.patterns.filter(x => x.season).map(x => x.id);
+            out.seasonInShop = pool.some(o => o.kind === "pattern" && seasonIds.includes(o.item.id));
+            const bot = new Set();
+            for (let i = 0; i < 400; i++) { const l = M.botLoadout(); bot.add(l.pattern || ""); if (C.planes.find(x => x.id === l.planeId && x.smartMissiles)) bot.add("SMART:" + l.planeId); }
+            out.bot = [...bot].sort().join();
+            out.svg = ["digital", "zebra", "dots", "racing", "splinter", "lightning", "hexgrid"].every(id => atob(bitPlaneImage("#d33", true, "jet", id).split(",")[1]).includes('id="pt"'));
+            const NEW = ["quicksilver", "goldrush", "mirrorcadet", "northlights", "lavalamp", "toxic", "stardust", "cybersamurai", "specter", "steelcommando"];
+            out.pilots = NEW.filter(id => S.shopList.some(x => x.id === id) && pool.some(o => o.kind === "skin" && o.id === id) && /<animate/.test(atob(S.image(S.get(id)).split(",")[1]))).length;
+            return out;
+        });
+        check(r.free && !r.digital0 && !r.set0 && r.lockerHas === ",camo,tiger,checkers,shark,flames", JSON.stringify(r));
+        check(!r.seasonGift && !r.lightning && r.bought && r.set1 && r.on === "digital" && r.pass, JSON.stringify(r));
+        check(r.inShop === "digital,dots,racing,splinter,zebra" && !r.seasonInShop, JSON.stringify(r));
+        check(r.bot === ",camo,checkers,flames,shark,tiger" && r.svg && r.pilots === 10, JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
     await test("lobby", "locker: pick pilot, plane, paint and pattern", async open => {
         const p = await open({storage: {shop: {coins: 0, owned: ["classic", "mig21"], selected: "classic", upgrades: {}, paint: {}, pattern: {}},
             skins: {owned: ["rookie", "ace"], selected: "rookie"}}});
@@ -1002,6 +1031,65 @@ async function run() {
             return out;
         });
         for (const [k, v] of Object.entries(r)) check(v, k + " failed: " + JSON.stringify(r));
+    });
+
+    await test("flightmode", "bots never wear Battle Pass (season) pilots or paints like Galaxy", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"},
+            shop: {coins: 0, owned: ["classic", "f16"], selected: "f16", upgrades: {}, paint: {f16: "#07031a"}, pattern: {}, paintsOwned: ["#07031a"]}}});
+        const worn = [], paints = [];
+        for (let i = 0; i < 2; i++) {
+            await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "team", size: 8, difficulty: "normal"}));
+            await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+            await p.evaluate(() => BitFlightMode.advance(30));
+            worn.push(...await p.evaluate(() => BitFlightMode.state().others.map(e => e.skin ? e.skin.id : "")));
+            paints.push(...await p.evaluate(() => BitFlightMode.state().others.filter(e => {
+                const sp = BitCatalog.special && BitCatalog.special(e.color);
+                let gal = false;
+                e.mesh.traverse(o => [].concat(o.material || []).forEach(m => m.userData && m.userData.galaxy && (gal = true)));
+                return gal || (sp && (sp.season || sp.admin)) || [...(BitCatalog.seasonPaints || []), ...(BitCatalog.adminPaints || [])].some(x => x.color === e.color);
+            }).map(e => e.name + " " + e.color)));
+            await p.evaluate(() => BitFlightMode.stop && BitFlightMode.stop());
+        }
+        const bad = await p.evaluate(ids => ids.filter(id => { const s = BitCustomization.get(id); return !s || s.season || /season|pass/.test(s.rarity); }), worn);
+        check(worn.length >= 20 && !bad.length, `${worn.length} bots, season pilots: ${bad.join(",")}`);
+        check(!paints.length, "bots in season or admin paint: " + paints.join(", "));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
+    await test("flightmode", "F-35 smart missiles and the new 3D upgrades change real flying", async open => {
+        const ups = {rapidfire: 3, rounds: 3, warhead: 3, guidance: 3, decoys: 3, gsuit: 3, extinguisher: 3};
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"},
+            shop: {coins: 0, owned: ["classic", "f35"], selected: "f35", upgrades: ups, paint: {}, pattern: {}}}});
+        await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "team", size: 4, difficulty: "normal"}));
+        await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const g = BitFlightMode.state(), pl = g.player, foe = g.planes.find(e => e.team !== pl.team);
+            g.paused = true;
+            const C = g.combat, M = C.missiles();
+            C.launch(pl, foe);
+            const mine = M[M.length - 1];
+            const bot = g.planes.find(e => e !== pl && e.team === pl.team);
+            C.launch(bot, foe);
+            const plain = M[M.length - 1];
+            // How often flares fool a smart missile vs a plain one (chance 1 = always for plain).
+            let smartFooled = 0;
+            for (let i = 0; i < 300; i++) {
+                mine.target = foe;
+                if (C.dropFlares(foe, 1)) smartFooled++;
+            }
+            const names = BitCatalog.upgrades.map(u => u.id);
+            return {f35: !!BitCatalog.planes.find(x => x.id === "f35").smartMissiles, smart: pl.smartMissiles && mine.smart,
+                turn: +(mine.turn / plain.turn).toFixed(2), dmg: mine.dmg, plainDmg: plain.dmg, smartFooled,
+                stats: ["rapidfire", "rounds", "warhead", "guidance", "decoys", "gsuit", "extinguisher"].every(k => pl.stats[k] === 3),
+                listed: ["rapidfire", "rounds", "warhead", "guidance", "decoys", "gsuit", "extinguisher"].every(k => names.includes(k)),
+                botsNoSmart: g.planes.filter(e => e !== pl).every(e => !e.smartMissiles),
+                buyable: BitCatalog.upgrades.filter(u => names.includes(u.id) && u.df).length};
+        });
+        // F-35 smart (3.2) + guidance 3 (+30%) vs a plain bot missile (2.4).
+        check(r.f35 && r.smart && r.turn > 1.6 && Math.abs(r.dmg - 71.5) < 0.01 && r.plainDmg === 55, JSON.stringify(r));
+        check(r.smartFooled > 100 && r.smartFooled < 230, "flares fooled the smart missile " + r.smartFooled + "/300");
+        check(r.stats && r.listed && r.botsNoSmart, JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
     });
 
     await test("flightmode", "admin aimbot points the guns at where the enemy ahead will be", async open => {

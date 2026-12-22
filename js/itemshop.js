@@ -67,6 +67,7 @@ window.BitItemShop = (function () {
             ...(S.shopList || S.list).filter(s => s.price > 0).map(s => ({kind: "skin", id: s.id, item: s, rarity: s.rarity === "legendary" || s.rarity === "epic" || s.rarity === "rare" ? s.rarity : "common",
                 type: s.anim ? "Animated pilot" : "Pilot", price: s.price})),
             ...m.planes.filter(p => p.price > 0 && !p.exclusive).map(p => ({kind: "plane", id: p.id, item: p, rarity: planeRarity(p), type: "Plane", price: p.price})),
+            ...(m.shopPatterns || []).map(x => ({kind: "pattern", id: "pattern:" + x.id, item: x, rarity: x.rarity || "rare", type: "Pattern", price: x.price})),
             ...(m.shopPaints || []).map(p => ({kind: "paint", id: p.color, item: p, rarity: p.rarity, type: ({chrome: "Reflective paint", anim: "Animated paint", both: "Reflective + animated paint"})[p.finish] || "Paint", price: p.price})),
         ];
     }
@@ -81,9 +82,9 @@ window.BitItemShop = (function () {
         const weekly = pickN(big.filter(o => o.kind === "skin"), 1, rw).concat(pickN(big.filter(o => o.kind !== "skin"), 1, rw));
         weekly.push(...pickN(big.filter(o => !weekly.includes(o)), 1, rw));
         const left = all.filter(o => !weekly.includes(o));
-        // Daily: two of each kind where there are enough, then anything to make six.
+        // Daily: two pilots and one plane, paint and pattern where there are enough, then anything to make six.
         const daily = [];
-        for (const k of ["skin", "plane", "paint"]) daily.push(...pickN(left.filter(o => o.kind === k), 2, rd));
+        for (const [k, n] of [["skin", 2], ["plane", 1], ["paint", 1], ["pattern", 1]]) daily.push(...pickN(left.filter(o => o.kind === k), n, rd));
         daily.push(...pickN(left.filter(o => !daily.includes(o)), 6 - daily.length, rd));
         daily.length = Math.min(daily.length, 6);
         return weekly.map(o => Object.assign({}, o, {section: "weekly"})).concat(daily.map(o => Object.assign({}, o, {section: "daily"})));
@@ -92,6 +93,7 @@ window.BitItemShop = (function () {
     function owns(o) {
         if (o.kind === "plane") return shop().state().owned.includes(o.id);
         if (o.kind === "paint") return shop().ownsPaint(o.id);
+        if (o.kind === "pattern") return shop().ownsPattern(o.item.id);
         return skins().state().owned.includes(o.id);
     }
 
@@ -104,11 +106,14 @@ window.BitItemShop = (function () {
         } else if (o.kind === "paint") {
             shop().givePaint(o.id);
             shop().setPaint(o.id);
+        } else if (o.kind === "pattern") {
+            shop().givePattern(o.item.id);
+            shop().setPattern(o.item.id);
         } else {
             skins().grant(o.id);
             skins().equip(o.id);
         }
-        note = `Bought ${o.item.name} for ${o.price.toLocaleString()} credits.${o.kind === "paint" ? " It's on your plane now; change planes and pick it in the Locker." : ""}`;
+        note = `Bought ${o.item.name} for ${o.price.toLocaleString()} credits.${o.kind === "paint" || o.kind === "pattern" ? " It's on your plane now; change planes and pick it in the Locker." : ""}`;
         render();
         return true;
     }
@@ -162,6 +167,10 @@ window.BitItemShop = (function () {
         if (o.kind === "paint") {
             const p = m.selected();
             return `<img class="is-plane" src="${window.bitPlaneImage(o.item.color, true, p.skin, "")}" alt="">`;
+        }
+        if (o.kind === "pattern") {
+            const p = m.selected();
+            return `<img class="is-plane" src="${window.bitPlaneImage(m.colorOf(p) || p.color, true, p.skin, o.item.id)}" alt="">`;
         }
         return `<img class="is-plane" src="${window.bitPlaneImage(o.item.color, true, o.item.skin, "")}" alt="">`;
     }

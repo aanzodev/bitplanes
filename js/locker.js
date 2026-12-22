@@ -44,7 +44,8 @@
             }));
         }
         const pat = m.patternOf(p);
-        return m.patterns.map(x => ({id: x.id, name: x.name, on: x.id === pat, img: planeImg(p, undefined, x.id), wide: true, sub: "Pattern", color: "#2a7de1", rar: x.id ? "rare" : "common", rarName: x.id ? "Rare" : "Common"}));
+        return m.ownedPatterns().map(x => ({id: x.id, name: x.name, on: x.id === pat, img: planeImg(p, undefined, x.id), wide: true, sub: x.season ? "Battle Pass" : "Pattern", color: "#2a7de1",
+            season: x.season, rar: x.season ? "pass" : x.rarity || (x.id ? "rare" : "common"), rarName: x.season ? "Battle Pass" : x.rarity ? x.rarity[0].toUpperCase() + x.rarity.slice(1) : x.id ? "Rare" : "Common"}));
     }
 
     function pick(id) {
@@ -66,7 +67,6 @@
         const slot = t => {
             const l = lists[t.id], cur = l.find(it => it.on) || l[0] || {};
             return `<button type="button" class="lk-tab lk-slot ${t.id} ${t.id === tab ? "on" : ""} rar-${cur.rar || "common"}" ${cur.paintColor ? `style="--paint: ${cur.paintColor}"` : ""} data-tab="${t.id}" title="${t.name}: ${esc(cur.name || "")}">
-                <span class="lk-count">${l.length}</span>
                 <span class="lk-slot-art">${cur.img ? `<img src="${cur.img}" alt="">` : ""}</span>
                 <span class="lk-slot-name"><small>${t.icon} ${t.name}</small><b>${esc(cur.name || "")}</b></span>
             </button>`;

@@ -259,14 +259,17 @@
         const shop = window.BitMarket;
         const selected = shop.selected();
         const lvl = id => shop.level(id);
-        const extra = {boost: lvl("boost"), seeker: lvl("seeker"), radar: lvl("radar"), airframe: lvl("airframe")};
+        const extra = {boost: lvl("boost"), seeker: lvl("seeker"), radar: lvl("radar"), airframe: lvl("airframe"),
+            rapidfire: lvl("rapidfire"), rounds: lvl("rounds"), warhead: lvl("warhead"), guidance: lvl("guidance"), decoys: lvl("decoys"), gsuit: lvl("gsuit"), extinguisher: lvl("extinguisher")};
         const teams = setup.mode === "team";
         const player = makePlane(scene, selected, shop.colorOf(selected), cleanName(), {isPlayer: true, team: teams ? "blue" : null, loadout: shop.loadout(), extra, pattern: shop.patternOf(selected)});
         player.setPilot(window.BitCustomization ? window.BitCustomization.selected() : null);
-        const pool = shop.planes.filter(p => !p.exclusive);
+        // Bots never fly exclusive planes or planes with smart missiles (F-22, F-35).
+        const pool = shop.planes.filter(p => !p.exclusive && !p.smartMissiles);
         const names = CALLSIGNS.slice().sort(() => Math.random() - 0.5);
         const [lo, hi] = SKILL[setup.difficulty] || SKILL.normal;
-        const skins = window.BitCustomization ? (window.BitCustomization.shopList || window.BitCustomization.list) : [];
+        // Bots wear shop pilots only: never Battle Pass (season) or admin suits.
+        const skins = window.BitCustomization ? window.BitCustomization.list.filter(s => !s.season && !s.admin && !/season|pass/.test(s.rarity || "")) : [];
         const others = [];
         let botN = 0;
         const makeBot = (team, skill) => {
@@ -759,7 +762,7 @@
         const g = fight;
         if (!plane.alive || plane.flares <= 0) return;
         plane.flares--;
-        g.combat.dropFlares(plane, plane.isPlayer ? 0.85 : 0.65);
+        g.combat.dropFlares(plane, Math.min(0.97, (plane.isPlayer ? 0.85 : 0.65) + 0.05 * (plane.stats.decoys || 0)));
         if (g.online && plane === g.player && g.net) g.net.event({ev: "fl"});
         g.audio.flares(plane.pos, plane === g.player);
         if (plane.flares <= 0 && !plane.flareReloadAt) plane.flareReloadAt = g.time + 14;
@@ -773,7 +776,7 @@
             plane.ammo = plane.maxAmmo;
         }
         if (plane.gunT > 0 || plane.reloadAt || plane.ammo <= 0) return;
-        plane.gunT = 0.07 * Math.max(0.6, plane.stats.reload || 1) * (plane.heavyGun ? 1.25 : 1);
+        plane.gunT = 0.07 * Math.max(0.6, plane.stats.reload || 1) * (plane.heavyGun ? 1.25 : 1) / (1 + 0.1 * (plane.stats.rapidfire || 0));
         plane.aimDir = plane === g.player && D.aimbot ? aimbotDir(plane) : null;
         if (!g.combat.fire(plane)) return;
         plane.ammo--;
@@ -1161,7 +1164,7 @@
             if (pl.flareReloadAt && g.time >= pl.flareReloadAt) [pl.flares, pl.flareReloadAt] = [pl.maxFlares, 0];
             if (pl.reloadAt && g.time >= pl.reloadAt) [pl.ammo, pl.reloadAt] = [pl.maxAmmo, 0];
             if (pl.alive && pl.burning && !pl.remote) {
-                pl.health -= pl.maxHealth * 0.012 * dt;
+                pl.health -= pl.maxHealth * 0.012 * (1 - 0.25 * (pl.stats.extinguisher || 0)) * dt;
                 if (pl.health <= 0) destroy(pl, pl.lastHitBy, "gun");
             }
             if (pl.alive && !pl.isPlayer && !pl.remote && g.time - (pl.lastHitAt || -99) > 10 && pl.health < pl.maxHealth) {
@@ -1247,7 +1250,8 @@
                 st.planeSeconds[p.planeId] = (st.planeSeconds[p.planeId] || 0) + 1;
             }
         }
-        if (p.alive && p.g > 8) g.blackout = Math.min(1, g.blackout + (p.g - 8) * 0.06 * dt);
+        const gs = p.stats.gsuit || 0, gMax = 8 + 0.5 * gs;
+        if (p.alive && p.g > gMax) g.blackout = Math.min(1, g.blackout + (p.g - gMax) * 0.06 * (1 - 0.2 * gs) * dt);
         else g.blackout = Math.max(0, g.blackout - dt * 0.6);
     }
 

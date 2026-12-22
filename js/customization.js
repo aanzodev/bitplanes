@@ -79,6 +79,37 @@ window.BitCustomization = (function () {
         {id: "phoenix", name: "Phoenix", rarity: "legendary", price: 26000, desc: "Animated: wings of fire that pulse with every heartbeat.",
             cap: "jet", capColor: "#5a0f00", stripe: "#ffb703", visor: "#ffd60a", jacket: "#9d0208", pants: "#370617", scarf: "#ffba08", collar: "#dc2f02", skin: "#e0ac69", gloves: "#ffba08",
             flames: true, anim: ["plasma", "prism"], colors: ["#ff3d00", "#ffb703", "#ffd60a", "#dc2f02"], glow: "#ff6a00"},
+        // More shop pilots: animated, reflective and both.
+        {id: "quicksilver", name: "Quicksilver", rarity: "legendary", price: 25000, desc: "Reflective + animated: a liquid-metal suit with a sweeping shine and a cold glow.",
+            cap: "jet", capColor: "#dfe6ee", stripe: "#9fd8ff", visor: "#9fd8ff", jacket: "#c3ccd6", pants: "#7a8592", scarf: "#eaf6ff", collar: "#f2f6fa", skin: "#c68642", gloves: "#9fd8ff",
+            shine: true, anim: ["chrome", "plasma"], glow: "#9fd8ff"},
+        {id: "goldrush", name: "Gold Rush", rarity: "epic", price: 15000, desc: "Reflective: solid gold with a shine that runs across the suit.",
+            cap: "leather", capColor: "#c99a1c", jacket: "#e6b422", pants: "#8a6a12", scarf: "#fff3c4", collar: "#ffe27a", lens: "#fff3c4", skin: "#e0ac69", gloves: "#fff3c4",
+            shine: true, medals: true, anim: ["chrome"], glow: "#ffd34d"},
+        {id: "mirrorcadet", name: "Mirror Cadet", rarity: "rare", price: 5000, desc: "Reflective: a polished steel flight suit.",
+            cap: "jet", capColor: "#b9c2cc", stripe: "#2a7de1", visor: "#2a7de1", jacket: "#a9b3be", pants: "#56606c", scarf: "#2a7de1", collar: "#d6dde4", skin: "#ffdbac", gloves: "#2a7de1",
+            shine: true, anim: ["chrome"]},
+        {id: "northlights", name: "Northern Lights", rarity: "epic", price: 14000, desc: "Animated: the polar sky rolls across the suit.",
+            cap: "jet", capColor: "#0d1b2a", stripe: "#3bff8a", visor: "#3bc8ff", jacket: "#13314a", pants: "#0b1a29", scarf: "#3bff8a", collar: "#1b4566", skin: "#8d5524", gloves: "#3bc8ff",
+            stars: "#e8fff4", anim: ["prism"], colors: ["#3bff8a", "#2bffe5", "#3bc8ff", "#8a5cff", "#2bffe5"]},
+        {id: "lavalamp", name: "Lava Lamp", rarity: "epic", price: 13000, desc: "Animated: warm colors melt into each other.",
+            cap: "leather", capColor: "#6a1b9a", jacket: "#ff6f3c", pants: "#3a0f4a", scarf: "#ffd166", collar: "#ff3d7f", lens: "#ffd166", skin: "#ffdbac", gloves: "#3a0f4a",
+            anim: ["prism"], colors: ["#ff6f3c", "#ff3d7f", "#b23cff", "#ffd166"]},
+        {id: "toxic", name: "Toxic", rarity: "rare", price: 4800, desc: "Animated: a radioactive green glow.",
+            cap: "jet", capColor: "#1a2a10", stripe: "#39ff14", visor: "#39ff14", jacket: "#22361a", pants: "#111a0b", scarf: "#39ff14", collar: "#2f4a20", skin: "#e0ac69", gloves: "#39ff14",
+            neon: "#39ff14", anim: ["plasma"], glow: "#39ff14"},
+        {id: "stardust", name: "Stardust", rarity: "epic", price: 12000, desc: "Animated: stars twinkle all over the suit.",
+            cap: "leather", capColor: "#141a4a", jacket: "#1c2466", pants: "#0d1236", scarf: "#fff6c8", collar: "#2c3690", lens: "#fff6c8", skin: "#c68642", gloves: "#fff6c8",
+            stars: "#fff6c8", anim: ["sparkle"], glow: "#fff6c8"},
+        {id: "cybersamurai", name: "Cyber Samurai", rarity: "legendary", price: 28000, desc: "Animated: red neon scanlines and a pulsing aura.",
+            cap: "jet", capColor: "#140404", stripe: "#ff1e3c", visor: "#ff1e3c", jacket: "#1c1c22", pants: "#0d0d10", scarf: "#ff1e3c", collar: "#33333d", skin: "#e0ac69", gloves: "#ff1e3c",
+            neon: "#ff1e3c", chevrons: "#ff1e3c", anim: ["holo", "plasma"], glow: "#ff1e3c"},
+        {id: "specter", name: "Specter", rarity: "legendary", price: 30000, desc: "Animated: half there, half not. Flickers like a hologram.",
+            cap: "leather", capColor: "#eef4ff", jacket: "#dfe8f7", pants: "#b8c6dc", scarf: "#ffffff", collar: "#f4f8ff", lens: "#bfe9ff", skin: "#e8f0ff", gloves: "#eef4ff",
+            anim: ["holo", "sparkle"], stars: "#ffffff", glow: "#cfe8ff"},
+        {id: "steelcommando", name: "Steel Commando", rarity: "rare", price: 4200, desc: "Reflective camo: brushed steel over jungle green.",
+            cap: "leather", capColor: "#4b5a2a", jacket: "#6b7a4b", pants: "#3e4d22", scarf: "#c9d1d9", collar: "#8a9a5b", lens: "#c8f08f", skin: "#8d5524", gloves: "#3b2a1a",
+            camo: ["#3e4d22", "#9aa4b0", "#2b3318"], shine: true, anim: ["chrome"]},
         // Season 1: Thunderstorm. Only from the Battle Pass, never sold.
         {id: "stormchaser", name: "Storm Chaser", rarity: "season", season: "s1", price: 0, desc: "Season 1 Battle Pass. Flies straight into the storm.",
             cap: "jet", capColor: "#2b2f4a", stripe: "#ffd23f", visor: "#ffd23f", jacket: "#3b3f6b", pants: "#23264a", scarf: "#ffd23f", collar: "#4a4f80", skin: "#e0ac69", gloves: "#ffd23f", chevrons: "#ffd23f"},
@@ -134,6 +165,10 @@ window.BitCustomization = (function () {
                 front.push(`<g opacity=".35"><path d="${lines}" stroke="${s.glow}" stroke-width="2.5">
                     <animateTransform attributeName="transform" type="translate" values="0 -9;0 0" dur=".7s" repeatCount="indefinite"/></path></g>`);
                 back.push(`<ellipse cx="60" cy="${bust ? 70 : 212}" rx="${bust ? 26 : 40}" ry="6" fill="${s.glow}" opacity=".5">${loop("opacity", [0.3, 0.7, 0.3], 1.2)}</ellipse>`);
+            } else if (kind === "sparkle") {
+                // Stars that twinkle one after another.
+                const pts = bust ? [[48, 40], [72, 30], [60, 22], [80, 46]] : [[44, 82], [74, 90], [52, 108], [70, 118], [80, 76], [40, 128], [62, 30], [78, 44]];
+                front.push(...pts.map(([x, y], i) => `<path d="M${x} ${y - 4} L${x + 1.2} ${y - 1.2} L${x + 4} ${y} L${x + 1.2} ${y + 1.2} L${x} ${y + 4} L${x - 1.2} ${y + 1.2} L${x - 4} ${y} L${x - 1.2} ${y - 1.2}Z" fill="${s.stars || "#fff"}" opacity="0">${loop("opacity", [0, 1, 0], 1.6, `begin="${(i * 0.23).toFixed(2)}s"`)}</path>`));
             } else if (kind === "chrome") {
                 const band = `<rect x="-40" y="0" width="26" height="220" fill="url(#sheen)" transform="skewX(-18)">${loop("x", [-40, 150], 2.6)}</rect>`;
                 if (!bust) front.push(`<g clip-path="url(#torso)">${band}</g>`);

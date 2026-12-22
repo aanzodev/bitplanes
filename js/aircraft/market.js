@@ -49,13 +49,22 @@
         return (state.pattern && state.pattern[p.id]) || "";
     }
 
+    // Free patterns (no price, no season) belong to everyone; the rest are bought
+    // in the Item Shop or earned in the Battle Pass.
+    const freePattern = x => !x.price && !x.season;
+    function ownsPattern(id) {
+        const x = PATTERNS.find(y => y.id === id);
+        return !!x && (freePattern(x) || (state.patternsOwned || []).includes(id));
+    }
+
     function setPattern(id) {
         const p = selectedPlane();
-        if (!PATTERNS.some(x => x.id === id)) return;
+        if (!PATTERNS.some(x => x.id === id) || !ownsPattern(id)) return false;
         state.pattern = state.pattern || {};
         if (id) state.pattern[p.id] = id;
         else delete state.pattern[p.id];
         save();
+        return true;
     }
 
     function colorOf(p) {
@@ -87,11 +96,13 @@
             pilotLevel: window.BitProgress ? window.BitProgress.levelInfo().badge : 1});
     }
 
-    const BOT_PLANES = PLANES.filter(p => !p.exclusive && (!p.special || p.bots));
+    // Bots never fly exclusive planes or planes with smart missiles.
+    const BOT_PLANES = PLANES.filter(p => !p.exclusive && !p.smartMissiles && (!p.special || p.bots));
 
     function botLoadout() {
         const p = BOT_PLANES[Math.floor(Math.random() * BOT_PLANES.length)];
-        const pattern = Math.random() < 0.3 ? PATTERNS[1 + Math.floor(Math.random() * (PATTERNS.length - 1))].id : "";
+        const free = PATTERNS.filter(x => x.id && freePattern(x));
+        const pattern = Math.random() < 0.3 ? free[Math.floor(Math.random() * free.length)].id : "";
         return Object.assign(statsOf(p, p.color), {pattern});
     }
 
@@ -228,6 +239,7 @@
     function unlockAll() {
         state.owned = PLANES.map(p => p.id);
         UPGRADES.forEach(u => state.upgrades[u.id] = maxOf(u));
+        state.patternsOwned = [...new Set((state.patternsOwned || []).concat(PATTERNS.filter(x => x.price && !x.season).map(x => x.id)))];
         save();
         return "Everything unlocked";
     }
@@ -258,6 +270,17 @@
         seasonPaints: SEASON_PAINTS,
         shopPaints: SHOP_PAINTS,
         ownsPaint: color => (state.paintsOwned || []).includes(color),
+        ownsPattern, botLoadout,
+        ownedPatterns: () => PATTERNS.filter(x => ownsPattern(x.id)),
+        shopPatterns: PATTERNS.filter(x => x.price && !x.season),
+        // Item Shop patterns, or season patterns from the Battle Pass (fromPass).
+        givePattern(id, fromPass) {
+            const x = PATTERNS.find(y => y.id === id);
+            if (!x || freePattern(x) || (x.season && !fromPass)) return false;
+            state.patternsOwned = [...new Set((state.patternsOwned || []).concat(id))];
+            save();
+            return true;
+        },
         givePaint(color) {
             if (!SHOP_PAINTS.some(p => p.color === color)) return false;
             state.paintsOwned = [...new Set((state.paintsOwned || []).concat(color))];
