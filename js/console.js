@@ -99,6 +99,24 @@
         }
     }
 
+    // Runs fn only after the server confirms this device's admin code.
+    function asAdmin(fn) {
+        const code = adminCode();
+        if (!code) throw new Error("Admin only. Type: admin <code>");
+        print("Checking…", "dim");
+        adminCheck(code).then(r => {
+            if (r !== "ok") {
+                if (r === "wrong") {
+                    try {
+                        localStorage.removeItem("adminCode");
+                    } catch (e) {}
+                }
+                return print(ADMIN_WHY[r] || ADMIN_WHY.wrong, "err");
+            }
+            fn();
+        });
+    }
+
     const COMMANDS = {
         help: {
             help: "List commands",
@@ -118,7 +136,7 @@
                     try {
                         localStorage.setItem("adminCode", code);
                     } catch (e) {}
-                    print("Admin commands unlocked on this device: setlevel, adminpaint", "ok");
+                    print("Admin commands unlocked on this device: setlevel, setprestige, settier, adminpaint", "ok");
                 });
             },
         },
@@ -159,6 +177,31 @@
                     if (r !== "ok") return print(ADMIN_WHY[r] || ADMIN_WHY.wrong, "err");
                     pick.forEach(p => shop().givePaint(p.color));
                     print(`Unlocked: ${pick.map(p => p.name).join(", ")}. Find them in the Locker.`, "ok");
+                });
+            },
+        },
+        setprestige: {
+            args: "<n>", help: "Admin: level 100 with this many prestiges",
+            run(a) {
+                const P = window.BitProgress, n = Math.floor(number(a[0], "setprestige"));
+                if (n < 0 || n > 999) throw new Error("Prestige must be 0 to 999.");
+                asAdmin(() => {
+                    P.setLevel(P.maxLevel, n);
+                    print(n ? `You are now Prestige ${n}.` : "You are now level 100.", "ok");
+                    if (window.BitSocial && window.BitSocial.refreshMe) window.BitSocial.refreshMe();
+                });
+            },
+        },
+        settier: {
+            args: "<tier>", help: "Admin: set your Battle Pass tier this season",
+            run(a) {
+                const B = window.BitBattlePass, max = B ? B.tiers.length : 100;
+                const n = Math.floor(number(a[0], "settier"));
+                if (!B) throw new Error("No Battle Pass.");
+                if (n < 0 || n > max) throw new Error(`Tier must be 0 to ${max}.`);
+                asAdmin(() => {
+                    const got = B.setTier(n);
+                    print(`Battle Pass: tier ${B.tier()} of ${max}${got.length ? `, ${got.length} reward${got.length === 1 ? "" : "s"} paid out` : ""}.`, "ok");
                 });
             },
         },

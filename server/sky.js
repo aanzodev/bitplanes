@@ -14,7 +14,7 @@ function info(msg) {
         name: clean(msg.name, 16) || "Pilot", plane: ID.test(msg.plane || "") ? msg.plane : "",
         color: /^#[0-9a-fA-F]{6}$/.test(msg.color || "") ? msg.color : "#d33", pattern: ID.test(msg.pattern || "") ? msg.pattern : "",
         pilot: ID.test(msg.pilot || "") ? msg.pilot : "",
-        level: Math.max(1, Math.min(100, Math.floor(Number(msg.level) || 1))),
+        level: Math.max(1, Math.min(1100, Math.floor(Number(msg.level) || 1))),
     };
 }
 

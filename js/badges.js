@@ -19,8 +19,21 @@ window.BitBadge = (function () {
 
     const SHIELD = "M60 14 L100 26 L100 74 Q100 102 60 120 Q20 102 20 74 L20 26 Z";
 
+    // Prestige: past level 100 every 25,000 XP is a prestige. The crest stays a galaxy,
+    // its colors change every 10 prestiges and it gets a ring of stars.
+    const PRESTIGE = [
+        {name: "Nebula", a: "#7a3cff", b: "#2a0a6e", c: "#05020f", rim: "#e9dcff", n1: "#ff4fd8", n2: "#3bc8ff", n3: "#8a5cff"},
+        {name: "Solar", a: "#ffcf4a", b: "#b0560a", c: "#2a0f00", rim: "#fff3c0", n1: "#ff7a1a", n2: "#ffe14a", n3: "#ff3b3b"},
+        {name: "Emerald", a: "#3bffb0", b: "#0a6e4a", c: "#00150e", rim: "#d8fff0", n1: "#3bff8a", n2: "#3bc8ff", n3: "#c8ff3b"},
+        {name: "Crimson", a: "#ff5a6e", b: "#7a0a1e", c: "#140005", rim: "#ffd8de", n1: "#ff3b6b", n2: "#ffb43b", n3: "#a83bff"},
+        {name: "Diamond", a: "#ffffff", b: "#8ad8ff", c: "#0a1a3a", rim: "#ffffff", n1: "#bff4ff", n2: "#ffffff", n3: "#ff9ff0"},
+    ];
+    const prestigeOf = level => Math.max(0, Math.floor(Number(level) || 1) - 100);
+    const prestigeStyle = p => PRESTIGE[Math.min(PRESTIGE.length - 1, Math.floor((p - 1) / 10))];
+
     function svg(level) {
-        const t = tierOf(level), T = TIERS[t], id = "bb" + ++uid;
+        const t = tierOf(level), id = "bb" + ++uid, pr = prestigeOf(level);
+        const T = pr ? Object.assign({}, TIERS[5], prestigeStyle(pr)) : TIERS[t];
         const parts = [];
         // Behind the shield: wings, laurel, spikes.
         if (t >= 4) {
@@ -38,16 +51,6 @@ window.BitBadge = (function () {
                 fill="url(#${id}r)" stroke="#2a1a0a" stroke-width="1.4" stroke-linejoin="round"/>`;
             parts.push(wing(1), wing(-1));
         }
-        if (t >= 2) {
-            const leaf = (x, y, r) => `<ellipse cx="${x}" cy="${y}" rx="3.2" ry="7" transform="rotate(${r} ${x} ${y})" fill="#6fbf5a" stroke="#1f4a1a" stroke-width="0.8"/>`;
-            const L = [];
-            for (let i = 0; i < 6; i++) {
-                const a = Math.PI * (0.62 + i * 0.07);
-                L.push(leaf(60 + Math.cos(a) * 46, 70 + Math.sin(a) * 46, (a * 180) / Math.PI));
-                L.push(leaf(60 - Math.cos(a) * 46, 70 + Math.sin(a) * 46, 180 - (a * 180) / Math.PI));
-            }
-            parts.push(L.join(""));
-        }
         if (t >= 3) parts.push(`<path d="M38 22 L42 6 L50 16 L60 2 L70 16 L78 6 L82 22 Z" fill="url(#${id}r)" stroke="#5a3a00" stroke-width="1.4" stroke-linejoin="round"/>
             <circle cx="60" cy="9" r="3" fill="#ff3b6b"/><circle cx="42" cy="9" r="2.2" fill="#3bc8ff"/><circle cx="78" cy="9" r="2.2" fill="#3bc8ff"/>`);
         // The shield.
@@ -57,8 +60,8 @@ window.BitBadge = (function () {
             // Galaxy: nebula clouds that slowly turn, and twinkling stars.
             parts.push(`<g clip-path="url(#${id}c)">
                 <g><animateTransform attributeName="transform" type="rotate" from="0 60 67" to="360 60 67" dur="40s" repeatCount="indefinite"/>
-                    <ellipse cx="44" cy="54" rx="30" ry="14" fill="#ff4fd8" opacity=".35"/><ellipse cx="76" cy="84" rx="28" ry="12" fill="#3bc8ff" opacity=".3"/>
-                    <ellipse cx="62" cy="66" rx="14" ry="32" fill="#8a5cff" opacity=".35"/></g>
+                    <ellipse cx="44" cy="54" rx="30" ry="14" fill="${T.n1 || "#ff4fd8"}" opacity=".35"/><ellipse cx="76" cy="84" rx="28" ry="12" fill="${T.n2 || "#3bc8ff"}" opacity=".3"/>
+                    <ellipse cx="62" cy="66" rx="14" ry="32" fill="${T.n3 || "#8a5cff"}" opacity=".35"/></g>
                 ${[[34, 40], [82, 36], [48, 96], [76, 104], [30, 72], [90, 64], [58, 30], [66, 88], [40, 58], [86, 92]].map(([x, y], i) =>
                     `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1 : 1.7}" fill="#fff"><animate attributeName="opacity" values="1;.2;1" dur="${1.4 + (i % 4) * 0.5}s" repeatCount="indefinite"/></circle>`).join("")}
             </g>`);
@@ -71,20 +74,45 @@ window.BitBadge = (function () {
         if (t === 1) parts.push(`<g clip-path="url(#${id}c)"><rect x="-40" y="0" width="16" height="130" fill="#fff" opacity=".45" transform="skewX(-20)">
             <animate attributeName="x" values="-40;160" dur="2.8s" repeatCount="indefinite"/></rect></g>`);
         const lv = Math.max(1, Math.floor(Number(level) || 1));
+        if (pr) {
+            // A ring of stars around the crest: one per prestige in this band of ten.
+            const n = ((pr - 1) % 10) + 1;
+            for (let i = 0; i < n; i++) {
+                const a = -Math.PI / 2 + ((i - (n - 1) / 2) * Math.PI) / 9, x = 60 + Math.cos(a) * 62, y = 67 + Math.sin(a) * 62;
+                parts.push(`<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(.9)" d="M0 -5 L1.5 -1.5 L5 0 L1.5 1.5 L0 5 L-1.5 1.5 L-5 0 L-1.5 -1.5 Z" fill="${T.rim}" stroke="#1a1030" stroke-width=".6">
+                    <animate attributeName="opacity" values="1;.4;1" dur="${1.6 + (i % 3) * 0.4}s" repeatCount="indefinite"/></path>`);
+            }
+            parts.push(`<text x="60" y="49" text-anchor="middle" font-size="9" font-weight="800" letter-spacing="1" fill="#fff" opacity=".95" font-family="inherit">PRESTIGE</text>
+                <text x="60" y="${pr >= 100 ? 86 : 90}" text-anchor="middle" font-size="${pr >= 100 ? 32 : 40}" font-weight="900" fill="#fff" stroke="#0c1222" stroke-width="1.2" paint-order="stroke" font-family="inherit">${pr}</text>
+                <text x="60" y="105" text-anchor="middle" font-size="9" font-weight="800" fill="${T.rim}" font-family="inherit">LV 100</text>`);
+            return wrap(parts, id, T, t);
+        }
         parts.push(`<text x="60" y="52" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" opacity=".9" font-family="inherit">LV</text>
             <text x="60" y="${lv >= 100 ? 88 : 90}" text-anchor="middle" font-size="${lv >= 100 ? 34 : 40}" font-weight="900" fill="#fff" stroke="#0c1222" stroke-width="1.2" paint-order="stroke" font-family="inherit">${lv}</text>`);
+        return wrap(parts, id, T, t);
+    }
+
+
+    function wrap(parts, id, T, t) {
         return `<svg viewBox="0 0 120 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <defs>
                 <linearGradient id="${id}f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="${T.a}"/><stop offset=".55" stop-color="${T.b}"/><stop offset="1" stop-color="${T.c}"/></linearGradient>
-                <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t === 5 ? "#e9dcff" : T.rim}"/><stop offset="1" stop-color="${t === 5 ? "#6a4ab0" : T.b}"/></linearGradient>
+                <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${T.n1 ? T.rim : t === 5 ? "#e9dcff" : T.rim}"/><stop offset="1" stop-color="${T.n1 ? T.b : t === 5 ? "#6a4ab0" : T.b}"/></linearGradient>
                 <clipPath id="${id}c"><path d="${SHIELD}"/></clipPath>
             </defs>${parts.join("")}</svg>`;
     }
 
     // A badge element: <span class="lvb t3">svg</span>. size in px.
+    function name(level) {
+        const pr = prestigeOf(level);
+        return pr ? `${prestigeStyle(pr).name} Prestige ${pr}` : TIERS[tierOf(level)].name;
+    }
+    // "Level 87" or "Prestige 3".
+    const text = level => (prestigeOf(level) ? `Prestige ${prestigeOf(level)}` : `Level ${Math.max(1, Math.floor(Number(level) || 1))}`);
+
     function html(level, size = 40) {
         const t = tierOf(level);
-        return `<span class="lvb t${t}" style="--s: ${size}px" title="Level ${Math.floor(Number(level) || 1)} · ${TIERS[t].name}">${svg(level)}</span>`;
+        return `<span class="lvb t${t}${prestigeOf(level) ? " prestige" : ""}" style="--s: ${size}px" title="${text(level)} · ${name(level)}">${svg(level)}</span>`;
     }
 
     // A pilot's level: yours from your career, other people's from what they sent,
@@ -98,14 +126,14 @@ window.BitBadge = (function () {
 
     function levelOf(p) {
         if (!p) return 1;
-        const own = window.BitProgress ? window.BitProgress.levelInfo().level : 1;
+        const own = window.BitProgress ? window.BitProgress.levelInfo().badge : 1;
         const sent = p.pilotLevel || (p.loadout && p.loadout.pilotLevel) || (p.shopPlayer && p.shopPlayer.loadout && p.shopPlayer.loadout.pilotLevel);
         if (sent) return sent;
         if (p.isHuman || (window.BitFlightMode && window.BitFlightMode.state && window.BitFlightMode.state() && window.BitFlightMode.state().player === p)) return own;
         return botLevel(p.name);
     }
 
-    const label = lv => `<span class="lvb-label t${tierOf(lv)}">Level ${Math.floor(lv)} · ${TIERS[tierOf(lv)].name}</span>`;
+    const label = lv => `<span class="lvb-label t${tierOf(lv)}">${text(lv)} · ${name(lv)}</span>`;
 
     // 2D: who shot you down, with their crest. Shown for a few seconds over the action.
     let card = null, hideAt = 0;
@@ -124,5 +152,5 @@ window.BitBadge = (function () {
         hideAt = setTimeout(() => card && card.classList.remove("show"), 3600);
     }
 
-    return {html, svg, tierOf, tiers: TIERS, banner: level => tierOf(level) === 5, botLevel, levelOf, label, killCard};
+    return {html, svg, tierOf, tiers: TIERS, prestiges: PRESTIGE, prestigeOf, name, text, banner: level => tierOf(level) === 5, botLevel, levelOf, label, killCard};
 })();

@@ -351,6 +351,21 @@ main .lobby {
     right: -4%;
 }
 
+.lobby-right {
+    position: absolute;
+    right: 24px;
+    bottom: 78px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 360px;
+}
+
+main .lobby-right .lobby-mode {
+    position: static;
+    width: auto;
+}
+
 .lobby-mode {
     left: auto;
     right: 24px;
@@ -515,7 +530,8 @@ main .lobby {
         display: none;
     }
 
-    .lobby-mode {
+    .lobby-mode,
+    .lobby-right {
         width: 320px;
     }
 
@@ -585,12 +601,20 @@ main .lobby {
         height: min(27vh, 280px);
     }
 
-    .lobby-mode {
+    .lobby-mode,
+    .lobby-right {
         left: 10px;
         right: 10px;
         bottom: 104px;
         width: auto;
+    }
+
+    .lobby-mode {
         padding-bottom: 10px;
+    }
+
+    .lobby-hangar {
+        display: none;
     }
 
     .mode-strip {
@@ -2789,11 +2813,197 @@ tr.galaxy-banner td {
 .lk-photo:hover {
     background: rgba(0, 0, 0, 0.75);
 }
+/* Go to Hangar button (above Activity Mode) and the full-screen hangar (js/hangar.js). */
+.lobby-hangar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 14px 8px 8px;
+    border: 2px solid #f7e72a;
+    border-radius: 6px;
+    background: linear-gradient(90deg, rgba(40, 46, 58, 0.95), rgba(8, 20, 44, 0.92));
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+    color: #fff;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.lobby-hangar:hover {
+    background: linear-gradient(90deg, rgba(60, 68, 84, 0.95), rgba(14, 32, 66, 0.95));
+}
+.lh-thumb {
+    width: 84px;
+    height: 46px;
+    object-fit: contain;
+}
+.lobby-hangar span {
+    flex: 1;
+    min-width: 0;
+}
+.lobby-hangar b {
+    display: block;
+    white-space: nowrap;
+    font-size: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.lobby-hangar small {
+    display: block;
+    overflow: hidden;
+    color: #9fb3c8;
+    font-size: 13px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.lobby-hangar i {
+    color: #f7e72a;
+    font-size: 22px;
+    font-style: normal;
+}
+.hangar-view {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: #111418;
+    color: #fff;
+    font-weight: 800;
+}
+.hangar-view[hidden] {
+    display: none;
+}
+.hangar-view .lh-stage {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+}
+.lh-stage .hangar-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+}
+.lh-fallback {
+    position: absolute;
+    inset: 20% 15%;
+    width: 70%;
+    height: 60%;
+    object-fit: contain;
+}
+.lh-stage.lh-3d .lh-fallback {
+    display: none;
+}
+.hv-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    background: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
+    pointer-events: none;
+}
+.hv-top h2 {
+    margin: 0;
+    font-size: 34px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.hv-close {
+    pointer-events: auto;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.5);
+    color: #fff;
+    font-size: 22px;
+    cursor: pointer;
+}
+.lh-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 18px 24px 20px;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.65));
+}
+.lh-info {
+    flex: 1;
+    min-width: 0;
+}
+.lh-info b,
+.lh-info small {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.lh-info b {
+    font-size: 30px;
+}
+.lh-info small {
+    color: #c9d6e3;
+    font-size: 14px;
+}
+.lh-btn {
+    flex: none;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 4px;
+    background: #f7e72a;
+    color: #111;
+    font: inherit;
+    font-size: 16px;
+    cursor: pointer;
+}
+.lh-btn.lh-photo {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+}
+@media (max-height: 720px) {
+    .lobby-mode .mode-strip,
+    .lobby-right .mode-title {
+        display: none;
+    }
+    main .lobby-right .lobby-mode {
+        padding-top: 12px;
+    }
+}
 @media (max-height: 560px) {
-    .lk-preview.lk-hangar {
-        min-height: 0;
-        height: min(360px, 72vh);
-        align-self: flex-start;
+    .lobby-hangar {
+        padding: 4px 10px 4px 6px;
+    }
+    .lh-thumb {
+        height: 32px;
+    }
+    .lobby-hangar b {
+        font-size: 17px;
+    }
+    .lobby-hangar small {
+        display: none;
+    }
+    main .lobby-right .lobby-mode {
+        padding: 10px 0 8px;
+    }
+    .lobby-right .lobby-mode .play-btn {
+        padding: 6px;
+        font-size: 30px;
+    }
+    .hv-top h2 {
+        font-size: 22px;
+    }
+    .lh-info b {
+        font-size: 20px;
     }
 }
 
@@ -2841,4 +3051,13 @@ tr.galaxy-banner td {
     display: block;
     font-size: 24px;
     line-height: 1.1;
+}
+@media (max-height: 560px) and (min-width: 761px) {
+    .lobby-right {
+        bottom: 64px;
+        gap: 6px;
+    }
+    .lobby-right .lobby-link {
+        margin-top: 4px;
+    }
 }

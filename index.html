@@ -92,6 +92,10 @@
                 <button type="button" class="lobby-plane-chip open-market" title="Change your selected aircraft"><img alt=""><span></span></button>
             </div>
 
+            <div class="lobby-right">
+            <button type="button" class="lobby-hangar open-hangar" title="See your plane in the hangar">
+                <img class="lh-thumb" alt=""><span><b>Go to Hangar</b><small class="lh-sub"></small></span><i>▸</i>
+            </button>
             <div class="lobby-mode">
                 <div class="mode-strip">Activity Mode</div>
                 <h2 class="mode-title">Combat Mode</h2>
@@ -125,6 +129,7 @@
                         <label title="3D flights with real pilots online (new)."><input type="radio" name="mode" value="flightonline"> 3D Flight Mode Online (New)</label>
                     </div>
                 </div>
+            </div>
             </div>
 
             <div class="lobby-corner">
@@ -183,6 +188,18 @@
             <div class="shop-upgrades"></div>
         </div>
     </div>
+    <section class="hangar-view" hidden>
+        <div class="hv-top">
+            <h2>Hangar</h2>
+            <button type="button" class="hv-close" title="Back to the lobby">✕</button>
+        </div>
+        <div class="lh-stage" title="Drag to turn your plane"><img class="lh-fallback" alt=""></div>
+        <div class="lh-bar">
+            <span class="lh-info"><b class="lh-name"></b><small class="lh-paint"></small></span>
+            <button type="button" class="lh-btn hv-customize open-locker" data-locker-tab="paint" title="Change plane, paint and pattern">🎨 Customize</button>
+            <button type="button" class="lh-btn lh-photo" title="Save a picture of your plane">📸 Picture</button>
+        </div>
+    </section>
 </main>
 
 <div class="ui">

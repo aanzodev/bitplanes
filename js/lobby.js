@@ -21,19 +21,19 @@ window.BitLobby = (function () {
         const B = window.BitBadge, crest = document.querySelector(".side-crest"), plain = document.querySelector(".side-badge");
         if (B && crest) {
             // A new crest every 20 levels; level 100 also gets the galaxy banner behind the career card.
-            if (crest.dataset.lv !== String(info.level)) crest.innerHTML = B.html(info.level, 80);
-            crest.dataset.lv = info.level;
+            if (crest.dataset.lv !== String(info.badge)) crest.innerHTML = B.html(info.badge, 80);
+            crest.dataset.lv = info.badge;
             crest.hidden = false;
             if (plain) plain.style.display = "none";
             const card = crest.closest(".side-level") || crest.parentElement;
             card.classList.toggle("galaxy-banner", B.banner(info.level));
             const title = document.querySelector(".side-level-title");
-            if (title) title.dataset.crest = B.tiers[B.tierOf(info.level)].name;
+            if (title) title.dataset.crest = B.name(info.badge);
         }
         const num = document.querySelector(".side-xp-num"), fill = document.querySelector(".side-xp-fill"), next = document.querySelector(".side-next");
         if (!num) return;
-        num.textContent = info.need ? `${fmt(info.into)} / ${fmt(info.need)} XP` : "Max level";
-        fill.style.width = Math.round(info.frac * 100) + "%";
+        num.textContent = info.need ? `${fmt(info.into)} / ${fmt(info.need)} XP` : `${fmt(info.pInto)} / ${fmt(info.pNeed)} XP to next prestige`;
+        fill.style.width = Math.round((info.need ? info.frac : info.pFrac) * 100) + "%";
         const parts = [];
         if (info.need && P.levelReward) parts.push(`<span>Level ${info.level + 1}</span><b>+${fmt(P.levelReward(info.level + 1))} <i class="coin"></i></b>`);
         const tier = P.nextTier && P.nextTier();
