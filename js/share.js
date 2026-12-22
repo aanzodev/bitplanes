@@ -11,8 +11,8 @@ window.BitShare = (function () {
     }
 
     function text() {
-        const P = window.BitProgress, lv = P ? P.levelInfo().level : 1;
-        return `Fly with me in BitPlanes! Free plane dogfights in your browser, 2D and 3D. I'm level ${lv}. Add me:`;
+        const P = window.BitProgress, lv = P ? P.levelInfo().badge : 1;
+        return `Fly with me in BitPlanes! Free plane dogfights in your browser, 2D and 3D. I'm ${window.BitBadge ? window.BitBadge.text(lv).toLowerCase() : "level " + lv}. Add me:`;
     }
 
     function targets(url, msg) {

@@ -380,7 +380,8 @@ main .panel-backdrop {
         top: 20%;
     }
 
-    .lobby-mode {
+    .lobby-mode,
+    .lobby-right {
         left: 10px;
         right: 10px;
         bottom: 70px;

@@ -785,17 +785,54 @@ async function run() {
         check(await q.evaluate(() => !!document.querySelector('.lk-item[data-id="#101418"] .lk-admin')), "admin paint missing from the Locker");
     });
 
-    await test("lobby", "hangar: the Locker parks your plane in 3D with its paint, and the picture saves", async open => {
+    await test("lobby", "hangar: Go to Hangar opens your plane in 3D with its paint, and the picture saves", async open => {
         const p = await open({storage: {shop: {coins: 0, owned: ["classic", "f16"], selected: "f16", upgrades: {}, paint: {f16: "#1e2228"}, pattern: {}, paintsOwned: ["#1e2228", "#ff3d01"]}}});
-        await p.click(".lobby-nav .open-locker");
-        await p.click('.lk-tab[data-tab="paint"]');
+        const above = await p.evaluate(() => document.querySelector(".lobby-hangar").getBoundingClientRect().bottom <= document.querySelector(".lobby-mode").getBoundingClientRect().top);
+        const idle = await p.evaluate(() => !BitHangar.state().key);
+        await p.click(".open-hangar");
         await p.waitForFunction(() => BitHangar.state().key, null, {timeout: 60000});
-        const a = await p.evaluate(() => ({key: BitHangar.state().key, canvas: !!document.querySelector(".lk-stage canvas"), label: document.querySelector(".lk-drag").textContent}));
+        const a = await p.evaluate(() => {
+            const v = document.querySelector(".hangar-view");
+            return {key: BitHangar.state().key, canvas: !!v.querySelector(".lh-stage canvas"), name: v.querySelector(".lh-name").textContent,
+                label: v.querySelector(".lh-paint").textContent, full: v.offsetWidth === innerWidth && v.offsetHeight === innerHeight, inLocker: false};
+        });
+        Object.assign(a, {above, idle});
+        await p.click(".hangar-view .open-locker");
+        a.closed = await p.evaluate(() => document.querySelector(".hangar-view").hidden);
+        a.inLocker = await p.evaluate(() => !!document.querySelector(".locker .hangar-canvas, .locker .lk-stage"));
         await p.click('.lk-item[data-id="#ff3d01"]');
+        await p.click(".lk-close");
+        await p.click(".open-hangar");
         await p.waitForFunction(() => BitHangar.state().key.includes("#ff3d01"), null, {timeout: 30000});
         const shot = await p.evaluate(() => (BitHangar.snapshot() || "").length);
-        check(a.key.includes("f16") && a.key.includes("#1e2228") && a.canvas && /Reflective/.test(a.label) && shot > 5000, JSON.stringify(Object.assign(a, {shot})));
+        check(a.key.includes("f16") && a.key.includes("#1e2228") && a.canvas && a.name === "F-16 Falcon" && /Reflective/.test(a.label) && a.above && a.idle && a.full && a.closed && !a.inLocker && shot > 5000,
+            JSON.stringify(Object.assign(a, {shot})));
         check(!p.errors.length, p.errors.join(" | "));
+    });
+
+    await test("lobby", "prestige past level 100 and the admin settier command", async open => {
+        const p = await open({storage: {progress: {xp: 0, seen: 0, rewardedLevel: 1}}});
+        const r = await p.evaluate(() => {
+            const P = BitProgress, B = BitBadge, out = {};
+            P.setLevel(100);
+            out.p0 = P.levelInfo().prestige;
+            const coins = BitMarket.state().coins;
+            P.addXp(P.prestigeXp + 10);
+            const i = P.levelInfo();
+            out.p1 = i.prestige, out.badge = i.badge, out.paid = BitMarket.state().coins - coins;
+            out.crest = !!document.querySelector(".side-crest .lvb.prestige svg");
+            out.names = [B.name(100), B.name(101), B.name(115), B.name(160)].join();
+            out.text = B.text(103);
+            out.leaves = /#3e8a4a|#5fbf6a|laurel/i.test(B.svg(45) + B.svg(100));
+            BitConsole.run("settier 40");
+            out.refused = /Admin only/.test([...document.querySelectorAll(".con-line")].map(l => l.textContent).join(" "));
+            out.tier40 = (BitBattlePass.setTier(40), BitBattlePass.tier());
+            const got = BitBattlePass.setTier(70);
+            out.tier = BitBattlePass.tier(), out.gotFree = got.length > 0;
+            return out;
+        });
+        check(r.p0 === 0 && r.p1 === 1 && r.badge === 101 && r.paid >= 2500 && r.crest && r.names === "Galaxy,Nebula Prestige 1,Solar Prestige 15,Diamond Prestige 60"
+            && r.text === "Prestige 3" && !r.leaves && r.refused && r.tier40 === 40 && r.tier === 70 && r.gotFree, JSON.stringify(r));
     });
 
     await test("lobby", "level crests: a new one every 20 levels, galaxy banner at 100; invite link panel; new maps", async open => {

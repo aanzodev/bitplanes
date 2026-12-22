@@ -84,7 +84,7 @@
         const p = selectedPlane();
         return Object.assign(statsOf(p, colorOf(p), level), {pattern: patternOf(p),
             pilotSkin: window.BitCustomization ? window.BitCustomization.selected().id : "",
-            pilotLevel: window.BitProgress ? window.BitProgress.levelInfo().level : 1});
+            pilotLevel: window.BitProgress ? window.BitProgress.levelInfo().badge : 1});
     }
 
     const BOT_PLANES = PLANES.filter(p => !p.exclusive && (!p.special || p.bots));

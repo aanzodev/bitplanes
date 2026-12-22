@@ -59,17 +59,8 @@
         if (!el || el.hidden) return;
         const m = shop(), S = skins(), p = m.selected(), skin = S.selected();
         const list = items();
-        setTimeout(() => {
-            const stage = el.querySelector(".lk-stage");
-            if (stage) window.BitHangar.mount(stage, {shape: p.skin || "", color: m.colorOf(p) || p.color, id: p.id, pattern: m.patternOf(p) || ""})
-                .then(ok => ok || stage.closest(".lk-preview").classList.remove("lk-hangar"));
-        });
-        const hangar = tab !== "pilot" && window.BitHangar;
-        const fin = window.BitCatalog.finishName ? window.BitCatalog.finishName(m.colorOf(p)) : "";
         el.querySelector(".lk-body").innerHTML = `
-            <div class="lk-preview ${hangar ? "lk-hangar" : ""}">
-                ${hangar ? `<div class="lk-stage"></div><span class="lk-drag">Drag to turn${fin ? ` · ${esc(fin)} paint` : ""}</span>
-                    <button type="button" class="lk-photo" title="Save a picture of your plane">📸</button>` : ""}
+            <div class="lk-preview">
                 <img class="lk-hero" src="${S.image(skin)}" alt="${esc(skin.name)}">
                 <img class="lk-plane" src="${planeImg(p)}" alt="${esc(p.name)}">
                 <div class="lk-loadout">
@@ -115,7 +106,6 @@
             const t = ev.target;
             if (t === el || t.closest(".lk-close")) return (el.hidden = true);
             if (t.closest(".lk-buy-btn")) el.hidden = true;
-            if (t.closest(".lk-photo") && window.BitShare) return window.BitShare.savePicture(window.BitHangar.snapshot(), "bitplanes-" + shop().selected().id);
             const tb = t.closest(".lk-tab");
             if (tb) {
                 tab = tb.dataset.tab;
@@ -125,7 +115,7 @@
             if (it) pick(it.dataset.id);
         });
         document.addEventListener("keydown", ev => ev.key === "Escape" && (el.hidden = true));
-        document.querySelectorAll(".open-locker").forEach(b => b.addEventListener("click", () => open()));
+        document.querySelectorAll(".open-locker").forEach(b => b.addEventListener("click", () => open(b.dataset.lockerTab)));
         if (shop()) shop().onChange(render);
         if (skins()) skins().onChange(render);
     }

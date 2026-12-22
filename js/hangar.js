@@ -3,8 +3,8 @@
 // Used by the Locker while you pick a plane, paint or pattern.
 window.BitHangar = (function () {
     const D = () => window.BitFlightMode || {};
-    let T = null, R = null, scene = null, cam = null, held = null, heldKey = "", gen = -1, raf = 0, failed = false;
-    let lookY = 2.6, yaw = 0.75, pitch = 0.12, drag = null, idle = 0, fit = 20, lastSpec = null, loading = null;
+    let T = null, R = null, scene = null, cam = null, held = null, heldKey = "", gen = -1, raf = 0, failed = false, mirror = null, starting = null;
+    let lookY = 2.6, yaw = 0.75, pitch = 0.07, drag = null, idle = 0, fit = 20, lastSpec = null, loading = null;
     const canvas = document.createElement("canvas");
     canvas.className = "hangar-canvas";
 
@@ -51,9 +51,9 @@ window.BitHangar = (function () {
 
         // Polished concrete floor with yellow taxi lines.
         const floor = new T.Mesh(new T.PlaneGeometry(W, Dp), std({
-            roughness: 0.28, metalness: 0.15, color: 0xffffff,
+            roughness: 0.18, metalness: 0.2, color: 0xffffff, transparent: true, opacity: 0.7,
             map: tex(1024, 1024, (g, w, h) => {
-                g.fillStyle = "#5a5e62";
+                g.fillStyle = "#44484d";
                 g.fillRect(0, 0, w, h);
                 noise(g, w, h, 9000, 0.07);
                 g.strokeStyle = "rgba(0,0,0,.35)";
@@ -210,6 +210,21 @@ window.BitHangar = (function () {
         const k = [spec.shape, spec.color, spec.id, spec.pattern || ""].join("|");
         if (k === heldKey && gen === (F.modelGen || 0) && held) return;
         if (held) scene.remove(held);
+        if (mirror) scene.remove(mirror);
+        const a = park(F, spec);
+        // Wet, polished floor: an upside-down second copy under the see-through floor reads as a reflection.
+        mirror = park(F, spec).g;
+        mirror.scale.y = -1;
+        scene.add(mirror);
+        held = a.g;
+        heldKey = k;
+        gen = F.modelGen || 0;
+        fit = Math.max(a.size.x, a.size.z, a.size.y * 2) * 0.95 + 2;
+        lookY = a.lift + (a.box.min.y + a.box.max.y) / 2;
+        scene.add(held);
+    }
+
+    function park(F, spec) {
         const keep = {pbr: F.pbr, shadows: F.shadows, THREE: F.THREE};
         F.THREE = T;
         F.pbr = true;
@@ -244,12 +259,7 @@ window.BitHangar = (function () {
         // Centre it.
         const c = box.getCenter(new T.Vector3());
         g.children.forEach(o => (o.position.x -= c.x, o.position.z -= c.z));
-        held = g;
-        heldKey = k;
-        gen = F.modelGen || 0;
-        fit = Math.max(size.x, size.z, size.y * 2) * 0.95 + 2;
-        lookY = model.group.position.y + (box.min.y + box.max.y) / 2;
-        scene.add(g);
+        return {g, size, box, lift: model.group.position.y};
     }
 
     function frame(now) {
@@ -261,7 +271,7 @@ window.BitHangar = (function () {
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) R.setSize(w, h, false), R.setPixelRatio(dpr);
         if (!drag && now - idle > 2500) yaw += 0.0025;
-        const dist = fit * (w / h < 1.2 ? 1.25 : 0.88);
+        const dist = fit * (w / h < 1.2 ? 1.3 : 0.95);
         cam.aspect = w / h;
         cam.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, lookY + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
         cam.lookAt(0, lookY, 0);
@@ -291,7 +301,8 @@ window.BitHangar = (function () {
         lastSpec = spec;
         if (failed || !host) return false;
         try {
-            if (!R) {
+            // One set-up only, even when two callers arrive while three.js is still loading.
+            starting = starting || (async () => {
                 T = await loadThree();
                 if (T.ColorManagement) T.ColorManagement.legacyMode = false;
                 R = new T.WebGLRenderer({canvas, antialias: true, powerPreference: "low-power"});
@@ -300,7 +311,8 @@ window.BitHangar = (function () {
                 R.toneMappingExposure = 1.1;
                 build();
                 bindDrag();
-            }
+            })();
+            await starting;
         } catch (e) {
             failed = true;
             return false;
@@ -319,6 +331,60 @@ window.BitHangar = (function () {
         R.render(scene, cam);
         return canvas.toDataURL("image/png");
     }
+
+    // The lobby's Hangar card: keeps your selected plane parked there with its paint.
+    let lobbyKey = "";
+    function lobbyTick() {
+        const host = document.querySelector(".lh-stage"), m = window.BitMarket;
+        if (!host || !m || !host.offsetWidth) return;
+        const p = m.selected(), color = m.colorOf(p) || p.color, pattern = m.patternOf(p) || "";
+        const card = host.closest(".hangar-view");
+        const fin = window.BitCatalog && window.BitCatalog.finishName ? window.BitCatalog.finishName(color) : "";
+        const name = card.querySelector(".lh-name"), paint = card.querySelector(".lh-paint");
+        if (name.textContent !== p.name) name.textContent = p.name;
+        const pt = (fin ? fin + " paint" : "Standard paint") + " · drag to turn";
+        if (paint.textContent !== pt) paint.textContent = pt;
+        const key = [p.id, color, pattern, p.skin || ""].join("|");
+        if (key === lobbyKey && (raf || failed)) return;
+        lobbyKey = key;
+        const img = host.querySelector(".lh-fallback");
+        if (img && window.bitPlaneImage) img.src = window.bitPlaneImage(color, true, p.skin, pattern);
+        mount(host, {shape: p.skin || "", color, id: p.id, pattern}).then(ok => host.classList.toggle("lh-3d", ok));
+    }
+
+    function initLobby() {
+        const view = document.querySelector(".hangar-view");
+        const thumb = () => {
+            const m = window.BitMarket, btn = document.querySelector(".lobby-hangar");
+            if (!m || !btn) return;
+            const p = m.selected(), color = m.colorOf(p) || p.color;
+            const src = window.bitPlaneImage ? window.bitPlaneImage(color, true, p.skin, m.patternOf(p) || "") : "";
+            const img = btn.querySelector(".lh-thumb"), sub = btn.querySelector(".lh-sub");
+            if (src && img.getAttribute("src") !== src) img.src = src;
+            if (sub.textContent !== p.name) sub.textContent = p.name;
+        };
+        setInterval(thumb, 1000);
+        thumb();
+        document.addEventListener("keydown", e => {
+            if (e.key === "Escape" && view && !view.hidden) view.hidden = true;
+        });
+        document.addEventListener("click", e => {
+            if (e.target.closest(".open-hangar") && view) {
+                view.hidden = false;
+                lobbyKey = "";
+                lobbyTick();
+            }
+            if (view && (e.target.closest(".hv-close") || e.target.closest(".hv-customize"))) view.hidden = true;
+            if (e.target.closest(".lh-photo") && window.BitShare) {
+                const m = window.BitMarket;
+                window.BitShare.savePicture(snapshot(), "bitplanes-" + (m ? m.selected().id : "plane"));
+            }
+        });
+        setInterval(lobbyTick, 600);
+        lobbyTick();
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initLobby);
+    else initLobby();
 
     return {mount, canvas, snapshot, state: () => ({key: heldKey, ready: !!R, failed, yaw})};
 })();

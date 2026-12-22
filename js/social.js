@@ -102,7 +102,7 @@ window.BitSocial = (function () {
         const s = (window.BitStatistics && window.BitStatistics.get()) || {};
         const P = window.BitProgress, lv = P ? P.levelInfo() : {level: 1, xp: 0};
         return {
-            op: "hi", uid: uid(), name: nickname(), level: lv.level, xp: lv.xp, kills: s.killed || 0, dfKills: s.dfKills || 0,
+            op: "hi", uid: uid(), name: nickname(), level: lv.badge || lv.level, xp: lv.xp, kills: s.killed || 0, dfKills: s.dfKills || 0,
             streak: s.bestStreak || 0, skin: window.BitCustomization ? window.BitCustomization.selected().id : "",
             plane: window.BitMarket ? window.BitMarket.selected().id : "",
             friends: friends.map(f => f.code),
@@ -296,7 +296,7 @@ window.BitSocial = (function () {
         const m = modeOf(f), inLobby = f.online && !(f.room && f.room.mode);
         const state = !f.online ? "off" : inLobby ? "lobby" : "on";
         const canJoin = f.online && f.room && f.room.room && f.room.room !== room;
-        const chips = [`<i>LV ${f.level || 1}</i>`];
+        const chips = [`<i>${lvText(f.level)}</i>`];
         if (planeName(f.plane)) chips.push(`<i>${esc(planeName(f.plane))}</i>`);
         if (canJoin) chips.push(`<button type="button" class="sd-chip friend-join" data-room="${f.room.room}" data-mode="${f.room.mode}">Join</button>`);
         if (f.online && room && !(f.room && f.room.room === room)) chips.push(`<button type="button" class="sd-chip friend-invite" data-code="${esc(f.code)}">Invite</button>`);
@@ -338,7 +338,7 @@ window.BitSocial = (function () {
                 ${requests.length ? requests.map(r => `<div class="sd-row on">
                     <span class="sd-av"><img src="${skinImg("")}" alt=""><i class="sd-st"></i></span>
                     <div class="sd-who"><b>${esc(r.name)}</b><span class="sd-status">Wants to be friends</span>
-                        <span class="sd-chips"><i>LV ${r.level || 1}</i><button type="button" class="sd-chip go friend-accept" data-code="${esc(r.from)}">Accept</button><button type="button" class="sd-chip friend-decline" data-code="${esc(r.from)}">Decline</button></span></div>
+                        <span class="sd-chips"><i>${lvText(r.level)}</i><button type="button" class="sd-chip go friend-accept" data-code="${esc(r.from)}">Accept</button><button type="button" class="sd-chip friend-decline" data-code="${esc(r.from)}">Decline</button></span></div>
                 </div>`).join("") : `<p class="sd-empty">No requests right now.</p>`}
                 ${outgoing.length ? `<p class="sd-empty">Waiting for ${outgoing.length} request${outgoing.length === 1 ? "" : "s"} to be accepted.</p>` : ""}`;
         } else {
@@ -399,12 +399,18 @@ window.BitSocial = (function () {
             <h3>Friends <small>${online} online · ${friends.length} total</small></h3>
             ${sorted.length ? sorted.map(f => `
                 <div class="friend-row${f.online ? " on" : ""}"><img src="${skinImg(f.skin)}" alt="">
-                    <div><b>${esc(f.name)}</b> ${window.BitBadge ? window.BitBadge.html(f.level || 1, 24) : ""}<span class="friend-lv">LV ${f.level || 1}</span><small>${statusText(f)}</small></div>
+                    <div><b>${esc(f.name)}</b> ${window.BitBadge ? window.BitBadge.html(f.level || 1, 24) : ""}<span class="friend-lv">${lvText(f.level)}</span><small>${statusText(f)}</small></div>
                     ${f.online && f.room && f.room.room && f.room.room !== room ? `<button type="button" class="btn friend-join" data-room="${f.room.room}" data-mode="${f.room.mode}">Join</button>` : ""}
                     ${f.online && room && !(f.room && f.room.room === room) ? `<button type="button" class="pill friend-invite" data-code="${esc(f.code)}">Invite</button>` : ""}
                     <button type="button" class="friend-remove" data-code="${esc(f.code)}" title="Remove friend">×</button>
                 </div>`).join("") : `<p class="shop-note">No friends yet. Share your code, or type a friend's code above.</p>`}
             ${outgoing.length ? `<p class="shop-note">Waiting for ${outgoing.length} friend request${outgoing.length === 1 ? "" : "s"} to be accepted.</p>` : ""}`;
+    }
+
+    // "LV 87", or "P3" past level 100 (prestige).
+    function lvText(l) {
+        l = Math.max(1, Math.floor(Number(l) || 1));
+        return l > 100 ? "P" + (l - 100) : "LV " + l;
     }
 
     function renderBoard() {
@@ -418,10 +424,10 @@ window.BitSocial = (function () {
         if (!board.rows) return (body.innerHTML = `<p class="shop-note">${ready ? "Loading…" : "Connecting to the online server… (it can take up to a minute to wake up)"}</p>`);
         const B = window.BitBadge, badge = (lv, px) => (B ? B.html(lv || 1, px) : "");
         const galaxy = r => (B && B.banner(r.level) ? " galaxy-banner" : "");
-        const val = r => (def.id === "xp" ? `<b>LV ${r.level}</b> <small>${Number(r.value).toLocaleString()} XP</small>` : `<b>${Number(r.value).toLocaleString()}</b>`);
+        const val = r => (def.id === "xp" ? `<b>${lvText(r.level)}</b> <small>${Number(r.value).toLocaleString()} XP</small>` : `<b>${Number(r.value).toLocaleString()}</b>`);
         const top3 = board.rows.slice(0, 3);
         const podium = top3.length ? `<div class="board-podium">${[top3[1], top3[0], top3[2]].map((r, i) => r ? `<div class="p${r.rank}${galaxy(r)}">
-            <img src="${skinImg(r.skin)}" alt="">${badge(r.level, 30)}<b>${esc(r.name)}</b><small>${def.id === "xp" ? "LV " + r.level : Number(r.value).toLocaleString() + " " + def.unit}</small>
+            <img src="${skinImg(r.skin)}" alt="">${badge(r.level, 30)}<b>${esc(r.name)}</b><small>${def.id === "xp" ? lvText(r.level) : Number(r.value).toLocaleString() + " " + def.unit}</small>
             <span class="step">${r.rank}</span></div>` : "<div></div>").join("")}</div>` : "";
         body.innerHTML = `
             ${podium}

@@ -130,7 +130,7 @@
         let conn;
         try {
             conn = await D.skyConnect({map: setup.map, weather: setup.sky, name: cleanName(), plane: sel.id, color: shop.colorOf(sel),
-                pattern: shop.patternOf(sel) || "", pilot: S ? S.selected().id : "", level: window.BitProgress ? window.BitProgress.levelInfo().level : 1});
+                pattern: shop.patternOf(sel) || "", pilot: S ? S.selected().id : "", level: window.BitProgress ? window.BitProgress.levelInfo().badge : 1});
         } catch (e) {
             joining = false;
             return status(e.message);

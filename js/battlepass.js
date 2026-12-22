@@ -215,6 +215,15 @@ window.BitBattlePass = (function () {
         claim();
     }
 
+    // Admin only (the console checks the code first): jump to a tier this season.
+    // Rewards up to that tier pay out as usual (pass rewards only if the pass is unlocked).
+    function setTier(n) {
+        n = Math.max(0, Math.min(TIERS.length, Math.floor(Number(n) || 0)));
+        state.xp = n * SEASON.tierXp;
+        save();
+        return claim();
+    }
+
     function buy() {
         if (state.owned || over() || !window.BitMarket || !window.BitMarket.spend(SEASON.price)) return false;
         state.owned = true;
@@ -321,7 +330,7 @@ window.BitBattlePass = (function () {
     else init();
 
     return {
-        season: SEASON, tiers: TIERS, seasons: SEASONS, open, keyOf, seasonAt: t => season(indexAt(t)), buy, claim, ownsPaint, rewardName,
+        season: SEASON, tiers: TIERS, seasons: SEASONS, open, keyOf, setTier, seasonAt: t => season(indexAt(t)), buy, claim, ownsPaint, rewardName,
         state: () => state, tier, owned: () => state.owned, over,
         onChange: fn => listeners.push(fn),
     };
