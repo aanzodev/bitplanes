@@ -177,7 +177,7 @@
             let err = Math.acos(Math.min(1, ahead));
             if (err < 0.35 && dist < 1100) {
                 // A small aim assist so bots can hit at all; kept low so they turn like real planes.
-                const rate = (0.12 + 0.38 * skill) * dt;
+                const rate = (0.14 + 0.4 * skill) * dt;
                 tmp.copy(goal).sub(plane.pos).normalize();
                 aimQ.setFromUnitVectors(f.clone(), tmp);
                 const turn = Math.min(1, rate / Math.max(err, 1e-4));

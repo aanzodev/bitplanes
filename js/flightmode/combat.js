@@ -124,9 +124,9 @@
 
         function fire(plane) {
             if (bullets.length >= MAX_BULLETS) return false;
-            const f = plane.forward, spread = plane.heavyGun ? 0.007 : 0.009;
+            const f = plane.forward, spread = plane.aimDir ? 0.002 : plane.heavyGun ? 0.007 : 0.009;
             const side = (plane.gunSide = -(plane.gunSide || 1));
-            const dir = f.clone().add(V().set(rnd(spread), rnd(spread), rnd(spread))).normalize();
+            const dir = (plane.aimDir || f).clone().add(V().set(rnd(spread), rnd(spread), rnd(spread))).normalize();
             const muzzle = plane.pos.clone().addScaledVector(f, 9 * plane.scale).addScaledVector(plane.right, side * (plane.shape === "jet" ? 1.4 : 2.6)).addScaledVector(plane.up, -0.4);
             const speed = 1000 * (plane.stats.bulletSpeed || 1);
             bullets.push({
