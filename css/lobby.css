@@ -1521,171 +1521,327 @@ main .lobby-right .lobby-mode {
     font-weight: 800;
 }
 
-/* Locker */
-.lk-body {
-    display: flex;
-    gap: 22px;
-    margin-top: 14px;
-}
-
-.lk-preview {
-    position: relative;
-    width: 250px;
-    flex: none;
-    min-height: 360px;
-    border-radius: 6px;
-    background: radial-gradient(ellipse at 50% 85%, rgba(255, 225, 77, 0.25), transparent 60%), linear-gradient(180deg, #2d4f9a, #142450);
-    overflow: hidden;
-}
-
-.lk-hero {
-    position: absolute;
-    left: 50%;
-    bottom: 56px;
-    height: 250px;
-    transform: translateX(-50%);
-    filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.5));
-}
-
-.lk-plane {
-    position: absolute;
-    top: 14px;
-    right: 10px;
-    width: 120px;
-    filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
-}
-
-.lk-loadout {
-    position: absolute;
-    left: 0;
-    right: 0;
+/* Locker: a full page under the top row (js/locker.js). */
+.locker.lk-full {
+    display: block;
     bottom: 0;
-    display: flex;
-    background: rgba(4, 8, 20, 0.7);
+    padding: 0;
+    overflow-y: auto;
+    background:
+        radial-gradient(ellipse at 72% 45%, rgba(140, 210, 255, 0.5), transparent 55%),
+        linear-gradient(180deg, #1f78d8 0%, #1559b8 50%, #0d3b86 100%);
+    color: #fff;
+    font-weight: 800;
 }
-
-.lk-loadout span {
-    flex: 1;
-    padding: 8px 10px;
+.locker.lk-full[hidden] {
+    display: none;
+}
+.lk-panel {
+    position: relative;
+    box-sizing: border-box;
+    max-width: 1500px;
+    min-height: 100%;
+    margin: 0 auto;
+    padding: 14px 28px 24px;
+}
+.locker .lk-close {
+    position: absolute;
+    top: 12px;
+    right: 24px;
+    z-index: 2;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(5, 25, 70, 0.55);
+    color: #fff;
+    font-size: 26px;
+    line-height: 1;
+    cursor: pointer;
+}
+.lk-page {
+    display: flex;
+    gap: 24px;
+    min-height: calc(100vh - 130px);
+}
+.lk-left {
+    flex: 0 1 760px;
     min-width: 0;
 }
-
-.lk-loadout small {
-    display: block;
-    font-size: 11px;
-    color: #9fb6e6;
+.lk-heading {
+    display: flex;
+    align-items: stretch;
+    margin-bottom: 10px;
+    font-size: 20px;
+    font-style: italic;
     text-transform: uppercase;
 }
-
-.lk-loadout b {
-    display: block;
-    font-size: 14px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+.lk-heading span,
+.lk-heading b {
+    padding: 4px 16px 4px 12px;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
 }
-
-.lk-main {
-    flex: 1;
-    min-width: 0;
+.lk-heading span {
+    background: #1143a0;
+    color: #8fc3ff;
 }
-
-.lk-tabs {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
+.lk-heading b {
+    background: #2a8cf0;
 }
-
-.lk-tab {
-    padding: 9px 16px;
-    border: 0;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.1);
-    color: #fff;
-    font: inherit;
-    font-weight: 800;
-    cursor: pointer;
-}
-
-.lk-tab.on {
-    background: #ffe14d;
-    color: #1a1400;
-}
-
-.lk-note {
-    margin: 10px 0 12px;
-    font-size: 13px;
-    color: #9fb6e6;
-}
-
-.lk-grid {
+/* Rarity colours for slots, items and the banner. */
+.rar-common { --rar: #3fa34d; }
+.rar-rare { --rar: #2a7de1; }
+.rar-epic { --rar: #9b3fd1; }
+.rar-legendary { --rar: #e07b0a; }
+.rar-pass { --rar: #17a6e6; }
+.rar-admin { --rar: #c0203a; }
+.rar-paint { --rar: var(--paint, #3fa34d); }
+.lk-slots {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    grid-template-columns: 1.15fr 1fr 1fr 1fr;
     gap: 10px;
-    max-height: 56vh;
-    overflow-y: auto;
-    padding: 2px;
+    margin-bottom: 14px;
 }
-
-.lk-grid.wide {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-}
-
+.lk-slot,
 .lk-item {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 8px 6px 9px;
-    border: 2px solid transparent;
-    border-bottom: 4px solid var(--rar);
-    border-radius: 5px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+    overflow: hidden;
+    padding: 0;
+    border: 3px solid rgba(255, 255, 255, 0.25);
+    border-radius: 2px;
+    background: radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--rar) 60%, #fff) 0%, var(--rar) 50%, color-mix(in srgb, var(--rar) 55%, #000) 100%);
     color: #fff;
     font: inherit;
     cursor: pointer;
+    transition: transform 0.1s, border-color 0.1s;
 }
-
+.lk-slot {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 170px;
+    text-align: left;
+}
+.lk-slot.pilot {
+    height: 190px;
+    margin-top: -20px;
+}
+.lk-slots {
+    padding-top: 20px;
+}
+.lk-slot:hover,
 .lk-item:hover {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.07));
+    transform: scale(1.04);
+    border-color: #fff;
 }
-
+.lk-slot.on,
 .lk-item.on {
     border-color: #ffe14d;
-    box-shadow: 0 0 0 2px rgba(255, 225, 77, 0.3);
+    box-shadow: 0 0 0 2px #ffe14d;
 }
-
-.lk-art {
+.lk-count {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    min-width: 22px;
+    padding: 1px 6px 1px 10px;
+    background: #ffe14d;
+    color: #111;
+    font-size: 14px;
+    text-align: center;
+    clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%);
+}
+.lk-slot-art {
+    position: absolute;
+    inset: 6px 6px 40px;
     display: flex;
     align-items: center;
     justify-content: center;
+}
+.lk-slot-art img {
     width: 100%;
-    height: 96px;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
 }
-
-.lk-art img {
-    max-width: 100%;
-    max-height: 100%;
+.lk-slot-name {
+    position: relative;
+    padding: 14px 8px 6px;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
 }
-
-.lk-grid.wide .lk-art img {
-    width: 78%;
-    max-height: none;
+.lk-slot-name small,
+.lk-slot-name b {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
-
-.lk-item b {
-    margin-top: 4px;
-    font-size: 13px;
-    text-align: center;
-}
-
-.lk-item small {
+.lk-slot-name small {
+    color: #e3edf7;
     font-size: 11px;
-    color: #9fb6e6;
+    text-transform: uppercase;
 }
-
-.lk-item.on small {
-    color: #ffe14d;
+.lk-slot-name b {
+    font-size: 15px;
+    font-style: italic;
+    text-transform: uppercase;
+}
+.lk-note {
+    margin: 0 0 8px;
+    color: #d6e6f8;
+    font-size: 13px;
+}
+.lk-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 8px;
+}
+.lk-grid.wide {
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+}
+.lk-item {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 108px;
+}
+.lk-art {
+    position: absolute;
+    inset: 4px 4px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.lk-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+.lk-item b {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    padding: 10px 4px 3px;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+    font-size: 11px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.lk-on {
+    position: absolute;
+    right: 4px;
+    bottom: 22px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffe14d;
+    color: #111;
+    font-size: 11px;
+    font-style: normal;
+}
+.lk-show {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    flex: 1 1 400px;
+    min-width: 0;
+    height: min(640px, calc(100vh - 110px));
+}
+.lk-platform {
+    position: absolute;
+    left: 50%;
+    bottom: 14%;
+    width: min(420px, 80%);
+    height: 70px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(10, 30, 70, 0.75), rgba(10, 30, 70, 0.35) 60%, transparent 72%);
+    transform: translateX(-50%);
+}
+.lk-big {
+    position: absolute;
+    left: 50%;
+    bottom: calc(14% + 30px);
+    height: 70%;
+    max-width: 90%;
+    object-fit: contain;
+    transform: translateX(-50%);
+    filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.35));
+}
+.lk-show.plane .lk-big {
+    width: 92%;
+    height: 50%;
+    bottom: calc(14% + 50px);
+    transform: translateX(-50%) rotate(-6deg);
+}
+.lk-banner {
+    position: absolute;
+    right: 0;
+    bottom: 10%;
+    min-width: min(460px, 90%);
+    padding: 8px 16px 10px;
+    border-bottom: 3px solid color-mix(in srgb, var(--rar) 60%, #fff);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--rar) 70%, #000), color-mix(in srgb, var(--rar) 85%, #fff 0%));
+    opacity: 0.95;
+}
+.lk-banner small {
+    display: block;
+    color: color-mix(in srgb, var(--rar) 30%, #fff);
+    font-size: 14px;
+    letter-spacing: 0.5px;
+}
+.lk-banner b {
+    display: block;
+    font-size: 30px;
+    font-style: italic;
+    line-height: 1.05;
+    text-transform: uppercase;
+}
+.lk-buy {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+@media (max-width: 900px), (max-height: 560px) {
+    .lk-panel {
+        padding: 8px 12px 16px;
+    }
+    .lk-page {
+        min-height: 0;
+    }
+    .lk-show {
+        flex-basis: 34%;
+        height: calc(100vh - 90px);
+    }
+    .lk-slot {
+        height: 110px;
+    }
+    .lk-slot.pilot {
+        height: 110px;
+        margin-top: 0;
+    }
+    .lk-banner b {
+        font-size: 18px;
+    }
+    .lk-banner small {
+        font-size: 11px;
+    }
+    .lk-banner {
+        min-width: 0;
+        left: 0;
+    }
+}
+@media (max-width: 600px) {
+    .lk-page {
+        flex-direction: column-reverse;
+    }
+    .lk-show {
+        height: 220px;
+        flex: none;
+    }
 }
 
 .lk-season, .bp-excl {
@@ -2538,13 +2694,6 @@ main .lobby-right .lobby-mode {
     .is-card.daily .is-label b {
         font-size: 13px;
     }
-}
-
-.lk-buy {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 14px;
 }
 
 .lk-buy-btn {
