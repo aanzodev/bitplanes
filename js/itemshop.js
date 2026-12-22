@@ -1,4 +1,4 @@
-// Item Shop: two big Weekly Items (new every Monday) and four Daily Items (new
+// Item Shop: three big Featured Items (new every Monday) and six Daily Items (new
 // every local midnight). Everyone sees the same shop on the same day. Some
 // paints are sold only here. Also redeem codes.
 window.BitItemShop = (function () {
@@ -77,13 +77,15 @@ window.BitItemShop = (function () {
         const wk = weekStart();
         const rw = rng("bitplanes-week-" + dayKey(wk)), rd = rng("bitplanes-day-" + dayKey());
         const big = all.filter(o => o.rarity === "legendary" || o.rarity === "epic");
-        // Weekly: one big pilot and one exclusive paint or plane.
+        // Featured (weekly): one big pilot, one big paint or plane, and one more big item.
         const weekly = pickN(big.filter(o => o.kind === "skin"), 1, rw).concat(pickN(big.filter(o => o.kind !== "skin"), 1, rw));
+        weekly.push(...pickN(big.filter(o => !weekly.includes(o)), 1, rw));
         const left = all.filter(o => !weekly.includes(o));
-        // Daily: one of each kind, plus one more of anything.
+        // Daily: two of each kind where there are enough, then anything to make six.
         const daily = [];
-        for (const k of ["skin", "plane", "paint"]) daily.push(...pickN(left.filter(o => o.kind === k), 1, rd));
-        daily.push(...pickN(left.filter(o => !daily.includes(o)), 1, rd));
+        for (const k of ["skin", "plane", "paint"]) daily.push(...pickN(left.filter(o => o.kind === k), 2, rd));
+        daily.push(...pickN(left.filter(o => !daily.includes(o)), 6 - daily.length, rd));
+        daily.length = Math.min(daily.length, 6);
         return weekly.map(o => Object.assign({}, o, {section: "weekly"})).concat(daily.map(o => Object.assign({}, o, {section: "daily"})));
     }
 
@@ -164,14 +166,41 @@ window.BitItemShop = (function () {
         return `<img class="is-plane" src="${window.bitPlaneImage(o.item.color, true, o.item.skin, "")}" alt="">`;
     }
 
+    // NEW! on items this device has never seen in the shop before.
+    let seen = null, fresh = new Set();
+    function markSeen(list) {
+        if (!seen) {
+            try {
+                seen = new Set(JSON.parse(localStorage.getItem("shopSeen") || "[]"));
+            } catch (e) {
+                seen = new Set();
+            }
+            fresh = new Set(list.filter(o => !seen.has(o.kind + ":" + o.id)).map(o => o.kind + ":" + o.id));
+        }
+        let changed = false;
+        for (const o of list) if (!seen.has(o.kind + ":" + o.id)) (seen.add(o.kind + ":" + o.id)), (changed = true);
+        if (changed) {
+            try {
+                localStorage.setItem("shopSeen", JSON.stringify([...seen]));
+            } catch (e) {}
+        }
+    }
+
+    function ribbon(o) {
+        if (o.kind === "paint" && o.item.finish) return ({chrome: "REFLECTIVE!", anim: "ANIMATED!", both: "REFLECTIVE + ANIMATED!", galaxy: "GALAXY!"})[o.item.finish];
+        if (o.kind === "skin" && o.item.anim) return "ANIMATED!";
+        if (fresh.has(o.kind + ":" + o.id)) return "NEW!";
+        return "";
+    }
+
     function card(o) {
         const have = owns(o), coins = shop().state().coins, look = LOOK[o.rarity] || LOOK.common;
-        const fx = o.kind === "paint" ? (o.item.finish === "chrome" ? "✨" : o.item.finish === "both" ? "✨🌈" : "🌈") : o.item.anim ? "🌈" : "";
-        return `<button type="button" class="is-card ${o.section} ${have ? "have" : ""}" data-buy="${esc(o.id)}" style="--rar: ${look.color}"
-                ${have || coins < o.price ? "aria-disabled=\"true\"" : ""} title="${esc(o.item.desc || o.item.name)}">
-            <span class="is-rarity">${look.name}</span>${fx ? `<span class="is-fx">${fx}</span>` : ""}
+        const rb = ribbon(o);
+        return `<button type="button" class="is-card ${o.section} ${o.rarity} ${have ? "have" : ""}" data-buy="${esc(o.id)}" style="--rar: ${look.color}"
+                ${have || coins < o.price ? "aria-disabled=\"true\"" : ""} title="${esc(o.item.desc || o.item.name)} · ${look.name}">
+            ${rb ? `<span class="is-ribbon">${rb}</span>` : ""}
             <span class="is-art">${art(o)}</span>
-            <span class="is-label"><b>${esc(o.item.name)}</b><small>${o.type}</small></span>
+            <span class="is-label"><b>${esc(o.item.name)}</b><small>${o.type} · ${look.name}</small></span>
             <span class="is-price">${have ? "✓ Owned" : `<i class="coin"></i> ${o.price.toLocaleString()}`}</span>
         </button>`;
     }
@@ -180,20 +209,21 @@ window.BitItemShop = (function () {
         renderSide();
         if (!el || el.hidden) return;
         const list = offers(), coins = shop().state().coins;
+        markSeen(list);
         const typed = el.querySelector(".is-code") ? el.querySelector(".is-code").value : "";
         el.querySelector(".is-body").innerHTML = `
             ${note ? `<p class="is-note">${esc(note)}</p>` : ""}
             <div class="is-sections">
                 <section class="is-section is-weekly">
-                    <div class="is-bar"><span>Weekly Items</span><b class="is-week-time">${weeklyLeft()}</b></div>
+                    <div class="is-bar"><span>Featured Items</span><b class="is-week-time">⏱ ${weeklyLeft().toUpperCase()}</b></div>
                     <div class="is-grid weekly">${list.filter(o => o.section === "weekly").map(card).join("")}</div>
                 </section>
                 <section class="is-section is-daily">
-                    <div class="is-bar"><span>Daily Items</span><b class="is-day-time">${dailyLeft()}</b></div>
+                    <div class="is-bar"><span>Daily Items</span><b>⏱ <span class="is-day-time">${dailyLeft()}</span></b></div>
                     <div class="is-grid daily">${list.filter(o => o.section === "daily").map(card).join("")}</div>
                 </section>
             </div>
-            <p class="is-foot"><b>Note:</b> everything here is looks only. Planes fly the same whether you buy them here or in the hangar.</p>
+            <p class="is-foot">These items are looks only and give no advantage in the air. Planes fly the same whether you buy them here or in the Aircraft Market. Battle Pass rewards are never sold here.</p>
             <div class="is-redeem">
                 <b>🎁 Redeem a code</b>
                 <input type="text" class="is-code" maxlength="20" placeholder="Code" autocomplete="off" spellcheck="false" value="${esc(typed)}">
@@ -225,6 +255,11 @@ window.BitItemShop = (function () {
     function open() {
         note = "";
         el.hidden = false;
+        const nav = document.querySelector(".lobby-nav");
+        const r = nav && nav.getBoundingClientRect();
+        el.style.top = r && r.bottom > 0 ? Math.round(r.bottom + 8) + "px" : "";
+        el.classList.toggle("under-nav", !!(r && r.bottom > 0));
+        document.querySelectorAll(".lobby-nav .nav-tab").forEach(t => t.classList.toggle("active", t.classList.contains("open-itemshop")));
         render();
         clearInterval(clock);
         clock = setInterval(tickClock, 1000);
@@ -232,14 +267,15 @@ window.BitItemShop = (function () {
 
     function close() {
         el.hidden = true;
+        document.querySelectorAll(".lobby-nav .nav-tab").forEach((t, i) => t.classList.toggle("active", i === 0));
         clearInterval(clock);
     }
 
     function init() {
         el = document.createElement("div");
-        el.className = "itemshop panel-backdrop";
+        el.className = "itemshop";
         el.hidden = true;
-        el.innerHTML = `<div class="panel is-panel" role="dialog" aria-label="Item Shop">
+        el.innerHTML = `<div class="is-panel" role="dialog" aria-label="Item Shop">
             <div class="shop-header"><h2>Item Shop</h2>
                 <span class="wallet"><i class="coin"></i> <span class="coin-count">0</span></span>
                 <button type="button" class="close-shop is-close" aria-label="Close">×</button></div>
@@ -270,7 +306,10 @@ window.BitItemShop = (function () {
         });
         document.addEventListener("keydown", ev => ev.key === "Escape" && !el.hidden && close());
         document.addEventListener("click", ev => {
-            if (ev.target.closest && ev.target.closest(".open-itemshop")) open();
+            if (!ev.target.closest) return;
+            if (ev.target.closest(".open-itemshop")) return open();
+            // Another top-row tab closes the shop page.
+            if (!el.hidden && ev.target.closest(".lobby-nav .nav-tab")) close();
         });
         renderSide();
         setInterval(renderSide, 30000);

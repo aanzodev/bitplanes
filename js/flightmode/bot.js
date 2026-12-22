@@ -17,7 +17,24 @@
             const foes = planes.filter(enemyOf);
             if (!foes.length) return null;
             if (plane.lastHitBy && plane.lastHitBy.alive && enemyOf(plane.lastHitBy) && ctx.time - (plane.lastHitAt || 0) < 6 && Math.random() < 0.7) return plane.lastHitBy;
+            // Help a teammate: go after whoever is sitting on a teammate's tail.
+            if (plane.team && Math.random() < 0.35 + 0.5 * skill) {
+                for (const mate of planes) {
+                    if (mate === plane || !mate.alive || mate.team !== plane.team) continue;
+                    const chaser = foes.find(p => {
+                        tmp.copy(mate.pos).sub(p.pos);
+                        const d = tmp.length();
+                        return d < 900 && p.forward.dot(tmp.normalize()) > 0.9;
+                    });
+                    if (chaser && chaser.pos.distanceTo(plane.pos) < 3500) return chaser;
+                }
+            }
             if (enemyOf(player) && Math.random() < ctx.focusPlayer) return player;
+            // Sharper pilots gang up on a target a teammate is already fighting.
+            if (plane.team && Math.random() < skill * 0.4) {
+                const shared = planes.find(p => p !== plane && p.alive && p.team === plane.team && p.pilot && p.pilot.target && enemyOf(p.pilot.target) && p.pilot.target.alive);
+                if (shared) return shared.pilot.target;
+            }
             const f = plane.forward;
             const cost = p => {
                 tmp.copy(p.pos).sub(plane.pos);
@@ -44,7 +61,8 @@
             const {planes, world, combat, time} = ctx;
             const i = plane.input, f = plane.forward;
             i.throttle = 1;
-            i.boost = false;
+            // Fly fast: boost whenever below cruising speed and there is boost left.
+            i.boost = plane.speed < (plane.topSpeed || plane.cornerSpeed * 1.6) * 0.9 && plane.boost > plane.maxBoost * 0.25;
             delete i.throttleDelta;
             bot.wantFire = false;
             bot.flareCd -= dt;
@@ -61,7 +79,7 @@
                 i.roll = Math.max(-1, Math.min(1, plane.right.y * 4));
                 i.pitch = plane.up.y > 0 ? 1 : 0.2;
                 i.yaw = 0;
-                i.boost = plane.speed < plane.cornerSpeed;
+                i.boost = plane.boost > 0;
                 return;
             }
             const incoming = combat.missilesAt(plane);
@@ -95,7 +113,7 @@
                 i.roll = bot.breakDir * (plane.right.y * bot.breakDir > 0.8 ? 0 : 1);
                 i.pitch = 1;
                 i.yaw = bot.breakDir * 0.5;
-                i.throttle = plane.speed > plane.cornerSpeed * 1.2 ? 0.4 : 1;
+                i.boost = plane.boost > 0;
                 return;
             }
             bot.retarget -= dt;
@@ -105,6 +123,27 @@
                 bot.lockT = 0;
             }
             const t = bot.target;
+            // Badly hurt with an enemy close behind: run and dive for speed, flaring as it goes.
+            if (plane.health < plane.maxHealth * 0.3 && skill > 0.45) {
+                const chaser = planes.find(p => {
+                    if (!enemyOf(p)) return false;
+                    tmp.copy(plane.pos).sub(p.pos);
+                    const d = tmp.length();
+                    return d < 900 && p.forward.dot(tmp.normalize()) > 0.85;
+                });
+                if (chaser) {
+                    if (plane.flares > 0 && bot.flareCd <= 0 && Math.random() < dt * 2 * skill) {
+                        ctx.flare(plane);
+                        bot.flareCd = 3;
+                    }
+                    tmp.copy(plane.pos).sub(chaser.pos).setY(0).normalize();
+                    goal.copy(plane.pos).addScaledVector(tmp, 2000).addScaledVector(plane.right, Math.sin(time * 1.3) * 500);
+                    goal.y = Math.max(world.ground(goal.x, goal.z) + 300, plane.pos.y - 250);
+                    steerTo(goal, i);
+                    i.boost = plane.boost > 0;
+                    return;
+                }
+            }
             if (!t) {
                 steerTo(goal.set(Math.sin(time * 0.1) * 3000, Math.max(1400, gNow + 900), Math.cos(time * 0.1) * 3000), i);
                 return;
@@ -130,11 +169,15 @@
             goal.z += Math.sin(bot.wobble * 0.9 + 2) * wob;
             goal.y = Math.max(goal.y, world.ground(goal.x, goal.z) + 150);
             const ahead = steerTo(goal, i);
-            if (dist < 300 && ahead > 0.9) i.throttle = 0.45;
-            if (dist > 1800 && ahead > 0.8 && plane.boost > plane.maxBoost * 0.5) i.boost = true;
+            // Ease off only for a moment, when about to overshoot right behind the target.
+            tmp.copy(t.pos).sub(plane.pos).normalize();
+            const closing = plane.velocity.dot(tmp) - t.velocity.dot(tmp);
+            if (dist < 220 && ahead > 0.9 && closing > 60) (i.throttle = 0.75), (i.boost = false);
+            else if (dist > 700 && ahead > 0.6 && plane.boost > plane.maxBoost * 0.15) i.boost = true;
             let err = Math.acos(Math.min(1, ahead));
             if (err < 0.35 && dist < 1100) {
-                const rate = (0.2 + 0.45 * skill) * dt;
+                // A small aim assist so bots can hit at all; kept low so they turn like real planes.
+                const rate = (0.12 + 0.38 * skill) * dt;
                 tmp.copy(goal).sub(plane.pos).normalize();
                 aimQ.setFromUnitVectors(f.clone(), tmp);
                 const turn = Math.min(1, rate / Math.max(err, 1e-4));
