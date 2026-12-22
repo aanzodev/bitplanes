@@ -284,6 +284,31 @@ async function run() {
         }
     });
 
+    await test("2d", "galaxy paint: the stars stay put on screen while the plane moves", async open => {
+        const p = await open({storage: {shop: {coins: 0, owned: ["classic", "f16"], selected: "f16", upgrades: {}, paint: {f16: "#07031a"}, pattern: {}},
+            battlePass: {v: 2, season: "s1", owned: true, xp: 50000, claimed: ["paint:#07031a"]}}});
+        await p.click(".play-btn");
+        await p.waitForTimeout(1500);
+        const r = await p.evaluate(() => {
+            const sp = BitEngine.player.hasPlane().sprite, c = document.createElement("canvas");
+            c.width = 300;
+            c.height = 100;
+            const g = c.getContext("2d");
+            const at = x => (g.save(), g.translate(x, 50), g.scale(3, 3), sp.drawMiddle(g), g.restore());
+            at(75);
+            at(213);
+            const d = g.getImageData(0, 0, 300, 100).data;
+            let diff = 0, ink = 0;
+            for (let y = 0; y < 100; y++) for (let x = 0; x < 140; x++) {
+                const i = (y * 300 + x) * 4, j = (y * 300 + x + 138) * 4;
+                if (d[i + 3]) ink++;
+                diff += Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]);
+            }
+            return {galaxy: !!sp.galaxy, ink, diff};
+        });
+        check(r.galaxy && r.ink > 500 && r.diff > 2000, JSON.stringify(r));
+    });
+
     await test("2d", "flares: 20 per press over about 1.2 seconds, burning about 4 seconds", async open => {
         const p = await open();
         await p.evaluate(() => (BitMarket.give("f16"), BitMarket.selectPlane("f16")));
@@ -612,7 +637,7 @@ async function run() {
             out.paintBefore = BitMarket.paints.some(x => x.color === paint.id);
             out.paint = BitItemShop.buy(paint.id) && BitMarket.paints.some(x => x.color === paint.id) && BitMarket.colorOf(BitMarket.selected()) === paint.id;
             const svg = atob(window.bitPlaneImage(paint.id, true, "", "").split(",")[1]);
-            out.fx = paint.item.finish === "chrome" ? /cmir/.test(svg) : /<animate/.test(svg);
+            out.fx = paint.item.finish === "chrome" ? /id="c\d+m"/.test(svg) : /<animate/.test(svg);
             const c = BitMarket.state().coins;
             out.code = BitItemShop.redeem("bitplanes").ok && BitMarket.state().coins === c + 1000;
             out.codeAgain = BitItemShop.redeem("BITPLANES").ok;
@@ -644,29 +669,48 @@ async function run() {
         check(await p.evaluate(() => !!document.querySelector(".lk-mlevel")), "no mastery badge in the Locker");
     });
 
-    await test("lobby", "season 2: starts when season 1 ends, keeps season 1 paints, animated pilots and chrome paints", async open => {
+    await test("lobby", "seasons: 100 tiers, a new one every 4 weeks with no preview, old rewards stop, extra XP carries over", async open => {
         const now = await open();
-        const pre = await now.evaluate(() => ({season: BitBattlePass.season.id, next: BitBattlePass.upcoming && BitBattlePass.upcoming.id,
-            sold: BitCustomization.shopList.some(s => s.season === "s2")}));
-        check(pre.season === "s1" && pre.next === "s2" && !pre.sold, "before: " + JSON.stringify(pre));
+        const pre = await now.evaluate(() => {
+            const B = BitBattlePass, S = B.season;
+            return {season: S.id, tiers: B.tiers.length, last: B.tiers[99].paint, galaxy: BitCatalog.special(B.tiers[99].paint).finish,
+                days: Math.round((new Date(S.ends) - new Date(S.starts)) / 864e5), sold: BitCustomization.shopList.some(s => s.season),
+                shopPaints: BitItemShop.pool().some(o => o.kind === "paint" && BitCatalog.seasonPaints.some(x => x.color === o.id))};
+        });
+        check(pre.season === "s1" && pre.tiers === 100 && pre.last === "#07031a" && pre.galaxy === "galaxy" && pre.days === 28 && !pre.sold && !pre.shopPaints, "before: " + JSON.stringify(pre));
         await now.click(".open-battlepass");
-        check(await now.evaluate(() => document.querySelectorAll(".bp-next-item").length === 11), "no Season 2 preview");
-        const p = await open({now: "2027-04-02T12:00:00", storage: {
+        check(await now.evaluate(() => !document.querySelector(".bp-next") && document.querySelectorAll(".bp-card").length === 100), "a preview of the next season is shown");
+
+        // An old 25-tier save rolls into Season 2: earned paints stay, the rest of Season 1 is gone.
+        const p = await open({now: "2027-01-20T12:00:00", storage: {
             battlePass: {season: "s1", owned: true, xp: 20000, claimed: [1, 2, 3, 4, 5, 6, 7], paintsKept: []},
             shop: {coins: 6000, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}}}});
         const r = await p.evaluate(() => {
-            const B = BitBattlePass, out = {season: B.season.id, owned: B.owned(), xp: B.state().xp, keptViolet: B.ownsPaint("#5b2a86"), keptTeal: B.ownsPaint("#0f8b8d")};
+            const B = BitBattlePass, out = {season: B.season.id, title: B.season.title, owned: B.owned(), xp: B.state().xp,
+                keptViolet: B.ownsPaint("#5b2a86"), keptTeal: B.ownsPaint("#0f8b8d"), noGalaxy: !B.ownsPaint("#07031a")};
             B.buy();
-            BitProgress.addXp(17000);
+            BitProgress.addXp(27000);
             out.skin = BitCustomization.state().owned.includes("prism");
-            const prism = BitCustomization.get("prism");
-            out.animated = /<animate/.test(atob(BitCustomization.image(prism).split(",")[1]));
+            out.noTempest = !BitCustomization.state().owned.includes("tempest");
             out.chrome = BitMarket.paints.some(x => x.name === "Mirror Chrome");
-            out.chromeImg = /cmir/.test(atob(window.bitPlaneImage("#c9d1d9", true, "", "").split(",")[1]));
-            out.plainImg = /cmir/.test(atob(window.bitPlaneImage("#ff0000", true, "", "").split(",")[1]));
             return out;
         });
-        check(r.season === "s2" && !r.owned && r.xp === 0 && r.keptViolet && r.keptTeal && r.skin && r.animated && r.chrome && r.chromeImg && !r.plainImg, JSON.stringify(r));
+        check(r.season === "s2" && r.title === "Chrome Rush" && !r.owned && r.xp === 0 && r.keptViolet && r.keptTeal && r.noGalaxy && r.skin && r.noTempest && r.chrome, JSON.stringify(r));
+
+        // Past tier 100, the extra XP moves on to the next season.
+        const c = await open({now: "2027-01-20T12:00:00", storage: {battlePass: {v: 2, season: "s1", owned: true, xp: 53000, claimed: ["paint:#07031a"]}}});
+        const cr = await c.evaluate(() => ({xp: BitBattlePass.state().xp, tier: BitBattlePass.tier(), galaxy: BitBattlePass.ownsPaint("#07031a")}));
+        check(cr.xp === 3000 && cr.tier === 6 && cr.galaxy, "carry over: " + JSON.stringify(cr));
+
+        // Later seasons are generated, with their own paints and pilots.
+        const g = await open({now: "2027-03-20T12:00:00"});
+        const gr = await g.evaluate(() => {
+            const B = BitBattlePass, last = B.tiers[99];
+            return {season: B.season.id, title: B.season.title, tiers: B.tiers.length, last: BitCatalog.special(last.paint) && BitCatalog.special(last.paint).finish,
+                pilot: !!BitCustomization.get("s4p4"), sold: BitCustomization.shopList.some(s => s.id === "s4p4")};
+        });
+        check(gr.season === "s4" && gr.title === "Deep Freeze" && gr.tiers === 100 && gr.last === "both" && gr.pilot && !gr.sold, "generated: " + JSON.stringify(gr));
+        check(!g.errors.length && !p.errors.length, g.errors.concat(p.errors).join(" | "));
     });
 
     await test("lobby", "battle pass: XP fills tiers, unlocking pays out season skins and paints", async open => {
@@ -678,16 +722,67 @@ async function run() {
         check(!before.shopSkins && !before.seasonPaints && !before.buySeason, "season items are for sale: " + JSON.stringify(before));
         await p.evaluate(() => BitProgress.addXp(4200));
         const free = await p.evaluate(() => ({tier: BitBattlePass.tier(), claimed: BitBattlePass.state().claimed.slice()}));
-        check(free.tier === 4 && free.claimed.join() === "1,3", "free tiers: " + JSON.stringify(free));
+        check(free.tier === 8 && free.claimed.join() === "t1,t4,t7", "free tiers: " + JSON.stringify(free));
         await p.click(".open-battlepass");
         await p.click(".bp-buy");
+        await p.evaluate(() => BitProgress.addXp(1500));
         const r = await p.evaluate(() => ({
-            owned: BitBattlePass.owned(), claimed: BitBattlePass.state().claimed.slice().sort((a, b) => a - b),
+            owned: BitBattlePass.owned(), claimed: BitBattlePass.state().claimed.slice(),
             skin: BitCustomization.state().owned.includes("stormchaser"), paint: BitMarket.paints.some(x => x.name === "Storm Violet"),
             unlockAllKeepsOut: (BitCustomization.unlockAll(), BitCustomization.state().owned.includes("thunderbolt")),
         }));
-        check(r.owned && r.claimed.join() === "1,2,3,4" && r.skin && r.paint && !r.unlockAllKeepsOut, JSON.stringify(r));
+        check(r.owned && r.claimed.includes("paint:#5b2a86") && r.claimed.includes("t2") && r.skin && r.paint && !r.unlockAllKeepsOut, JSON.stringify(r));
         check(!p.errors.length, p.errors.join(" | "));
+    });
+
+    await test("lobby", "admin paints: patterned chrome only an admin can hand out, never sold or in a pass", async open => {
+        const p = await open();
+        const r = await p.evaluate(() => {
+            const A = BitCatalog.adminPaints, B = BitBattlePass;
+            BitConsole.run("adminpaint all");
+            const lines = [...document.querySelectorAll(".con-line")].map(l => l.textContent).join(" | ");
+            const svg = atob(bitPlaneImage(A[0].color, true, "jet", "").split(",")[1]);
+            return {n: A.length, allPatterned: A.every(x => x.motif && (x.finish === "chrome" || x.finish === "both")),
+                inShop: BitItemShop.pool().some(o => A.some(x => x.color === o.id)), inPass: B.tiers.some(t => A.some(x => x.color === t.paint)),
+                owned: BitMarket.paints.some(x => x.admin), refused: /Admin only/.test(lines), pattern: /<pattern id="m\d+p"/.test(svg),
+                finish: BitCatalog.finishName(A[0].color)};
+        });
+        check(r.n >= 6 && r.allPatterned && !r.inShop && !r.inPass && !r.owned && r.refused && r.pattern && r.finish === "Reflective · patterned", JSON.stringify(r));
+        // Once handed out (the console does this after the server confirms the admin code), it shows in the Locker.
+        const q = await open({storage: {shop: {coins: 0, owned: ["classic"], selected: "classic", upgrades: {}, paint: {}, pattern: {}, paintsOwned: ["#101418"]}}});
+        await q.click(".lobby-nav .open-locker");
+        await q.click('.lk-tab[data-tab="paint"]');
+        check(await q.evaluate(() => !!document.querySelector('.lk-item[data-id="#101418"] .lk-admin')), "admin paint missing from the Locker");
+    });
+
+    await test("lobby", "hangar: the Locker parks your plane in 3D with its paint, and the picture saves", async open => {
+        const p = await open({storage: {shop: {coins: 0, owned: ["classic", "f16"], selected: "f16", upgrades: {}, paint: {f16: "#1e2228"}, pattern: {}, paintsOwned: ["#1e2228", "#ff3d01"]}}});
+        await p.click(".lobby-nav .open-locker");
+        await p.click('.lk-tab[data-tab="paint"]');
+        await p.waitForFunction(() => BitHangar.state().key, null, {timeout: 60000});
+        const a = await p.evaluate(() => ({key: BitHangar.state().key, canvas: !!document.querySelector(".lk-stage canvas"), label: document.querySelector(".lk-drag").textContent}));
+        await p.click('.lk-item[data-id="#ff3d01"]');
+        await p.waitForFunction(() => BitHangar.state().key.includes("#ff3d01"), null, {timeout: 30000});
+        const shot = await p.evaluate(() => (BitHangar.snapshot() || "").length);
+        check(a.key.includes("f16") && a.key.includes("#1e2228") && a.canvas && /Reflective/.test(a.label) && shot > 5000, JSON.stringify(Object.assign(a, {shot})));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
+    await test("lobby", "level crests: a new one every 20 levels, galaxy banner at 100; invite link panel; new maps", async open => {
+        const p = await open({storage: {progress: {xp: 2e7, seen: 100, rewardedLevel: 100}}});
+        const r = await p.evaluate(() => ({
+            tiers: [1, 19, 20, 39, 40, 60, 80, 99, 100].map(BitBadge.tierOf).join(),
+            banner: document.querySelector(".side-level").classList.contains("galaxy-banner"),
+            crest: !!document.querySelector(".side-crest .lvb.t5 svg"),
+            maps3d: ["dunes", "jungle", "saltflats", "moonbay"].every(id => BitFlightMode.MAPS.some(m => m.id === id)),
+            maps2d: ["dunes", "polar", "tropics", "aurora", "storm"].every(id => BitMaps.list.some(m => m.id === id)),
+            pilots: ["astronaut", "phoenix", "nightshade", "retro", "safari", "sunburst"].every(id => BitCustomization.shopList.some(s => s.id === id)),
+            dupes: BitCustomization.list.length - new Set(BitCustomization.list.map(s => s.id)).size,
+        }));
+        check(r.tiers === "0,0,1,1,2,3,4,4,5" && r.banner && r.crest && r.maps3d && r.maps2d && r.pilots && r.dupes === 0, JSON.stringify(r));
+        await p.click(".open-share");
+        const s = await p.evaluate(() => ({targets: document.querySelectorAll(".share-target").length, url: document.querySelector(".share-url").value}));
+        check(s.targets === 6 && s.url.startsWith("http"), JSON.stringify(s));
     });
 
     await test("lobby", "locker: pick pilot, plane, paint and pattern", async open => {

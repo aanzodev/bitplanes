@@ -399,7 +399,7 @@ window.BitSocial = (function () {
             <h3>Friends <small>${online} online · ${friends.length} total</small></h3>
             ${sorted.length ? sorted.map(f => `
                 <div class="friend-row${f.online ? " on" : ""}"><img src="${skinImg(f.skin)}" alt="">
-                    <div><b>${esc(f.name)}</b> <span class="friend-lv">LV ${f.level || 1}</span><small>${statusText(f)}</small></div>
+                    <div><b>${esc(f.name)}</b> ${window.BitBadge ? window.BitBadge.html(f.level || 1, 24) : ""}<span class="friend-lv">LV ${f.level || 1}</span><small>${statusText(f)}</small></div>
                     ${f.online && f.room && f.room.room && f.room.room !== room ? `<button type="button" class="btn friend-join" data-room="${f.room.room}" data-mode="${f.room.mode}">Join</button>` : ""}
                     ${f.online && room && !(f.room && f.room.room === room) ? `<button type="button" class="pill friend-invite" data-code="${esc(f.code)}">Invite</button>` : ""}
                     <button type="button" class="friend-remove" data-code="${esc(f.code)}" title="Remove friend">×</button>
@@ -416,18 +416,20 @@ window.BitSocial = (function () {
         if (!serverUrl()) return (body.innerHTML = `<p class="social-note">The rankings need the online server.</p>`);
         if (version && version < 5) return (body.innerHTML = `<p class="social-note">${notice}</p>`);
         if (!board.rows) return (body.innerHTML = `<p class="shop-note">${ready ? "Loading…" : "Connecting to the online server… (it can take up to a minute to wake up)"}</p>`);
+        const B = window.BitBadge, badge = (lv, px) => (B ? B.html(lv || 1, px) : "");
+        const galaxy = r => (B && B.banner(r.level) ? " galaxy-banner" : "");
         const val = r => (def.id === "xp" ? `<b>LV ${r.level}</b> <small>${Number(r.value).toLocaleString()} XP</small>` : `<b>${Number(r.value).toLocaleString()}</b>`);
         const top3 = board.rows.slice(0, 3);
-        const podium = top3.length ? `<div class="board-podium">${[top3[1], top3[0], top3[2]].map((r, i) => r ? `<div class="p${r.rank}">
-            <img src="${skinImg(r.skin)}" alt=""><b>${esc(r.name)}</b><small>${def.id === "xp" ? "LV " + r.level : Number(r.value).toLocaleString() + " " + def.unit}</small>
+        const podium = top3.length ? `<div class="board-podium">${[top3[1], top3[0], top3[2]].map((r, i) => r ? `<div class="p${r.rank}${galaxy(r)}">
+            <img src="${skinImg(r.skin)}" alt="">${badge(r.level, 30)}<b>${esc(r.name)}</b><small>${def.id === "xp" ? "LV " + r.level : Number(r.value).toLocaleString() + " " + def.unit}</small>
             <span class="step">${r.rank}</span></div>` : "<div></div>").join("")}</div>` : "";
         body.innerHTML = `
             ${podium}
             ${board.me ? `<p class="board-me">Your rank: <b>${board.me.rank ? "#" + board.me.rank.toLocaleString() : "not ranked yet"}</b> of ${board.total.toLocaleString()} pilots</p>` : ""}
             ${board.rows.length ? `<table class="board-table"><tr><th>#</th><th></th><th>Pilot</th><th>${def.name}</th></tr>
-            ${board.rows.map(r => `<tr class="${r.code === myCode ? "me" : friendCodes.has(r.code) ? "friend" : ""}">
+            ${board.rows.map(r => `<tr class="${r.code === myCode ? "me" : friendCodes.has(r.code) ? "friend" : ""}${galaxy(r)}">
                 <td class="rank rank-${r.rank}">${r.rank}</td><td><img src="${skinImg(r.skin)}" alt=""></td>
-                <td>${esc(r.name)}${r.code === myCode ? " <em>(you)</em>" : friendCodes.has(r.code) ? " <em>friend</em>" : ""}</td><td>${val(r)}</td></tr>`).join("")}
+                <td>${badge(r.level, 26)} ${esc(r.name)}${r.code === myCode ? " <em>(you)</em>" : friendCodes.has(r.code) ? " <em>friend</em>" : ""}</td><td>${val(r)}</td></tr>`).join("")}
             </table>` : `<p class="shop-note">Nobody on this board yet. Be the first!</p>`}`;
     }
 
@@ -578,6 +580,22 @@ window.BitSocial = (function () {
         setTimeout(connect, 1500);
 
         const q = new URLSearchParams(location.search), room = (q.get("join") || "").toUpperCase();
+        // An invite link (?friend=CODE): send that pilot a friend request once we're online.
+        const invited = (q.get("friend") || "").toUpperCase();
+        if (/^[A-Z0-9]{6}$/.test(invited)) {
+            q.delete("friend");
+            history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : ""));
+            let tries = 0;
+            const t = setInterval(() => {
+                if (++tries > 90) return clearInterval(t);
+                if (!ready || !myCode) return;
+                clearInterval(t);
+                if (invited !== myCode && !friends.some(f => f.code === invited)) {
+                    send({op: "fadd", code: invited});
+                    say("Friend request sent to " + invited + ".");
+                }
+            }, 1000);
+        }
         if (/^[A-Z0-9]{5}$/.test(room)) {
             q.delete("join");
             const mode = q.get("jm");

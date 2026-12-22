@@ -38,7 +38,7 @@
             const current = (st.paint && st.paint[p.id]) || null;
             return m.paints.map(x => ({
                 id: x.color || "", name: x.name, on: (x.color || null) === current, img: planeImg(p, x.color || null), wide: true, season: x.season || "",
-                sub: (x.season ? `Season ${x.season.slice(1)}` : x.price ? "Item Shop" : "") + (x.finish ? `${x.season || x.price ? " · " : ""}${x.finish === "chrome" ? "reflective" : "animated"}` : "") || (x.mastery ? `Mastery ${x.mastery}` : x.color ? "Paint" : "Factory"), color: x.season ? "#18c8ff" : x.color || p.color, swatch: x.color || p.color, masteryPaint: !!x.mastery,
+                sub: (x.season ? `Season ${x.season.slice(1)}` : x.price ? "Item Shop" : "") + (x.admin ? "Admin exclusive" : "") + (x.finish ? `${x.season || x.price || x.admin ? " · " : ""}${({chrome: "reflective", anim: "animated", both: "reflective + animated", galaxy: "galaxy"})[x.finish]}` : "") || (x.mastery ? `Mastery ${x.mastery}` : x.color ? "Paint" : "Factory"), color: x.season ? "#18c8ff" : x.color || p.color, swatch: x.color || p.color, masteryPaint: !!x.mastery, admin: !!x.admin,
             }));
         }
         const pat = m.patternOf(p);
@@ -59,8 +59,17 @@
         if (!el || el.hidden) return;
         const m = shop(), S = skins(), p = m.selected(), skin = S.selected();
         const list = items();
+        setTimeout(() => {
+            const stage = el.querySelector(".lk-stage");
+            if (stage) window.BitHangar.mount(stage, {shape: p.skin || "", color: m.colorOf(p) || p.color, id: p.id, pattern: m.patternOf(p) || ""})
+                .then(ok => ok || stage.closest(".lk-preview").classList.remove("lk-hangar"));
+        });
+        const hangar = tab !== "pilot" && window.BitHangar;
+        const fin = window.BitCatalog.finishName ? window.BitCatalog.finishName(m.colorOf(p)) : "";
         el.querySelector(".lk-body").innerHTML = `
-            <div class="lk-preview">
+            <div class="lk-preview ${hangar ? "lk-hangar" : ""}">
+                ${hangar ? `<div class="lk-stage"></div><span class="lk-drag">Drag to turn${fin ? ` · ${esc(fin)} paint` : ""}</span>
+                    <button type="button" class="lk-photo" title="Save a picture of your plane">📸</button>` : ""}
                 <img class="lk-hero" src="${S.image(skin)}" alt="${esc(skin.name)}">
                 <img class="lk-plane" src="${planeImg(p)}" alt="${esc(p.name)}">
                 <div class="lk-loadout">
@@ -78,7 +87,7 @@
                 </div>
                 <div class="lk-grid ${list[0] && list[0].wide ? "wide" : ""}">${list.map(it => `
                     <button type="button" class="lk-item ${it.on ? "on" : ""}" data-id="${esc(it.id)}" style="--rar: ${it.color}" title="${esc(it.name)}">
-                        ${it.season ? `<span class="lk-season">${it.season.toUpperCase()}</span>` : ""}${it.masteryPaint ? `<span class="lk-season lk-mastery">★</span>` : ""}
+                        ${it.season ? `<span class="lk-season">${it.season.toUpperCase()}</span>` : ""}${it.masteryPaint ? `<span class="lk-season lk-mastery">★</span>` : ""}${it.admin ? `<span class="lk-season lk-admin">ADMIN</span>` : ""}
                         ${it.mastery ? `<span class="lk-mlevel" title="Mastery ${it.mastery.level}: ${it.mastery.max ? "max" : it.mastery.next + " points to the next level"}">★${it.mastery.level}<i style="width: ${Math.round(it.mastery.frac * 100)}%"></i></span>` : ""}
                         ${it.swatch ? `<span class="lk-swatch" style="background: ${it.swatch}"></span>` : ""}
                         <span class="lk-art"><img src="${it.img}" alt=""></span>
@@ -106,6 +115,7 @@
             const t = ev.target;
             if (t === el || t.closest(".lk-close")) return (el.hidden = true);
             if (t.closest(".lk-buy-btn")) el.hidden = true;
+            if (t.closest(".lk-photo") && window.BitShare) return window.BitShare.savePicture(window.BitHangar.snapshot(), "bitplanes-" + shop().selected().id);
             const tb = t.closest(".lk-tab");
             if (tb) {
                 tab = tb.dataset.tab;

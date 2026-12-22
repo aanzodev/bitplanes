@@ -13,7 +13,7 @@
             localStorage.setItem(LAST, map.id);
         } catch (e) {}
         const skies = Object.keys(D.SKIES);
-        return {map: map.id, sky: skies[Math.floor(Math.random() * skies.length)], mode: "team", size: 6, difficulty: "normal"};
+        return {map: map.id, sky: map.fixedSky ? map.sky : skies[Math.floor(Math.random() * skies.length)], mode: "team", size: 6, difficulty: "normal"};
     }
     D.pickSetup = pickSetup;
 

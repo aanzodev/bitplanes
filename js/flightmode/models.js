@@ -14,6 +14,40 @@
             return mix(mix(mix(pHash(i), pHash(i + vec3(1, 0, 0)), u.x), mix(pHash(i + vec3(0, 1, 0)), pHash(i + vec3(1, 1, 0)), u.x), u.y),
                        mix(mix(pHash(i + vec3(0, 0, 1)), pHash(i + vec3(1, 0, 1)), u.x), mix(pHash(i + vec3(0, 1, 1)), pHash(i + vec3(1, 1, 1)), u.x), u.y), u.z);
         }
+        float pMotif(float id, vec3 p) {
+            vec2 q = vec2(p.z, p.x + p.y * 0.5) * 1.6;
+            if (id < 4.5) {
+                vec2 c = floor(q), f = fract(q);
+                float h = pHash(vec3(c, 3.0));
+                float a = 1.0 - smoothstep(0.03, 0.07, abs((h < 0.5 ? f.y : f.x) - 0.5));
+                float dot = 1.0 - smoothstep(0.08, 0.13, length(f - 0.5));
+                return max(a * step(0.25, h), dot * step(0.6, h));
+            } else if (id < 5.5) {
+                vec2 r = vec2(1.0, 1.732), hq = q * 0.9;
+                vec2 a = mod(hq, r) - r * 0.5, b = mod(hq - r * 0.5, r) - r * 0.5;
+                vec2 g = dot(a, a) < dot(b, b) ? a : b;
+                vec2 ag = abs(g);
+                float d = 0.5 - max(dot(ag, normalize(vec2(1.0, 1.732))), ag.x);
+                return 1.0 - smoothstep(0.02, 0.06, d);
+            } else if (id < 6.5) {
+                vec2 s = q * vec2(1.0, 1.4);
+                s.x += mod(floor(s.y), 2.0) * 0.5;
+                vec2 f = fract(s) - vec2(0.5, 0.0);
+                return 1.0 - smoothstep(0.03, 0.08, abs(length(f) - 0.5));
+            } else if (id < 7.5) {
+                float w = sin(q.y * 5.0 + sin(q.x * 1.3) * 2.2 + pNoise(p * 0.7) * 3.0);
+                return smoothstep(0.75, 0.95, w);
+            }
+            vec2 c = floor(q * 0.7), f = fract(q * 0.7);
+            float d1 = 9.0, d2 = 9.0;
+            for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+                vec2 o = vec2(float(i), float(j));
+                vec2 pt = o + vec2(pHash(vec3(c + o, 1.0)), pHash(vec3(c + o, 2.0)));
+                float d = length(pt - f);
+                if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+            }
+            return 1.0 - smoothstep(0.02, 0.06, d2 - d1);
+        }
         float pLine(float v, float period) {
             float d = abs(fract(v / period + 0.5) - 0.5) * period;
             float w = max(0.018, fwidth(v) * 1.2);
@@ -26,19 +60,24 @@
         const sp = window.BitCatalog && window.BitCatalog.special ? window.BitCatalog.special(typeof color === "string" ? color : "#" + new T.Color(color).getHexString(T.LinearSRGBColorSpace || "")) : null;
         if (sp && sp.finish === "chrome") opts = Object.assign({}, opts, {rough: 0.07, metal: 1});
         if (sp && sp.finish === "anim") opts = Object.assign({}, opts, {rough: 0.3, metal: 0.4, anim: sp});
+        if (sp && sp.finish === "both") opts = Object.assign({}, opts, {rough: 0.12, metal: 0.85, anim: sp});
+        if (sp && sp.motif) opts = Object.assign({}, opts, {pattern: "motif-" + sp.motif, motifColor: sp.motifColor});
+        if (sp && sp.finish === "galaxy") return galaxy(color);
         const key = [color, opts.pattern || "", opts.rough || 0, opts.metal || 0, D.pbr ? 1 : 0].join("|");
         if (matCache.has(key)) return matCache.get(key);
         let m;
-        if (!D.pbr && opts.metal === 1) {
+        const pid = {camo: 1, tiger: 2, checkers: 3, "motif-circuit": 4, "motif-hex": 5, "motif-scales": 6, "motif-damascus": 7, "motif-shards": 8}[opts.pattern] || 0;
+        if (!D.pbr && opts.metal >= 0.85) {
             // Low and medium quality: no reflections, so chrome gets a bright mirror-like highlight instead.
             m = new T.MeshPhongMaterial({color, specular: 0xffffff, shininess: 140, emissive: new T.Color(color).multiplyScalar(0.18)});
         } else if (!D.pbr) {
             m = new T.MeshLambertMaterial({color, flatShading: false});
         } else {
             m = new T.MeshStandardMaterial({color, roughness: opts.rough || 0.55, metalness: opts.metal || 0.25});
+        }
+        if (D.pbr || pid >= 4) {
             const base = new T.Color(color);
-            const pid = {camo: 1, tiger: 2, checkers: 3}[opts.pattern] || 0;
-            const c2 = pid === 2 ? new T.Color(0x151515) : pid === 3 ? new T.Color(0xf2f2f2) : base.clone().multiplyScalar(0.62).lerp(new T.Color(0x3d4a2a), 0.35);
+            const c2 = pid >= 4 ? new T.Color(opts.motifColor || 0xffffff) : pid === 2 ? new T.Color(0x151515) : pid === 3 ? new T.Color(0xf2f2f2) : base.clone().multiplyScalar(0.62).lerp(new T.Color(0x3d4a2a), 0.35);
             const c3 = base.clone().multiplyScalar(0.82).lerp(new T.Color(0x6b5a3a), 0.25);
             m.onBeforeCompile = sh => {
                 sh.uniforms.pattern = {value: pid};
@@ -56,21 +95,66 @@
                         } else if (pattern > 1.5 && pattern < 2.5) {
                             float s = sin(vObj.z * 2.2 + pNoise(vObj * 0.8) * 3.0 + vObj.x * 0.6);
                             if (s > 0.72) diffuseColor.rgb = color2;
-                        } else if (pattern > 2.5) {
+                        } else if (pattern > 2.5 && pattern < 3.5) {
                             if (mod(floor(vObj.x * 0.8) + floor(vObj.z * 0.8) + floor(vObj.y * 0.8), 2.0) > 0.5) diffuseColor.rgb = color2;
                         }
+                        float motif = pattern > 3.5 ? pMotif(pattern, vObj) : 0.0;
+                        diffuseColor.rgb = mix(diffuseColor.rgb, color2, motif * 0.9);
                         float pl = max(pLine(vObj.z, 1.45), pLine(vObj.x + vObj.y * 0.4, 1.9) * 0.8);
                         diffuseColor.rgb *= 1.0 - pl * 0.1;
                         diffuseColor.rgb *= 0.965 + 0.06 * pNoise(vObj * 1.3);`)
                     .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-                        roughnessFactor = clamp(roughnessFactor + (pNoise(vObj * 3.1) - 0.5) * 0.22, 0.05, 1.0);`);
+                        roughnessFactor = clamp(roughnessFactor + (pNoise(vObj * 3.1) - 0.5) * 0.22, 0.05, 1.0);`)
+                    .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+                        totalEmissiveRadiance += color2 * motif * 0.55;`);
             };
-            m.customProgramCacheKey = () => "paint";
+            m.customProgramCacheKey = () => "paint" + m.type;
         }
         if (opts.anim) {
             if (m.emissive) m.emissive = new T.Color(0x000000);
             D.animPaints.push({m, cols: opts.anim.colors.map(c => new T.Color(c)), speed: opts.anim.speed || 1});
         }
+        matCache.set(key, m);
+        return m;
+    }
+
+    // Galaxy paint: the plane shows the night sky behind it. Stars are looked up by view direction,
+    // so they stay fixed in space and slide across the body as the plane turns or the camera moves.
+    function galaxy(color) {
+        const key = "galaxy|" + (D.pbr ? 1 : 0);
+        if (matCache.has(key)) return matCache.get(key);
+        const m = D.pbr ? new T.MeshStandardMaterial({color: 0x07031a, roughness: 0.25, metalness: 0.6}) : new T.MeshPhongMaterial({color: 0x07031a, specular: 0x6a5aa0, shininess: 80});
+        m.onBeforeCompile = sh => {
+            sh.vertexShader = sh.vertexShader
+                .replace("#include <common>", "#include <common>\nvarying vec3 vGWorld;")
+                .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+            sh.fragmentShader = sh.fragmentShader
+                .replace("#include <common>", `#include <common>
+                    varying vec3 vGWorld;
+                    float gHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+                    float gNoise(vec3 p) {
+                        vec3 i = floor(p), f = fract(p); vec3 u = f * f * (3.0 - 2.0 * f);
+                        return mix(mix(mix(gHash(i), gHash(i + vec3(1, 0, 0)), u.x), mix(gHash(i + vec3(0, 1, 0)), gHash(i + vec3(1, 1, 0)), u.x), u.y),
+                                   mix(mix(gHash(i + vec3(0, 0, 1)), gHash(i + vec3(1, 0, 1)), u.x), mix(gHash(i + vec3(0, 1, 1)), gHash(i + vec3(1, 1, 1)), u.x), u.y), u.z);
+                    }
+                    float gStars(vec3 d, float scale, float thresh) {
+                        vec3 p = d * scale, c = floor(p), f = fract(p) - 0.5;
+                        float h = gHash(c);
+                        vec3 off = vec3(gHash(c + 1.7), gHash(c + 3.1), gHash(c + 5.3)) - 0.5;
+                        float r = length(f - off * 0.6);
+                        return step(thresh, h) * (1.0 - smoothstep(0.05, 0.26, r)) * (0.7 + 0.6 * gHash(c + 9.0));
+                    }`)
+                .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+                    vec3 gd = normalize(vGWorld - cameraPosition);
+                    float neb1 = gNoise(gd * 3.0) * gNoise(gd * 6.0 + 4.0);
+                    float neb2 = gNoise(gd * 2.5 + 11.0);
+                    float band = exp(-pow(dot(gd, normalize(vec3(0.3, 0.8, 0.5))) * 3.2, 2.0));
+                    vec3 sky = (vec3(0.42, 0.1, 0.55) * smoothstep(0.3, 0.7, neb1) + vec3(0.08, 0.35, 0.7) * smoothstep(0.6, 0.9, neb2) * 0.6) * band * 0.8;
+                    float st = gStars(gd, 60.0, 0.93) * 1.5 + gStars(gd, 130.0, 0.82) + gStars(gd, 260.0, 0.72) * 0.7;
+                    totalEmissiveRadiance += sky + vec3(st);`);
+        };
+        m.customProgramCacheKey = () => "galaxy" + m.type;
+        m.userData.galaxy = true;
         matCache.set(key, m);
         return m;
     }
@@ -84,6 +168,12 @@
             if (a.m.emissive) a.m.emissive.copy(a.m.color).multiplyScalar(0.25);
         }
     };
+
+    // The darker trim color. Special paints (chrome, animated, galaxy) keep their finish on the trim too.
+    function darkOf(color, rough, metal) {
+        const sp = window.BitCatalog && window.BitCatalog.special && typeof color === "string" ? window.BitCatalog.special(color) : null;
+        return sp ? paint(color, {rough, metal}) : plain(new T.Color(color).multiplyScalar(0.55).getHex(), rough, metal);
+    }
 
     function plain(color, rough = 0.5, metal = 0.3) {
         const key = "plain|" + color + "|" + rough + "|" + metal + "|" + (D.pbr ? 1 : 0);
@@ -523,7 +613,7 @@
 
     function buildJet(def, color, opts, out) {
         const g = out.group, body = paint(color, {pattern: opts.pattern, rough: 0.45, metal: 0.35});
-        const dark = plain(new T.Color(color).multiplyScalar(0.55).getHex(), 0.5, 0.4), black = plain(0x1b1b1b, 0.6, 0.3);
+        const dark = darkOf(color, 0.5, 0.4), black = plain(0x1b1b1b, 0.6, 0.3);
         const L0 = def.nose, L1 = def.tail, w = def.w, n = def.chine;
         const st = [
             {z: L0, w: 0.02, h: 0.02, y: -0.1, n: 2},
@@ -822,7 +912,7 @@
 
     function buildProp(def, color, opts, out) {
         const g = out.group, body = paint(color, {pattern: opts.pattern, rough: 0.6, metal: 0.15});
-        const dark = plain(new T.Color(color).multiplyScalar(0.55).getHex(), 0.6, 0.3), black = plain(0x1b1b1b, 0.7, 0.3), metal = plain(0x55524c, 0.4, 0.8);
+        const dark = darkOf(color, 0.6, 0.3), black = plain(0x1b1b1b, 0.7, 0.3), metal = plain(0x55524c, 0.4, 0.8);
         const f = def.fat || 1, L = def.len, nose = -L * 0.5, tail = L * 0.5, radial = def.eng === "radial";
         if (def.eng !== "twin") {
             g.add(mesh(loft([
@@ -943,7 +1033,7 @@
         const def = BIPLANES[planeId] || BIPLANES.classic;
         const g = out.group;
         const fabric = paint(color, {pattern: opts.pattern, rough: def.smooth ? 0.45 : 0.85, metal: def.smooth ? 0.35 : 0});
-        const dark = plain(new T.Color(color).multiplyScalar(0.55).getHex(), 0.8, 0.1), metal = plain(0x4a4844, 0.45, 0.7);
+        const dark = darkOf(color, 0.8, 0.1), metal = plain(0x4a4844, 0.45, 0.7);
         const wood = plain(0x6b4a2e, 0.7, 0), black = plain(0x1b1b1b, 0.7, 0.3);
         const L = def.len, nose = -L * 0.48, tail = L * 0.52, fw = def.fw, twin = def.eng === "twin";
         const boxy = def.smooth ? 2.4 : 3.6;
@@ -1159,5 +1249,6 @@
         for (const m of matCache.values()) m.dispose();
         matCache.clear();
         D.animPaints.length = 0;
+        D.modelGen = (D.modelGen || 0) + 1;
     };
 })();

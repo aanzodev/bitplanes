@@ -1,0 +1,13 @@
+{
+    "name": "BitPlanes",
+    "short_name": "BitPlanes",
+    "description": "Plane dogfights in your browser, in 2D and 3D.",
+    "start_url": "./",
+    "display": "fullscreen",
+    "orientation": "landscape",
+    "background_color": "#142450",
+    "theme_color": "#142450",
+    "icons": [
+        {"src": "assets/icons/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+    ]
+}
