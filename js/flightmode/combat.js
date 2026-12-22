@@ -132,7 +132,7 @@
             bullets.push({
                 pos: muzzle, prev: muzzle.clone(), owner: plane, life: 1.7, tracer: (plane.tracerN = ((plane.tracerN || 0) + 1) % 2) === 0,
                 vel: dir.multiplyScalar(speed).addScaledVector(plane.forward, plane.speed),
-                dmg: plane.heavyGun ? 5 : 3.5,
+                dmg: (plane.heavyGun ? 5 : 3.5) * (1 + 0.08 * ((plane.stats && plane.stats.rounds) || 0)),
             });
             glow.add(muzzle, {color: 0xffe0a0, to: 0xff7a20, size: 5, grow: 2, life: 0.05});
             return true;
@@ -216,10 +216,10 @@
             const side = (plane.missileSide = -(plane.missileSide || 1));
             m.position.copy(plane.pos).addScaledVector(plane.up, -1.5).addScaledVector(plane.right, side * 3);
             scene.add(m);
-            const smart = plane.smartMissiles;
+            const smart = plane.smartMissiles, st = plane.stats || {};
             missiles.push({
-                mesh: m, owner: plane, target: target || null, life: 9, burn: 4.5, smokeT: 0,
-                vel: plane.forward.clone().multiplyScalar(plane.speed + 30), turn: smart ? 3.2 : 2.4, max: smart ? 720 : 620, armed: 0.25,
+                mesh: m, owner: plane, target: target || null, life: 9, burn: 4.5, smokeT: 0, smart, dmg: 55 * (1 + 0.1 * (st.warhead || 0)),
+                vel: plane.forward.clone().multiplyScalar(plane.speed + 30), turn: (smart ? 3.2 : 2.4) * (1 + 0.1 * (st.guidance || 0)), max: smart ? 720 : 620, armed: 0.25,
             });
             for (let k = 0; k < 6; k++) smoke.add(m.position, {color: 0xdddddd, size: 3, grow: 14, life: 1.5, vx: rnd(10), vy: rnd(10), vz: rnd(10), alpha: 0.7});
         }
@@ -233,7 +233,7 @@
             let fooled = 0;
             for (const m of missiles) {
                 if (m.target !== plane) continue;
-                if (Math.random() < chance) {
+                if (Math.random() < chance * (m.smart ? 0.55 : 1)) {
                     m.target = flares[flares.length - 1 - (Math.random() * 4 | 0)];
                     m.fooledFrom = plane;
                     fooled++;
@@ -294,7 +294,7 @@
                 let boom = m.life <= 0 || mp.y < world.ground(mp.x, mp.z);
                 if (alive && t.radius && m.armed <= 0 && t.pos.distanceTo(mp) < 14) {
                     boom = true;
-                    events.hit(m.owner, t, 55, "missile", mp);
+                    events.hit(m.owner, t, m.dmg || 55, "missile", mp);
                 }
                 if (alive && !t.radius && t.pos.distanceTo(mp) < 10) {
                     boom = true;
@@ -302,7 +302,7 @@
                 }
                 if (!boom && m.armed <= 0 && (!t || t.radius)) {
                     for (const p of planes) if (p.alive && p !== m.owner && !(p.team && p.team === m.owner.team) && p.pos.distanceTo(mp) < p.radius * p.scale + 3) {
-                        events.hit(m.owner, p, 55, "missile", mp);
+                        events.hit(m.owner, p, m.dmg || 55, "missile", mp);
                         boom = true;
                         break;
                     }

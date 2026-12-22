@@ -22,7 +22,9 @@
         varying vec2 vUv;
         ${SAFE}
         void main() {
-            vec3 c = safe(texture2D(tex, vUv).rgb);
+            // Cap each pixel before it glows: a tiny sun glint on a far plane's canopy
+            // can be 60x white, and the blur would spread it into a white blob.
+            vec3 c = min(safe(texture2D(tex, vUv).rgb), vec3(3.0));
             float l = max(c.r, max(c.g, c.b));
             float k = clamp((l - threshold) / (threshold * 0.6 + 1e-4), 0.0, 1.0);
             gl_FragColor = vec4(c * k * k, 1.0);

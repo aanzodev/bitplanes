@@ -1027,6 +1027,41 @@ async function run() {
         check(!p.errors.length, p.errors.join(" | "));
     });
 
+    await test("flightmode", "F-35 smart missiles and the new 3D upgrades change real flying", async open => {
+        const ups = {rounds: 3, warhead: 3, guidance: 3, decoys: 3, gsuit: 3, extinguisher: 3};
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"},
+            shop: {coins: 0, owned: ["classic", "f35"], selected: "f35", upgrades: ups, paint: {}, pattern: {}}}});
+        await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "team", size: 4, difficulty: "normal"}));
+        await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const g = BitFlightMode.state(), pl = g.player, foe = g.planes.find(e => e.team !== pl.team);
+            g.paused = true;
+            const C = g.combat, M = C.missiles();
+            C.launch(pl, foe);
+            const mine = M[M.length - 1];
+            const bot = g.planes.find(e => e !== pl && e.team === pl.team);
+            C.launch(bot, foe);
+            const plain = M[M.length - 1];
+            // How often flares fool a smart missile vs a plain one (chance 1 = always for plain).
+            let smartFooled = 0;
+            for (let i = 0; i < 300; i++) {
+                mine.target = foe;
+                if (C.dropFlares(foe, 1)) smartFooled++;
+            }
+            const names = BitCatalog.upgrades.map(u => u.id);
+            return {f35: !!BitCatalog.planes.find(x => x.id === "f35").smartMissiles, smart: pl.smartMissiles && mine.smart,
+                turn: +(mine.turn / plain.turn).toFixed(2), dmg: mine.dmg, plainDmg: plain.dmg, smartFooled,
+                stats: ["rounds", "warhead", "guidance", "decoys", "gsuit", "extinguisher"].every(k => pl.stats[k] === 3),
+                listed: ["rounds", "warhead", "guidance", "decoys", "gsuit", "extinguisher"].every(k => names.includes(k)),
+                buyable: BitCatalog.upgrades.filter(u => names.includes(u.id) && u.df).length};
+        });
+        // F-35 smart (3.2) + guidance 3 (+30%) vs a plain bot missile (2.4).
+        check(r.f35 && r.smart && r.turn > 1.6 && Math.abs(r.dmg - 71.5) < 0.01 && r.plainDmg === 55, JSON.stringify(r));
+        check(r.smartFooled > 100 && r.smartFooled < 230, "flares fooled the smart missile " + r.smartFooled + "/300");
+        check(r.stats && r.listed, JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
     await test("flightmode", "admin aimbot points the guns at where the enemy ahead will be", async open => {
         const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
         await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "ffa", size: 2, difficulty: "normal"}));
