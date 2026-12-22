@@ -129,11 +129,11 @@ async function run() {
             if (sel.startsWith(".lk-buy")) await p.click(".nav-tab.open-locker");
             await p.click(sel);
             await p.waitForTimeout(150);
-            const shown = await p.evaluate(() => [...document.querySelectorAll(".panel-backdrop, .shop")].some(e => !e.hidden));
+            const shown = await p.evaluate(() => [...document.querySelectorAll(".panel-backdrop, .shop, .itemshop")].some(e => !e.hidden));
             check(shown, sel + " didn't open a panel");
             await p.keyboard.press("Escape");
             await p.waitForTimeout(100);
-            await p.evaluate(() => document.querySelectorAll(".panel-backdrop, .shop").forEach(e => (e.hidden = true)));
+            await p.evaluate(() => document.querySelectorAll(".panel-backdrop, .shop, .itemshop").forEach(e => (e.hidden = true)));
         }
     });
 
@@ -693,7 +693,7 @@ async function run() {
             const out = {weekly: weekly.length, daily: daily.length, same: offers.map(x => x.id).join() === again.map(x => x.id).join(),
                 kinds: [...new Set(daily.map(x => x.kind))].sort().join(), big: weekly.every(x => x.rarity === "legendary" || x.rarity === "epic"),
                 cards: document.querySelectorAll(".is-weekly .is-card").length + "+" + document.querySelectorAll(".is-daily .is-card").length,
-                clock: /^\d\d:\d\d:\d\d$/.test(document.querySelector(".is-day-time").textContent), days: /Days?$/.test(document.querySelector(".is-week-time").textContent)};
+                clock: /^\d\d:\d\d:\d\d$/.test(document.querySelector(".is-day-time").textContent), days: /DAYS?$/i.test(document.querySelector(".is-week-time").textContent)};
             const o = daily.find(x => x.kind === "plane"), coins = BitMarket.state().coins;
             document.querySelector(`.is-card[data-buy="${o.id}"]`).click();
             out.owned = BitMarket.state().owned.includes(o.id);
@@ -712,7 +712,7 @@ async function run() {
             out.bad = BitItemShop.redeem("NOPE").ok;
             return out;
         });
-        check(r.weekly === 2 && r.daily === 4 && r.same && r.kinds === "paint,plane,skin" && r.big && r.cards === "2+4" && r.clock && r.days && r.owned && r.paid && !r.twice
+        check(r.weekly === 3 && r.daily === 6 && r.same && r.kinds === "paint,plane,skin" && r.big && r.cards === "3+6" && r.clock && r.days && r.owned && r.paid && !r.twice
             && r.skin && !r.paintBefore && r.paint && r.fx && r.code && !r.codeAgain && !r.bad, JSON.stringify(r));
         const ids = async now => (await open({now})).evaluate(() => BitItemShop.offers().map(x => x.section + ":" + x.id));
         const [wed, thu, nextWed] = [await ids("2027-01-13T12:00:00"), await ids("2027-01-14T12:00:00"), await ids("2027-01-20T12:00:00")];
