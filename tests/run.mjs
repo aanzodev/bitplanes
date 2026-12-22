@@ -1004,6 +1004,20 @@ async function run() {
         for (const [k, v] of Object.entries(r)) check(v, k + " failed: " + JSON.stringify(r));
     });
 
+    await test("flightmode", "bots never wear Battle Pass (season) pilots", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        const worn = [];
+        for (let i = 0; i < 2; i++) {
+            await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "team", size: 8, difficulty: "normal"}));
+            await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+            worn.push(...await p.evaluate(() => BitFlightMode.state().others.map(e => e.skin ? e.skin.id : "")));
+            await p.evaluate(() => BitFlightMode.stop && BitFlightMode.stop());
+        }
+        const bad = await p.evaluate(ids => ids.filter(id => { const s = BitCustomization.get(id); return !s || s.season || /season|pass/.test(s.rarity); }), worn);
+        check(worn.length >= 20 && !bad.length, `${worn.length} bots, season pilots: ${bad.join(",")}`);
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
     await test("flightmode", "admin aimbot points the guns at where the enemy ahead will be", async open => {
         const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
         await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "ffa", size: 2, difficulty: "normal"}));

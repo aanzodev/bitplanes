@@ -266,7 +266,8 @@
         const pool = shop.planes.filter(p => !p.exclusive);
         const names = CALLSIGNS.slice().sort(() => Math.random() - 0.5);
         const [lo, hi] = SKILL[setup.difficulty] || SKILL.normal;
-        const skins = window.BitCustomization ? (window.BitCustomization.shopList || window.BitCustomization.list) : [];
+        // Bots wear shop pilots only: never Battle Pass (season) or admin suits.
+        const skins = window.BitCustomization ? window.BitCustomization.list.filter(s => !s.season && !s.admin && !/season|pass/.test(s.rarity || "")) : [];
         const others = [];
         let botN = 0;
         const makeBot = (team, skill) => {
