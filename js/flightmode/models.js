@@ -1003,20 +1003,20 @@
 
 
     const PROPS = {
-        spitfire: {len: 9.1, eng: "inline", wing: "ellipse", span: 5.6, blades: 4, chord: 2.4},
-        hurricane: {len: 9.6, eng: "inline", wing: "tapered", span: 6.0, blades: 3, chord: 2.6, hump: true},
-        bf109: {len: 8.9, eng: "inline", wing: "square", span: 4.9, blades: 3, chord: 2.0},
-        mustang: {len: 9.8, eng: "inline", wing: "square", span: 5.6, blades: 4, chord: 2.5, bubble: true, scoop: true},
-        yak3: {len: 8.5, eng: "inline", wing: "tapered", span: 4.6, blades: 3, chord: 2.0, bubble: true},
+        spitfire: {rad: "wings", len: 9.1, eng: "inline", wing: "ellipse", span: 5.6, blades: 4, chord: 2.4},
+        hurricane: {rad: "belly", len: 9.6, eng: "inline", wing: "tapered", span: 6.0, blades: 3, chord: 2.6, hump: true},
+        bf109: {rad: "wings", struts: true, framed: true, squareFin: true, len: 8.9, eng: "inline", wing: "square", span: 4.9, blades: 3, chord: 2.0},
+        mustang: {rad: "aft", len: 9.8, eng: "inline", wing: "square", span: 5.6, blades: 4, chord: 2.5, bubble: true, scoop: true},
+        yak3: {rad: "belly", len: 8.5, eng: "inline", wing: "tapered", span: 4.6, blades: 3, chord: 2.0, bubble: true},
         p38: {len: 11.5, eng: "twin", wing: "tapered", span: 7.8, blades: 3, chord: 2.4},
         zero: {len: 9.1, eng: "radial", wing: "ellipse", span: 6.0, blades: 3, chord: 2.3},
-        fw190: {len: 9.0, eng: "radial", wing: "tapered", span: 5.2, blades: 3, chord: 2.2},
+        fw190: {fan: true, len: 9.0, eng: "radial", wing: "tapered", span: 5.2, blades: 3, chord: 2.2},
         corsair: {len: 10.2, eng: "radial", wing: "gull", span: 6.2, blades: 3, chord: 2.6},
-        p47: {len: 11, eng: "radial", wing: "ellipse", span: 6.2, blades: 4, chord: 2.7, fat: 1.25},
+        p47: {chinIntake: true, len: 11, eng: "radial", wing: "ellipse", span: 6.2, blades: 4, chord: 2.7, fat: 1.25},
         i16: {len: 6.2, eng: "radial", wing: "tapered", span: 4.5, blades: 2, chord: 2.0, fat: 1.15},
-        cub: {len: 6.9, eng: "radial", wing: "high", span: 5.4, blades: 2, chord: 1.6, small: true},
+        cub: {box: true, rad: "none", len: 6.9, eng: "flat", wing: "high", span: 5.4, blades: 2, chord: 1.6, small: true},
         la7: {len: 8.6, eng: "radial", wing: "tapered", span: 4.9, blades: 3, chord: 2.1, bubble: true},
-        p40: {len: 9.7, eng: "inline", wing: "tapered", span: 5.6, blades: 3, chord: 2.4},
+        p40: {rad: "chin", len: 9.7, eng: "inline", wing: "tapered", span: 5.6, blades: 3, chord: 2.4},
         hellcat: {len: 10.2, eng: "radial", wing: "square", span: 6.4, blades: 3, chord: 2.7, fat: 1.2},
     };
 
@@ -1043,12 +1043,16 @@
         const dark = darkOf(color, 0.6, 0.3), black = plain(0x1b1b1b, 0.7, 0.3), metal = plain(0x55524c, 0.4, 0.8);
         const f = def.fat || 1, L = def.len, nose = -L * 0.5, tail = L * 0.5, radial = def.eng === "radial";
         if (def.eng !== "twin") {
+            // Fuselage: full around the engine and cockpit, then a steady taper to a thin tail,
+            // with the belly line rising toward the tail like a real fighter. Boxy for the Cub.
+            const bn = def.box ? 4 : 2.2, cw = radial ? 0.95 * f : 0.58;
             g.add(mesh(loft([
-                {z: nose, w: radial ? 0.95 * f : 0.62, h: radial ? 0.95 * f : 0.72, n: 2},
-                {z: nose + 1.2, w: radial ? 1.0 * f : 0.72, h: radial ? 1.0 * f : 0.85, n: 2.1},
-                {z: nose + L * 0.36, w: 0.72 * f, h: 0.92 * f, y: 0.05, n: 2.2},
-                {z: nose + L * 0.55, w: 0.6 * f, h: 0.8 * f, y: 0.12, n: 2.2, top: def.hump ? 1.1 : 1},
-                {z: tail - 1.2, w: 0.26, h: 0.42, y: 0.35, n: 2},
+                {z: nose, w: cw, h: radial ? cw : 0.64, y: radial ? 0 : -0.04, n: radial ? 2 : 2.1},
+                {z: nose + 1.1, w: radial ? 1.0 * f : 0.66, h: radial ? 1.0 * f : 0.8, n: radial ? 2.05 : 2.2},
+                {z: nose + L * 0.33, w: 0.7 * f, h: 0.88 * f, y: 0.04, n: bn},
+                {z: nose + L * 0.5, w: 0.62 * f, h: 0.84 * f, y: 0.1, n: bn, top: def.hump ? 1.15 : 1},
+                {z: nose + L * 0.68, w: 0.44 * f, h: 0.62 * f, y: 0.2, n: bn, bot: 0.85},
+                {z: tail - 1.2, w: 0.24, h: 0.36, y: 0.36, n: def.box ? 3 : 2, bot: 0.8},
                 {z: tail, w: 0.06, h: 0.12, y: 0.45, n: 2},
             ], 26), body));
             if (radial) {
@@ -1061,12 +1065,44 @@
                     c.position.set(Math.cos(a) * 0.55 * f, Math.sin(a) * 0.55 * f, nose + 0.15);
                     g.add(c);
                 }
+            } else if (def.eng === "flat") {
+                // Piper Cub: a small flat-four with its cylinder heads sticking out of the cowl.
+                [-1, 1].forEach(s => [0.35, 0.75].forEach(z => {
+                    const jug = cyl(0.13, 0.13, 0.3, metal, 10);
+                    jug.rotation.set(0, Math.PI / 2, 0);
+                    jug.position.set(s * 0.66, 0.05, nose + z);
+                    g.add(jug);
+                }));
             } else {
                 [-1, 1].forEach(s => {
                     for (let i = 0; i < 6; i++) g.add(mesh(new T.BoxGeometry(0.16, 0.1, 0.16), metal, s * 0.66, 0.25, nose + 0.5 + i * 0.3));
                 });
             }
-            if (def.scoop || !radial) g.add(mesh(loft([{z: -0.5, w: 0.3, h: 0.15, n: 3}, {z: 0.5, w: 0.4, h: 0.32, n: 3}, {z: 2, w: 0.35, h: 0.28, n: 3}, {z: 2.8, w: 0.15, h: 0.08, n: 2}], 14), dark, 0, -0.85, 0));
+            // Radiators where the real plane has them.
+            const rad = def.rad || (radial ? "" : "belly");
+            const wzr = nose + L * 0.36;
+            const scoop = (x, y, z, w, h, len) => {
+                g.add(mesh(loft([{z: z - len * 0.5, w: w * 0.8, h: h * 0.7, n: 3.5}, {z: z - len * 0.3, w, h, n: 3.5}, {z: z + len * 0.3, w: w * 0.9, h: h * 0.85, n: 3.5}, {z: z + len * 0.5, w: w * 0.5, h: h * 0.4, n: 3}], 14), body, x, y, 0));
+                g.add(mesh(new T.PlaneGeometry(w * 1.7, h * 1.5), black, x, y, z - len * 0.5 - 0.01).rotateY(Math.PI));
+            };
+            if (rad === "belly") scoop(0, -0.88, wzr + 0.6, 0.36, 0.24, 1.6);
+            if (rad === "aft") scoop(0, -0.86, nose + L * 0.58, 0.4, 0.3, 2.4);
+            if (rad === "chin") scoop(0, -0.72, nose + 1.1, 0.42, 0.32, 1.7);
+            if (rad === "wings") [-1, 1].forEach(s => scoop(s * 1.75, -0.62 - 1.75 * 0.09 * 0, wzr + 0.35, 0.34, 0.17, 1.4));
+            // P-47: the big oval intake under the cowl. Fw 190: the cooling fan in the cowl.
+            if (def.chinIntake) {
+                g.add(mesh(loft([{z: nose + 0.05, w: 0.62, h: 0.32, n: 2.4}, {z: nose + 1.6, w: 0.55, h: 0.26, n: 2.4}, {z: nose + 2.4, w: 0.2, h: 0.1, n: 2}], 16), body, 0, -0.95 * f, 0));
+                const mouth = mesh(new T.CircleGeometry(0.28, 16), black, 0, -0.95 * f, nose + 0.04);
+                mouth.rotation.y = Math.PI;
+                mouth.scale.set(2, 1, 1);
+                g.add(mouth);
+            }
+            if (def.fan) for (let i = 0; i < 12; i++) {
+                const b = mesh(new T.BoxGeometry(0.06, 0.5 * f, 0.02), metal, 0, 0, nose + 0.08);
+                b.rotation.z = i / 12 * Math.PI * 2;
+                b.geometry = b.geometry.clone().translate(0, 0.3 * f, 0);
+                g.add(b);
+            }
             const spin = mesh(loft([{z: nose - 1.1, w: 0.02, h: 0.02, n: 2}, {z: nose - 0.7, w: 0.3, h: 0.3, n: 2}, {z: nose - 0.15, w: radial ? 0.42 : 0.5, h: radial ? 0.42 : 0.5, n: 2}], 16), dark);
             g.add(spin);
             out.spinners.push(spin);
@@ -1085,9 +1121,29 @@
         }
         const outline = propWing(def.wing === "gull" || def.wing === "high" ? "tapered" : def.wing, def.span, def.chord);
         const gw = wing(both(outline), 0.36, {tip: 0.4, dihedral: def.wing === "high" ? 0.0 : 0.09, gull: def.wing === "gull" ? 0.6 : 0, span: def.span});
+        // Bf 109: struts bracing the tailplane.
+        if (def.struts) [-1, 1].forEach(s => {
+            const st = cyl(0.03, 0.03, 0.75, metal, 6);
+            st.rotation.set(0, 0, s * 0.85);
+            st.position.set(s * 0.45, 0.05, tail - 0.95);
+            g.add(st);
+        });
         const wy = def.wing === "high" ? 0.95 : def.eng === "twin" ? -0.1 : -0.55;
         g.add(mesh(gw, body, 0, wy, def.eng === "twin" ? -0.5 : nose + L * 0.36));
         const wz = def.eng === "twin" ? -0.5 : nose + L * 0.36;
+        // Piper Cub: fixed main wheels on V-struts.
+        if (def.box) [-1, 1].forEach(s => {
+            g.add(wheel(0.34, s * 0.95, -1.45, wz - 0.3));
+            [-0.35, 0.25].forEach(dz => {
+                const leg = cyl(0.035, 0.035, 1.05, metal, 6);
+                leg.rotation.set(dz * 0.6, 0, -s * 0.45);
+                leg.rotation.x = Math.PI / 2;
+                leg.rotation.order = "ZXY";
+                leg.rotation.z = s * 0.45;
+                leg.position.set(s * 0.72, -1.05, wz - 0.3 + dz * 0.6);
+                g.add(leg);
+            });
+        });
         if (def.wing === "high") [-1, 1].forEach(s => {
             const strut = mesh(new T.CylinderGeometry(0.05, 0.05, 2.4, 6), metal, s * 1.6, 0.1, wz + 0.2);
             strut.rotation.z = s * 0.95;
@@ -1097,7 +1153,7 @@
             const sp = def.span;
             const a = [[sp * 0.55, def.chord * 0.25], [sp * 0.95, def.chord * 0.15], [sp * 0.95, def.chord * 0.42], [sp * 0.55, def.chord * 0.55]].map(([x, z]) => [x * s, z]);
             const ay = wy + sp * 0.75 * (def.wing === "high" ? 0 : 0.09) + 0.02;
-            const ail = hinge(mesh(wing(s > 0 ? a : a.slice().reverse(), 0.12, {tip: 1}), dark), 0, ay, wz + def.chord * 0.2, 0, ay, wz);
+            const ail = hinge(mesh(wing(s > 0 ? a : a.slice().reverse(), 0.12, {tip: 1}), body), 0, ay, wz + def.chord * 0.2, 0, ay, wz);
             g.add(ail);
             out.ailerons.push({pivot: ail, side: s});
             const r = roundel(0.55, opts.team, color);
@@ -1108,11 +1164,15 @@
         if (def.eng !== "twin") {
             const tz = tail - 1.0, ty = 0.3;
             g.add(mesh(wing(both([[0.2, -0.5], [1.8, -0.2], [2.1, 0.2], [1.8, 0.5], [0.2, 0.6]]), 0.16, {tip: 0.6}), body, 0, ty, tz));
-            const el = hinge(mesh(wing(both([[0.2, 0.55], [1.8, 0.5], [2.0, 0.85], [0.2, 0.95]]), 0.1, {tip: 1}), dark), 0, ty, tz + 0.52, 0, ty, tz);
+            const el = hinge(mesh(wing(both([[0.2, 0.55], [1.8, 0.5], [2.0, 0.85], [0.2, 0.95]]), 0.1, {tip: 1}), body), 0, ty, tz + 0.52, 0, ty, tz);
             g.add(el);
             out.elevators.push(el);
-            g.add(mesh(fin([[tz - 1.6, 0.35], [tz + 0.4, 0.35], [tz + 0.3, 1.6], [tz - 0.2, 1.9], [tz - 0.8, 1.4]], 0.14), body));
-            const rud = hinge(mesh(fin([[tz + 0.3, 0.4], [tz + 0.9, 0.4], [tz + 0.8, 1.7], [tz + 0.25, 1.7]], 0.1), dark), 0, 0, tz + 0.3);
+            // Rounded WWII fin (the Bf 109 keeps a squarer one), rudder in the body paint.
+            const finPts = def.squareFin
+                ? [[tz - 1.5, 0.35], [tz + 0.4, 0.35], [tz + 0.35, 1.55], [tz + 0.1, 1.8], [tz - 0.5, 1.8], [tz - 0.9, 1.2]]
+                : [[tz - 1.6, 0.35], [tz + 0.4, 0.35], [tz + 0.35, 1.3], [tz + 0.2, 1.65], [tz - 0.1, 1.85], [tz - 0.45, 1.85], [tz - 0.75, 1.6], [tz - 1.1, 1.0]];
+            g.add(mesh(fin(finPts, 0.14), body));
+            const rud = hinge(mesh(fin([[tz + 0.3, 0.4], [tz + 0.9, 0.4], [tz + 0.85, 1.35], [tz + 0.6, 1.72], [tz + 0.25, 1.8]], 0.1), body), 0, 0, tz + 0.3);
             g.add(rud);
             out.rudders.push(rud);
             if (opts.number) [-1, 1].forEach(side => {
@@ -1124,9 +1184,10 @@
             out.tail = [0, 1.9, tz];
         } else out.tail = [2.1, 1.5, 5.8];
         const cz = def.eng === "twin" ? -2.2 : nose + L * 0.47;
+        const ch = def.bubble ? 0.56 : 0.46, cy = def.eng === "twin" ? 0.7 : 0.72 * f + 0.02;
         const canopy = mesh(loft([
-            {z: cz - 0.9, w: 0.08, h: 0.06, y: 0.72, n: 2, bot: 0.1}, {z: cz - 0.4, w: 0.42, h: 0.42, y: 0.76, n: 2, bot: 0.1},
-            {z: cz + 0.5, w: 0.45, h: 0.48, y: 0.78, n: 2, bot: 0.1}, {z: cz + (def.bubble ? 1.3 : 2.4), w: def.bubble ? 0.1 : 0.15, h: 0.1, y: 0.8, n: 2, bot: 0.1},
+            {z: cz - 0.9, w: 0.08, h: 0.06, y: cy, n: 2, bot: 0.1}, {z: cz - 0.4, w: 0.4, h: ch * 0.85, y: cy + 0.03, n: def.framed ? 3 : 2, bot: 0.1},
+            {z: cz + 0.4, w: 0.44, h: ch, y: cy + 0.05, n: def.framed ? 3 : 2, bot: 0.1}, {z: cz + (def.bubble ? 1.4 : 2.4), w: def.bubble ? 0.12 : 0.15, h: def.bubble ? 0.14 : 0.1, y: cy + 0.08, n: 2, bot: 0.1},
         ], 18), glassMat());
         g.add(canopy);
         out.canopy = canopy;
