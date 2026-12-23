@@ -47,6 +47,7 @@
                 </div>
                 <div class="fm-row"><small>THR</small><div class="fm-bar fm-throttle"><i></i></div></div>
                 <div class="fm-row"><small>BOOST</small><div class="fm-bar fm-boost"><i></i></div></div>
+                <div class="fm-row fm-rof-row" title="Rate of fire: rounds per minute while you shoot"><small>ROF</small><div class="fm-bar fm-rof"><i></i></div><b class="fm-rof-n">0</b><small class="fm-rof-u">RPM</small></div>
                 <div class="fm-weapons">
                     <div><small>GUNS</small><b class="fm-ammo">0</b></div>
                     <div><small>MISSILES</small><b class="fm-missiles">0</b></div>
@@ -213,6 +214,12 @@
                 $(".fm-throttle i").style.width = Math.round(p.throttle * 100) + "%";
                 $(".fm-boost i").style.width = Math.round(100 * p.boost / p.maxBoost) + "%";
                 $(".fm-boost").classList.toggle("on", !!p.boosting);
+                if (s.rof) {
+                    // Rate of fire: measured from the shots really fired, against the gun's top rate.
+                    $(".fm-rof-n").textContent = Math.round(s.rof.rpm).toLocaleString();
+                    $(".fm-rof i").style.width = Math.min(100, 100 * s.rof.rpm / (s.rof.max || 1)) + "%";
+                    $(".fm-rof-row").classList.toggle("on", !!s.rof.firing);
+                }
                 $(".fm-ammo").textContent = p.reloadAt ? "RELOAD" : p.ammo;
                 $(".fm-missiles").textContent = p.missiles ? p.missiles : p.missileReloadAt ? `${Math.ceil(p.missileReloadAt - time)}s` : "0";
                 $(".fm-flares").textContent = p.flares ? p.flares : p.flareReloadAt ? `${Math.ceil(p.flareReloadAt - time)}s` : "0";

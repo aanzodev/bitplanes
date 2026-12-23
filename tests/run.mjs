@@ -1000,27 +1000,20 @@ async function run() {
             g.respawnAt.delete(e);
             const e2 = foes.find(f => f !== e && f.alive);
             e2.flares = 0;
-            for (let i = 0; i < 40 && g.lock.progress < 1; i++) {
+            // Put the target 900 m ahead and wait for a full lock on it. (The loop always runs:
+            // a lock left over from the gun kill must not skip it, or the target stays parked
+            // 14 km away and the missile can't reach it.)
+            for (let i = 0; i < 40; i++) {
                 foes.forEach((f, k) => f !== e2 && f.alive && park(f, k));
                 e2.pos.copy(pl.pos).addScaledVector(pl.forward, 900);
                 e2.quat.copy(pl.quat);
                 D.advance(0.1);
+                if (g.lock.target === e2 && g.lock.progress >= 1) break;
             }
-            out.locked = !!g.lock.target && g.lock.progress >= 1;
+            out.locked = g.lock.target === e2 && g.lock.progress >= 1;
             const h = e2.health;
-            // The target flies straight while the missile is on its way (no AI dodging), so
-            // this checks that a locked missile hits, not whether the bot happens to evade it.
-            const think = e2.pilot.think;
-            e2.pilot.think = () => {
-                e2.input = {pitch: 0, roll: 0, yaw: 0, throttle: 0.6, boost: false};
-                e2.pilot.wantFire = false;
-            };
             g.combat.launch(pl, e2);
-            for (let i = 0; i < 60 && e2.alive && e2.health === h; i++) {
-                foes.forEach((f, k) => f !== e2 && f.alive && park(f, k));
-                D.advance(0.1);
-            }
-            e2.pilot.think = think;
+            for (let i = 0; i < 60 && e2.alive && e2.health === h; i++) D.advance(0.1);
             out.missileHit = e2.health < h || !e2.alive;
             const shooter = foes.find(f => f !== e && f !== e2 && f.alive) || e2;
             shooter.pos.copy(pl.pos).addScaledVector(pl.forward, -1500);
@@ -1183,6 +1176,26 @@ async function run() {
         // F-22 with Reload 5 and Rapid-fire 3: about 1,220 rounds per minute, whatever the frame rate.
         check(Math.abs(r.maxRpm - 1224 * 1.2 * 1.6) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
         check(Math.abs(r.rpm - 1224) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
+    await test("flightmode", "rate-of-fire meter shows the real rounds per minute while shooting", async open => {
+        const p = await open({viewport: {width: 960, height: 540}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "free"}));
+        await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        check(await p.evaluate(() => document.querySelector(".fm-rof-n").textContent === "0" && !document.querySelector(".fm-rof-row").classList.contains("on")), "meter not idle");
+        await p.evaluate(() => {
+            const g = BitFlightMode.state();
+            g.player.ammo = g.player.maxAmmo = 100000;
+            g.held.add("fire");
+        });
+        // Wait until a full second of shots is in the meter, then read it.
+        await p.waitForFunction(() => BitFlightMode.state().time > 3 && BitFlightMode.state().rof.log.length > 5, null, {timeout: 30000});
+        await p.waitForTimeout(1500);
+        const r = await p.evaluate(() => ({shown: Number(document.querySelector(".fm-rof-n").textContent.replace(/\D/g, "")),
+            on: document.querySelector(".fm-rof-row").classList.contains("on"), expect: 60 / BitFlightMode.gunInterval(BitFlightMode.state().player)}));
+        await p.evaluate(() => BitFlightMode.state().held.delete("fire"));
+        check(r.on && Math.abs(r.shown - r.expect) < r.expect * 0.08, "meter " + JSON.stringify(r));
         check(!p.errors.length, p.errors.join(" | "));
     });
 

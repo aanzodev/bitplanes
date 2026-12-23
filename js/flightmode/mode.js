@@ -943,6 +943,10 @@
             if (plane === g.player) {
                 const st = stats();
                 if (st) st.bullets++;
+                // For the rate-of-fire meter: when each shot went off, and when this burst began.
+                const r = g.rof || (g.rof = {log: [], start: 0, shown: 0});
+                if (!r.log.length || g.time - r.log[r.log.length - 1] > 0.3) [r.log.length, r.start] = [0, g.time];
+                r.log.push(g.time);
             }
             if (plane.ammo <= 0) {
                 plane.reloadAt = g.time + 3 * (plane.stats.reload || 1);
@@ -1614,10 +1618,21 @@
             }
         }
         const m = g.match;
+        // Rate-of-fire meter: shots in the last second (or since the burst began), in rounds a minute.
+        const r = g.rof || (g.rof = {log: [], start: 0, shown: 0}), iv = gunInterval(p);
+        let rpm = 0;
+        const firing = r.log.length > 0 && g.time - r.log[r.log.length - 1] < Math.max(0.3, iv * 2);
+        if (firing) {
+            while (r.log.length && r.log[0] < g.time - 1) r.log.shift();
+            rpm = r.log.length / Math.min(1, g.time - r.start + iv) * 60;
+        }
+        r.shown += (rpm - r.shown) * Math.min(1, dt * (firing ? 10 : 4));
+        if (!firing && r.shown < 5) r.shown = 0;
         g.hud.update(dt, {
             player: view, planes: g.planes, camera: cam, width: window.innerWidth, height: window.innerHeight,
             lock: p.alive ? g.lock : null, time: g.time, cockpit: g.view === "cockpit" && p.alive, coins: g.coins, warning: g.warning, repair: g.repairText, lead, deadView,
             match: {teams: m.teams, blue: m.blue, red: m.red, goal: m.goal, timeLeft: m.timeLeft, leader: m.leader || 0, label: m.label || ""},
+            rof: {rpm: r.shown, max: 60 / iv, firing},
             radarRange: g.spectate ? 6000 : 4000 * (1 + 0.2 * (p.stats.radar || 0)), area: g.area, missiles: g.combat.missiles(), blackout: g.blackout,
         });
         if (g.held.has("scores") || m.over) {
