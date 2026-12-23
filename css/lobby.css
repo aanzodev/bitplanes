@@ -3712,3 +3712,256 @@ tr.galaxy-banner td {
     font-size: 12px;
     min-height: 0;
 }
+
+.side-discord {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px;
+    border: 2px solid #5865f2;
+    border-radius: 6px;
+    background: rgba(8, 20, 44, 0.86);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), 0 0 14px rgba(88, 101, 242, 0.35);
+    color: #fff;
+    text-decoration: none;
+    transition: background 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.side-discord:hover {
+    background: rgba(30, 36, 90, 0.92);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), 0 0 22px rgba(88, 101, 242, 0.6);
+    transform: translateY(-1px);
+}
+
+.side-discord-icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: #5865f2;
+}
+
+.side-discord span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.side-discord b {
+    font-size: 17px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.side-discord small {
+    color: #aeb6d6;
+    font-size: 13px;
+}
+
+/* Events: formats, teams, the bracket, watching live, deleting */
+.ev-viewers {
+    margin-left: auto;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background: rgba(255, 70, 90, 0.18);
+    border: 1px solid rgba(255, 90, 110, 0.5);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.events .pill.danger {
+    background: rgba(220, 50, 60, 0.25);
+    border-color: rgba(255, 90, 100, 0.6);
+    color: #ffd0d4;
+}
+
+.events .pill.danger:hover {
+    background: rgba(220, 50, 60, 0.5);
+}
+
+.ev-teams {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 10px 0;
+}
+
+.ev-team {
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.22);
+    border-left: 4px solid #4fb3ff;
+}
+
+.ev-team.red {
+    border-left-color: #ff5a5a;
+}
+
+.ev-team-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.ev-team-list {
+    display: block;
+    opacity: 0.8;
+}
+
+.ev-code.small {
+    margin: 6px 0;
+    padding: 6px 8px;
+}
+
+.ev-code.small b {
+    font-size: 20px;
+    letter-spacing: 4px;
+}
+
+.ev-team-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #4fb3ff;
+}
+
+.ev-team-dot.red {
+    background: #ff5a5a;
+}
+
+.ev-team-make, .ev-team-join {
+    display: flex;
+    gap: 8px;
+    margin: 8px 0;
+}
+
+.ev-team-make input, .ev-team-join input {
+    flex: 1;
+}
+
+.ev-players li.out {
+    opacity: 0.55;
+}
+
+.ev-bracket {
+    display: flex;
+    gap: 14px;
+    margin: 12px 0;
+    overflow-x: auto;
+    padding-bottom: 4px;
+}
+
+.ev-round {
+    flex: 1 0 170px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ev-round h4 {
+    margin: 0;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    opacity: 0.7;
+}
+
+.ev-duel {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ev-duel.live {
+    border-color: #ff5a6a;
+    box-shadow: 0 0 10px rgba(255, 70, 90, 0.25);
+}
+
+.ev-duel > span {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ev-duel > span.won {
+    color: #7dffa0;
+    font-weight: 800;
+}
+
+.ev-duel > span.lost {
+    opacity: 0.5;
+    text-decoration: line-through;
+}
+
+.ev-duel > span.me {
+    text-decoration-color: #fff;
+}
+
+.ev-duel > span.me::after {
+    content: "you";
+    margin-left: auto;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.15);
+    font-size: 10px;
+    line-height: 16px;
+}
+
+.ev-duel small {
+    opacity: 0.7;
+}
+
+.ev-duel .ev-duel-live {
+    color: #ff8a96;
+    opacity: 1;
+    font-weight: 700;
+}
+
+.ev-duel .ev-watch {
+    align-self: flex-start;
+    margin-top: 4px;
+}
+
+.ev-livenow {
+    margin-top: 8px;
+}
+
+.ev-livenow-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 90, 110, 0.45);
+}
+
+.ev-livenow-row > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ev-livenow-row small {
+    opacity: 0.7;
+}
+
+.ev-livenow-row .ev-viewers + .ev-watch, .ev-livenow-row .ev-watch {
+    margin-left: auto;
+}
+
+.ev-livenow-row .ev-viewers + .ev-watch {
+    margin-left: 0;
+}

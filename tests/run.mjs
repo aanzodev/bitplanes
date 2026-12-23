@@ -1422,6 +1422,141 @@ async function run() {
         check(ping > 0 && ping < 2000, "ping " + ping);
     });
 
+    await test("online", "events: team codes, watching live with a free camera, viewer count, admin deletes mid-match", async open => {
+        const storage = (name, extra) => Object.assign({nickname: name, progress: JSON.stringify({xp: 999999}), settings: JSON.stringify({dfQuality: "low"})}, extra || {});
+        const host = await open({query: q, storage: storage("Host", {adminCode: "test-admin-code"})});
+        const a = await open({query: q, storage: storage("Ana")}), b = await open({query: q, storage: storage("Bo")}), w = await open({query: q, storage: storage("Wes")});
+        await host.evaluate(() => {
+            document.querySelector(".open-events").click();
+            const f = document.querySelector(".events .ev-form");
+            f.name.value = "Team Cup";
+            f.format.value = "teams";
+            f.min.value = "2";
+            f.max.value = "4";
+            f.kills.value = "5";
+            f.coins.value = "5000";
+            f.querySelector("button[type=submit]").click();
+        });
+        await host.waitForFunction(() => document.querySelector(".events .ev-code b"), null, {timeout: 15000});
+        const code = await host.evaluate(() => document.querySelector(".events .ev-code b").textContent);
+        for (const p of [a, b]) await p.evaluate(code => {
+            document.querySelector(".open-events").click();
+            BitEvents.join(code);
+        }, code);
+        // Ana makes a team and gets its team code; Bo has no team and fills the other one.
+        await a.waitForFunction(() => document.querySelector(".ev-team-make"), null, {timeout: 10000});
+        await a.evaluate(() => {
+            const f = document.querySelector(".ev-team-make");
+            f.team.value = "Sky Wolves";
+            f.querySelector("button").click();
+        });
+        await a.waitForFunction(() => /^[A-Z0-9]{6}$/.test((document.querySelector(".ev-team .ev-code b") || {}).textContent || ""), null, {timeout: 10000});
+        check(await b.evaluate(() => !document.querySelector(".ev-team .ev-code")), "a teammate-to-be sees the team code");
+        await host.evaluate(() => document.querySelector(".ev-start").click());
+        for (const p of [a, b]) await p.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().event && !document.querySelector(".fm-loading"), null, {timeout: 180000});
+        const teams = await a.evaluate(() => {
+            const g = BitFlightMode.state();
+            return [g.player.team, ...g.planes.filter(x => x.remote).map(x => x.team)];
+        });
+        check(teams.join() === "blue,red", "teams in the sky: " + teams);
+        // Anyone can watch from Live now, with a camera that follows pilots or flies free.
+        await w.evaluate(() => document.querySelector(".open-events").click());
+        await w.waitForFunction(() => document.querySelector(".ev-livenow .ev-watch"), null, {timeout: 15000});
+        await w.evaluate(() => document.querySelector(".ev-livenow .ev-watch").click());
+        await w.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().spectate && !document.querySelector(".fm-loading"), null, {timeout: 180000});
+        await w.waitForFunction(() => BitFlightMode.state().planes.filter(x => x.remote && x.alive).length === 2, null, {timeout: 20000});
+        check(await w.evaluate(() => /Following/.test(document.querySelector(".fm-spec").textContent) && !BitFlightMode.state().player.alive), "not following a pilot");
+        const moved = await w.evaluate(async () => {
+            const g = BitFlightMode.state();
+            window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyF", bubbles: true}));
+            await new Promise(r => setTimeout(r, 300));
+            const from = g.camera.position.clone();
+            window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyW", bubbles: true}));
+            await new Promise(r => setTimeout(r, 700));
+            window.dispatchEvent(new KeyboardEvent("keyup", {code: "KeyW", bubbles: true}));
+            return {free: g.spectate.free && /Free camera/.test(document.querySelector(".fm-spec").textContent), d: g.camera.position.distanceTo(from)};
+        });
+        check(moved.free && moved.d > 20, "free camera: " + JSON.stringify(moved));
+        await a.waitForFunction(() => {
+            const v = document.querySelector(".fm-viewers");
+            return v && !v.hidden && /1 watching/.test(v.textContent);
+        }, null, {timeout: 10000});
+        // The admin deletes it mid-match: everyone is sent back, nobody gets the prize.
+        const coins0 = await a.evaluate(() => BitMarket.state().coins);
+        await host.evaluate(() => {
+            window.confirm = () => true;
+            document.querySelector(".ev-delete").click();
+        });
+        for (const p of [a, b, w]) await p.waitForFunction(() => !BitFlightMode.state() && /deleted/.test((document.querySelector(".events .ev-note") || {}).textContent || ""), null, {timeout: 15000});
+        check(await a.evaluate(c => BitMarket.state().coins === c, coins0), "a prize after deleting");
+        check(await host.evaluate(() => /Event deleted/.test(document.querySelector(".events .ev-note").textContent) && !document.querySelector(".ev-card")), "host still sees the event");
+    });
+
+    await test("online", "events: a bracket of 1v1 duels with a bye, round 2 starts by itself, the knocked-out pilot watches the final", async open => {
+        const storage = (name, extra) => Object.assign({nickname: name, progress: JSON.stringify({xp: 999999}), settings: JSON.stringify({dfQuality: "low"})}, extra || {});
+        const host = await open({query: q, storage: storage("Host", {adminCode: "test-admin-code"})});
+        const P = [await open({query: q, storage: storage("P1")}), await open({query: q, storage: storage("P2")}), await open({query: q, storage: storage("P3")})];
+        await host.evaluate(() => {
+            document.querySelector(".open-events").click();
+            const f = document.querySelector(".events .ev-form");
+            f.name.value = "Duel Night";
+            f.format.value = "bracket";
+            f.coins.value = "777";
+            f.kills.value = "1";
+            f.minutes.value = "3";
+            f.querySelector("button[type=submit]").click();
+        });
+        await host.waitForFunction(() => document.querySelector(".events .ev-code b"), null, {timeout: 15000});
+        const code = await host.evaluate(() => document.querySelector(".events .ev-code b").textContent);
+        for (const p of P) await p.evaluate(code => {
+            document.querySelector(".open-events").click();
+            BitEvents.join(code);
+        }, code);
+        await host.waitForFunction(() => document.querySelectorAll(".events .ev-players li:not(.ev-empty)").length === 3, null, {timeout: 10000});
+        await host.evaluate(() => document.querySelector(".ev-start").click());
+        await host.waitForFunction(() => document.querySelectorAll(".ev-bracket .ev-duel").length === 2 && document.querySelector(".ev-duel.bye"), null, {timeout: 10000});
+        await P[0].waitForTimeout(1500);
+        const flying = [];
+        for (const p of P) if (await p.evaluate(() => !!(BitFlightMode.state() || document.querySelector(".fm-loading")))) flying.push(p);
+        check(flying.length === 2, "pilots in the first duel: " + flying.length);
+        const bye = P.find(p => !flying.includes(p)), [x, y] = flying;
+        const shootDown = async (shooter, target) => {
+            await shooter.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().planes.some(q => q.remote && q.alive), null, {timeout: 30000});
+            await target.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().planes.some(q => q.remote && q.alive), null, {timeout: 30000});
+            const aim = await shooter.evaluate(() => {
+                const p = BitFlightMode.state().player, t = p.pos.clone().addScaledVector(p.forward, 90);
+                return {t: [t.x, t.y, t.z], q: [p.quat.x, p.quat.y, p.quat.z, p.quat.w]};
+            });
+            await target.evaluate(({t, q}) => {
+                const p = BitFlightMode.state().player;
+                p.pos.set(...t);
+                p.quat.set(...q);
+                p.health = 15;
+            }, aim);
+            await shooter.waitForTimeout(1200);
+            await shooter.evaluate(() => BitFlightMode.state().held.add("fire"));
+        };
+        for (const p of flying) await p.waitForFunction(() => BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 180000});
+        await shootDown(x, y);
+        await x.waitForFunction(() => /won the duel/.test(document.querySelector(".fm-msg").textContent), null, {timeout: 15000});
+        await y.waitForFunction(() => /out of the bracket/.test(document.querySelector(".fm-msg").textContent), null, {timeout: 15000});
+        // Both go back to the Events tab, still in the event.
+        for (const p of [x, y]) await p.waitForFunction(() => !BitFlightMode.state() && !document.querySelector(".events").hidden && document.querySelector(".ev-bracket"), null, {timeout: 15000});
+        check(await y.evaluate(() => /you're out/.test(document.querySelector(".ev-status").textContent)), "loser's status");
+        // Round 2: the duel winner against the pilot who had a bye, by itself.
+        for (const p of [x, bye]) await p.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().event && !document.querySelector(".fm-loading"), null, {timeout: 180000});
+        check(await bye.evaluate(() => /Round 2/.test(document.querySelector(".fm-event").textContent)), "round 2 bar");
+        await y.waitForFunction(() => document.querySelector(".ev-bracket .ev-duel.live .ev-watch"), null, {timeout: 10000});
+        await y.evaluate(() => document.querySelector(".ev-bracket .ev-duel.live .ev-watch").click());
+        await y.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().spectate && !document.querySelector(".fm-loading"), null, {timeout: 180000});
+        const coins0 = await bye.evaluate(() => BitMarket.state().coins);
+        await shootDown(bye, x);
+        await host.waitForFunction(() => /won/.test(document.querySelector(".events .ev-status").textContent), null, {timeout: 15000});
+        await y.waitForFunction(() => /won Duel Night/.test(document.querySelector(".fm-msg").textContent), null, {timeout: 10000});
+        check(await bye.evaluate(c => BitMarket.state().coins - c === 777, coins0), "bracket winner's prize");
+        check(await x.evaluate(() => !document.querySelector(".fm-msg") || !/You won Duel Night/.test(document.querySelector(".fm-msg").textContent)), "the finalist who lost was told they won");
+    });
+
     await test("online", "regions: detected from the time zone, region and subregion can be changed in Settings", async open => {
         const p = await open({query: q});
         const r = await p.evaluate(async () => {
