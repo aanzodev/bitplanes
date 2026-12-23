@@ -119,11 +119,13 @@ services run in Oregon (US West) unless you pick another region. So players in
 Europe or Asia get about 150 to 300 ms. To fix that, run more copies of the same
 server in other regions:
 
-1. In Render, click **New** → **Web Service** and pick the `bitplanes` repository.
-   Set **Root Directory** to `server`, **Build Command** to `npm install` and
-   **Start Command** to `node index.js`. Then pick a **Region** (for example
-   Frankfurt for Europe or Singapore for Asia). Use a name like `bitplanes-relay-eu`.
-   These copies don't need `DATABASE_URL` or `ADMIN_CODE`; they only carry online skies.
+1. `render.yaml` already lists two extra servers: `bitplanes-relay-eu` (Frankfurt)
+   and `bitplanes-relay-asia` (Singapore). In Render, open **Blueprints**, pick the
+   `bitplanes` Blueprint and click **Manual sync** (or **Sync**). Render creates
+   both services. They need no settings: no `DATABASE_URL` or `ADMIN_CODE`, since they
+   only carry online skies. Wait until both say **Live**, then copy each address from
+   the top of its page. If a name was taken, Render adds letters to it, so use the
+   address it shows.
 2. In `js/online/config.js`, list every server in `window.BitSkyServers` (the main
    one too):
 

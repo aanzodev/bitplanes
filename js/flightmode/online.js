@@ -62,7 +62,17 @@
         const want = window.BitSettings ? window.BitSettings.get("skyRegion") || "auto" : "auto";
         const fixed = list.find(s => s.id === want);
         if (fixed) return Object.assign({ping: null}, fixed);
-        const pings = await Promise.all(list.map(s => D.pingServer(s.url)));
+        // A sleeping free server can take a minute to wake: once one server has answered,
+        // wait at most 1.5 s more for the rest (the ping still wakes the others up).
+        const pings = list.map(() => Infinity);
+        await new Promise(resolve => {
+            let left = list.length, grace = null;
+            list.forEach((s, i) => D.pingServer(s.url).then(ms => {
+                pings[i] = ms;
+                if (--left === 0) return resolve();
+                if (isFinite(ms) && !grace) grace = setTimeout(resolve, 1500);
+            }));
+        });
         let best = 0;
         pings.forEach((p, i) => p < pings[best] && (best = i));
         return Object.assign({ping: isFinite(pings[best]) ? Math.round(pings[best]) : null}, list[best]);
