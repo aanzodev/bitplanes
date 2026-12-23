@@ -126,20 +126,30 @@ server in other regions:
    only carry online skies. Wait until both say **Live**, then copy each address from
    the top of its page. If a name was taken, Render adds letters to it, so use the
    address it shows.
-2. In `js/online/config.js`, list every server in `window.BitSkyServers` (the main
-   one too):
+2. In `js/online/config.js`, `window.BitRegions` lists the regions and subregions
+   players see in **Settings → Online**:
+   - North America: Texas, Virginia, Iowa, Mexico, Northern California, Ohio, Oregon
+   - Europe: France, United Kingdom, Germany
+   - Oceania: Sydney
+   - Brazil: São Paulo
+   - Asia: Tokyo, Singapore
+   - Middle East: Israel, Bahrain, Mumbai
+
+   Give a subregion a `url` once a server runs there. The Frankfurt server goes on
+   Germany and the Singapore one on Singapore, for example:
 
    ```js
-   window.BitSkyServers = [
-       {id: "us", name: "Americas", url: "wss://bitplanes-relay.onrender.com"},
-       {id: "eu", name: "Europe", url: "wss://bitplanes-relay-eu.onrender.com"},
-       {id: "asia", name: "Asia", url: "wss://bitplanes-relay-asia.onrender.com"},
-   ];
+   {id: "germany", name: "Germany", lat: 50.1, lon: 8.7, url: "wss://bitplanes-relay-eu.onrender.com"},
    ```
 
-3. Commit. When a player joins **3D Flight Mode Online**, the page pings each server
-   and uses the fastest. Players can also pick one in **Settings → Online**. Accounts,
-   friends and events stay on the main server.
+   Render only has Oregon, Ohio, Virginia, Frankfurt and Singapore. Other subregions
+   need a host with servers there, or they share the closest server that exists.
+
+3. Commit. Players are placed in an area automatically from their time zone, and
+   Automatic joins the server with the lowest ping. In **Settings → Online** they can
+   pick a region and a subregion instead. A subregion with no server of its own uses
+   the closest one, and Settings says which. Accounts, friends and events stay on the
+   main server.
 
 Players only meet others on the same server, so add a region once enough people play
 from there. Free Render services sleep after 15 minutes without visitors and take
