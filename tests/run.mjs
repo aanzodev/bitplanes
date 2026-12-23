@@ -1466,17 +1466,21 @@ async function run() {
         await w.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().spectate && !document.querySelector(".fm-loading"), null, {timeout: 180000});
         await w.waitForFunction(() => BitFlightMode.state().planes.filter(x => x.remote && x.alive).length === 2, null, {timeout: 20000});
         check(await w.evaluate(() => /Following/.test(document.querySelector(".fm-spec").textContent) && !BitFlightMode.state().player.alive), "not following a pilot");
-        const moved = await w.evaluate(async () => {
+        // Hold W until the free camera has flown 20 m (slow machines draw few frames a second).
+        await w.evaluate(async () => {
             const g = BitFlightMode.state();
             window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyF", bubbles: true}));
             await new Promise(r => setTimeout(r, 300));
-            const from = g.camera.position.clone();
+            window.specFrom = g.camera.position.clone();
             window.dispatchEvent(new KeyboardEvent("keydown", {code: "KeyW", bubbles: true}));
-            await new Promise(r => setTimeout(r, 700));
-            window.dispatchEvent(new KeyboardEvent("keyup", {code: "KeyW", bubbles: true}));
-            return {free: g.spectate.free && /Free camera/.test(document.querySelector(".fm-spec").textContent), d: g.camera.position.distanceTo(from)};
         });
-        check(moved.free && moved.d > 20, "free camera: " + JSON.stringify(moved));
+        const flew = await w.waitForFunction(() => BitFlightMode.state().camera.position.distanceTo(window.specFrom) > 20, null, {timeout: 30000}).then(() => true, () => false);
+        const moved = await w.evaluate(() => {
+            const g = BitFlightMode.state();
+            window.dispatchEvent(new KeyboardEvent("keyup", {code: "KeyW", bubbles: true}));
+            return {free: g.spectate.free && /Free camera/.test(document.querySelector(".fm-spec").textContent), d: g.camera.position.distanceTo(window.specFrom)};
+        });
+        check(flew && moved.free, "free camera: " + JSON.stringify(moved));
         await a.waitForFunction(() => {
             const v = document.querySelector(".fm-viewers");
             return v && !v.hidden && /1 watching/.test(v.textContent);
