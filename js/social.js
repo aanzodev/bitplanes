@@ -407,10 +407,10 @@ window.BitSocial = (function () {
             ${outgoing.length ? `<p class="shop-note">Waiting for ${outgoing.length} friend request${outgoing.length === 1 ? "" : "s"} to be accepted.</p>` : ""}`;
     }
 
-    // "LV 87", or "P3" past level 100 (prestige).
+    // "LV 87", or "P3" past level 500 (prestige).
     function lvText(l) {
         l = Math.max(1, Math.floor(Number(l) || 1));
-        return l > 100 ? "P" + (l - 100) : "LV " + l;
+        return l > 500 ? "P" + (l - 500) : "LV " + l;
     }
 
     function renderBoard() {

@@ -183,13 +183,13 @@
             },
         },
         setprestige: {
-            args: "<n>", help: "Admin: level 100 with this many prestiges",
+            args: "<n>", help: "Admin: level 500 with this many prestiges",
             run(a) {
                 const P = window.BitProgress, n = Math.floor(number(a[0], "setprestige"));
                 if (n < 0 || n > 999) throw new Error("Prestige must be 0 to 999.");
                 asAdmin(() => {
                     P.setLevel(P.maxLevel, n);
-                    print(n ? `You are now Prestige ${n}.` : "You are now level 100.", "ok");
+                    print(n ? `You are now Prestige ${n}.` : `You are now level ${P.maxLevel}.`, "ok");
                     if (window.BitSocial && window.BitSocial.refreshMe) window.BitSocial.refreshMe();
                 });
             },
@@ -429,7 +429,7 @@
     // the console, so the server still checks the admin code.
     const PANEL = [
         {title: "Pilot", rows: [
-            {label: "Level", cmd: "setlevel", input: "1–100", value: "100"},
+            {label: "Level", cmd: "setlevel", input: "1–500", value: "500"},
             {label: "Prestige", cmd: "setprestige", input: "0–999", value: "1"},
             {label: "Battle Pass tier", cmd: "settier", input: "0–100", value: "100"},
             {label: "Unlock every plane, pilot and upgrade", cmd: "unlockall"},

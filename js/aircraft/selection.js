@@ -71,7 +71,9 @@
         const max = shop.maxOf ? shop.maxOf(u) : u.max;
         const maxed = lvl >= max;
         const cost = shop.upgradeCost(u);
-        const pips = Array.from({length: max}, (_, i) => `<i class="pip${i < lvl ? " on" : ""}${i >= u.max ? " tier" : ""}"></i>`).join("");
+        const pips = max > 10
+            ? `<span class="pip-bar" title="Level ${lvl} of ${max}"><i style="width: ${Math.round(lvl / max * 100)}%"></i></span><b class="pip-num">${lvl}/${max}</b>`
+            : Array.from({length: max}, (_, i) => `<i class="pip${i < lvl ? " on" : ""}${i >= u.max ? " tier" : ""}"></i>`).join("");
         const P = window.BitProgress, next = !u.df && P && P.nextTier();
         const action = maxed
             ? `<button type="button" class="shop-btn equipped" disabled title="${next ? `One more level at player level ${next}` : ""}">${next ? `Lv ${next}` : "Max"}</button>`

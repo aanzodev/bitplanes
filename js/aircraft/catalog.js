@@ -212,6 +212,11 @@ window.BitCatalog = {
         {id: "radar", name: "Radar", desc: "3D Flight Mode: +20% radar and lock range", max: 3, base: 120, df: true},
         {id: "airframe", name: "Reinforced airframe", desc: "3D Flight Mode: +10% health", max: 3, base: 160, df: true},
         {id: "rapidfire", name: "Rapid-fire guns", desc: "3D Flight Mode: guns fire 10% faster", max: 3, base: 180, df: true},
+        {id: "cooling", name: "Barrel cooling", desc: "3D Flight Mode: guns fire 5% faster", max: 5, base: 140, df: true},
+        {id: "trigger", name: "Hair trigger", desc: "Guns fire 4% faster (2D and 3D)", max: 5, base: 120},
+        // Long upgrades: 100 levels each, a little better every level.
+        {id: "gunmastery", name: "Gun mastery", desc: "3D Flight Mode: guns fire 1% faster per level", max: 100, base: 25, df: true},
+        {id: "plating", name: "Hull plating", desc: "3D Flight Mode: +0.5% health per level", max: 100, base: 25, df: true},
         {id: "rounds", name: "Armor-piercing rounds", desc: "3D Flight Mode: +8% gun damage", max: 3, base: 170, df: true},
         {id: "warhead", name: "Bigger warhead", desc: "3D Flight Mode: +10% missile damage", max: 3, base: 180, df: true},
         {id: "guidance", name: "Missile guidance", desc: "3D Flight Mode: missiles turn 10% sharper", max: 3, base: 170, df: true},

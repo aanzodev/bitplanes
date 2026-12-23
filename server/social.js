@@ -113,7 +113,7 @@ function handle(ws, msg, send) {
         }
         if (p.uid !== msg.uid) return send(ws, {op: "err", type: "bad-request"}), true;
         Object.assign(p, {
-            name: cleanName(msg.name), level: num(msg.level, 1100), xp: num(msg.xp, 1e9), kills: num(msg.kills, 1e8),
+            name: cleanName(msg.name), level: num(msg.level, 1500), xp: num(msg.xp, 1e9), kills: num(msg.kills, 1e8),
             dfKills: num(msg.dfKills, 1e8), streak: num(msg.streak, 1e5),
             skin: /^[a-z0-9]{1,20}$/.test(msg.skin || "") ? msg.skin : "", plane: /^[a-z0-9]{1,20}$/.test(msg.plane || "") ? msg.plane : "",
             seen: Date.now(),

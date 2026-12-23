@@ -1,6 +1,8 @@
 // Level badges: a new crest every 20 levels, each with its own effect.
 //   1-19 Cadet, 20 Bronze Wings, 40 Silver Laurel, 60 Gold Crown, 80 Storm Crest, 100 Galaxy.
-// Level 100 also gets a galaxy banner on the leaderboard and the lobby name plate.
+// Past 100 the galaxy crest changes color every 100 levels: 200 Nova, 300 Quasar,
+// 400 Supernova, 500 Infinity (the max level). Then prestige, every 25,000 XP.
+// Level 100 and up also gets a galaxy banner on the leaderboard and the lobby name plate.
 window.BitBadge = (function () {
     const TIERS = [
         {at: 1, name: "Cadet", effect: "", a: "#8fd3ff", b: "#2f7fd6", c: "#1b4f94", rim: "#d8eeff"},
@@ -19,7 +21,7 @@ window.BitBadge = (function () {
 
     const SHIELD = "M60 14 L100 26 L100 74 Q100 102 60 120 Q20 102 20 74 L20 26 Z";
 
-    // Prestige: past level 100 every 25,000 XP is a prestige. The crest stays a galaxy,
+    // Prestige: past level 500 every 25,000 XP is a prestige. The crest stays a galaxy,
     // its colors change every 10 prestiges and it gets a ring of stars.
     const PRESTIGE = [
         {name: "Nebula", a: "#7a3cff", b: "#2a0a6e", c: "#05020f", rim: "#e9dcff", n1: "#ff4fd8", n2: "#3bc8ff", n3: "#8a5cff"},
@@ -28,12 +30,25 @@ window.BitBadge = (function () {
         {name: "Crimson", a: "#ff5a6e", b: "#7a0a1e", c: "#140005", rim: "#ffd8de", n1: "#ff3b6b", n2: "#ffb43b", n3: "#a83bff"},
         {name: "Diamond", a: "#ffffff", b: "#8ad8ff", c: "#0a1a3a", rim: "#ffffff", n1: "#bff4ff", n2: "#ffffff", n3: "#ff9ff0"},
     ];
-    const prestigeOf = level => Math.max(0, Math.floor(Number(level) || 1) - 100);
+    const MAX = 500;
+    const prestigeOf = level => Math.max(0, Math.floor(Number(level) || 1) - MAX);
+    // Galaxy crests past level 100, one look per 100 levels.
+    const HIGH = [
+        null,
+        {at: 200, name: "Nova", a: "#7fe3ff", b: "#1a4a8a", c: "#020a1a", rim: "#e0f8ff", n1: "#3bc8ff", n2: "#ffffff", n3: "#2b6bff"},
+        {at: 300, name: "Quasar", a: "#3bffb0", b: "#0a5a6e", c: "#00100e", rim: "#d8fff0", n1: "#3bff8a", n2: "#3bc8ff", n3: "#c8ff3b"},
+        {at: 400, name: "Supernova", a: "#ffb03b", b: "#9a1a0a", c: "#1a0300", rim: "#fff0c8", n1: "#ff5a1a", n2: "#ffe14a", n3: "#ff3b8a"},
+        {at: 500, name: "Infinity", a: "#ffffff", b: "#b48aff", c: "#0a0420", rim: "#ffffff", n1: "#ff9ff0", n2: "#bff4ff", n3: "#ffe14a"},
+    ];
+    const highOf = level => {
+        const l = Math.min(MAX, Math.floor(Number(level) || 1));
+        return l >= 200 ? HIGH[Math.min(4, Math.floor(l / 100) - 1)] : null;
+    };
     const prestigeStyle = p => PRESTIGE[Math.min(PRESTIGE.length - 1, Math.floor((p - 1) / 10))];
 
     function svg(level) {
         const t = tierOf(level), id = "bb" + ++uid, pr = prestigeOf(level);
-        const T = pr ? Object.assign({}, TIERS[5], prestigeStyle(pr)) : TIERS[t];
+        const T = pr ? Object.assign({}, TIERS[5], prestigeStyle(pr)) : highOf(level) ? Object.assign({}, TIERS[5], highOf(level)) : TIERS[t];
         const parts = [];
         // Behind the shield: wings, laurel, spikes.
         if (t >= 4) {
@@ -84,11 +99,11 @@ window.BitBadge = (function () {
             }
             parts.push(`<text x="60" y="49" text-anchor="middle" font-size="9" font-weight="800" letter-spacing="1" fill="#fff" opacity=".95" font-family="inherit">PRESTIGE</text>
                 <text x="60" y="${pr >= 100 ? 86 : 90}" text-anchor="middle" font-size="${pr >= 100 ? 32 : 40}" font-weight="900" fill="#fff" stroke="#0c1222" stroke-width="1.2" paint-order="stroke" font-family="inherit">${pr}</text>
-                <text x="60" y="105" text-anchor="middle" font-size="9" font-weight="800" fill="${T.rim}" font-family="inherit">LV 100</text>`);
+                <text x="60" y="105" text-anchor="middle" font-size="9" font-weight="800" fill="${T.rim}" font-family="inherit">LV ${MAX}</text>`);
             return wrap(parts, id, T, t);
         }
         parts.push(`<text x="60" y="52" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" opacity=".9" font-family="inherit">LV</text>
-            <text x="60" y="${lv >= 100 ? 88 : 90}" text-anchor="middle" font-size="${lv >= 100 ? 34 : 40}" font-weight="900" fill="#fff" stroke="#0c1222" stroke-width="1.2" paint-order="stroke" font-family="inherit">${lv}</text>`);
+            <text x="60" y="${lv >= 100 ? 88 : 90}" text-anchor="middle" font-size="${lv >= 100 ? 33 : 40}" font-weight="900" fill="#fff" stroke="#0c1222" stroke-width="1.2" paint-order="stroke" font-family="inherit">${lv}</text>`);
         return wrap(parts, id, T, t);
     }
 
@@ -105,7 +120,7 @@ window.BitBadge = (function () {
     // A badge element: <span class="lvb t3">svg</span>. size in px.
     function name(level) {
         const pr = prestigeOf(level);
-        return pr ? `${prestigeStyle(pr).name} Prestige ${pr}` : TIERS[tierOf(level)].name;
+        return pr ? `${prestigeStyle(pr).name} Prestige ${pr}` : highOf(level) ? highOf(level).name : TIERS[tierOf(level)].name;
     }
     // "Level 87" or "Prestige 3".
     const text = level => (prestigeOf(level) ? `Prestige ${prestigeOf(level)}` : `Level ${Math.max(1, Math.floor(Number(level) || 1))}`);
@@ -152,5 +167,5 @@ window.BitBadge = (function () {
         hideAt = setTimeout(() => card && card.classList.remove("show"), 3600);
     }
 
-    return {html, svg, tierOf, tiers: TIERS, prestiges: PRESTIGE, prestigeOf, name, text, banner: level => tierOf(level) === 5, botLevel, levelOf, label, killCard};
+    return {html, svg, tierOf, tiers: TIERS, high: HIGH.filter(Boolean), max: MAX, prestiges: PRESTIGE, prestigeOf, name, text, banner: level => tierOf(level) === 5, botLevel, levelOf, label, killCard};
 })();
