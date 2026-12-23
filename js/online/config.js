@@ -30,6 +30,8 @@ window.BitRegions = [
     ]},
     {id: "asia", name: "Asia", subs: [
         {id: "tokyo", name: "Tokyo", lat: 35.7, lon: 139.7},
+        // Render's Singapore region (bitplanes-relay-asia in render.yaml).
+        {id: "singapore", name: "Singapore", lat: 1.35, lon: 103.8},
     ]},
     {id: "me", name: "Middle East", subs: [
         {id: "israel", name: "Israel", lat: 32.1, lon: 34.8},

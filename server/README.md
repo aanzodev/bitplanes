@@ -132,11 +132,11 @@ server in other regions:
    - Europe: France, United Kingdom, Germany
    - Oceania: Sydney
    - Brazil: São Paulo
-   - Asia: Tokyo
+   - Asia: Tokyo, Singapore
    - Middle East: Israel, Bahrain, Mumbai
 
-   Give a subregion a `url` once a server runs there. For example, the Frankfurt
-   server goes on Germany:
+   Give a subregion a `url` once a server runs there. The Frankfurt server goes on
+   Germany and the Singapore one on Singapore, for example:
 
    ```js
    {id: "germany", name: "Germany", lat: 50.1, lon: 8.7, url: "wss://bitplanes-relay-eu.onrender.com"},
