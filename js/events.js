@@ -376,7 +376,7 @@ window.BitEvents = (function () {
         return `<div class="ev-teams">${ts.map(t => {
             const who = e.players.filter(p => p.team === t.id && !p.left);
             return `<div class="ev-team ${esc(t.id)}"><div class="ev-team-head"><b>${esc(t.name)}</b>${e.state !== "lobby" ? `<span>${plural(t.kills, "kill")}</span>` : `<small>${t.size} / ${e.teamCap}</small>`}</div>
-                ${t.code ? `<div class="ev-code small"><small>${t.owner === e.you ? "Your team code: share it with your teammates" : "Team code"}</small><b>${esc(t.code)}</b><button type="button" class="pill ev-copy" data-code="${esc(t.code)}">Copy</button></div>` : ""}
+                ${t.code ? `<div class="ev-code small"><small>${t.owner === e.you ? "Your team code: share it with your teammates" : "Team code"}</small><b>${esc(t.code)}</b><button type="button" class="pill ev-copy" data-code="${esc(t.code)}">Copy</button><button type="button" class="pill ev-copy ev-copy-link" data-code="${esc(linkFor(t.code))}">🔗 Copy link</button></div>` : ""}
                 <small class="ev-team-list">${who.map(p => esc(p.name) + (p.id === t.owner ? " ★" : "")).join(", ") || "Nobody yet"}</small></div>`;
         }).join("")}</div>`;
     }
@@ -418,7 +418,8 @@ window.BitEvents = (function () {
                 <div><small>Pilots</small><b>${e.min}–${e.max}</b></div>
                 ${mapName(e.map) ? `<div><small>Map</small><b>${esc(mapName(e.map))}</b></div>` : ""}
             </div>
-            ${host && e.code ? `<div class="ev-code"><small>Join code: share it with the players</small><b>${esc(e.code)}</b><button type="button" class="pill ev-copy" data-code="${esc(e.code)}">Copy</button></div>` : ""}
+            ${host && e.code ? `<div class="ev-code"><small>Join code: share it with the players</small><b>${esc(e.code)}</b><button type="button" class="pill ev-copy" data-code="${esc(e.code)}">Copy</button><button type="button" class="pill ev-copy ev-copy-link" data-code="${esc(linkFor(e.code))}">🔗 Copy link</button>
+                <small class="ev-link">${e.state === "lobby" ? "The link opens BitPlanes and joins the event." : "The link opens BitPlanes; the event has started, so it offers to watch it live."}</small></div>` : ""}
             <p class="ev-status">${statusText(e)}</p>
             ${teamsHtml(e)}
             ${bracketHtml(e)}
@@ -523,6 +524,49 @@ window.BitEvents = (function () {
         if (ev && ev.state === "done") ev = null;
     }
 
+    // A link that opens BitPlanes and joins the event (or team) with this code. It keeps a
+    // custom server (?server=) so a link from a test server points at the same one.
+    function linkFor(code) {
+        const u = new URL(location.pathname, location.origin), server = new URLSearchParams(location.search).get("server");
+        if (server) u.searchParams.set("server", server);
+        u.searchParams.set("event", code);
+        return u.toString();
+    }
+
+    function copy(text) {
+        const fallback = () => {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.cssText = "position:fixed;opacity:0";
+            document.body.appendChild(ta);
+            ta.select();
+            let ok = false;
+            try {
+                ok = document.execCommand("copy");
+            } catch (e) {}
+            ta.remove();
+            return ok;
+        };
+        if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, fallback);
+        return Promise.resolve(fallback());
+    }
+
+    // Opened from an event link (?event=CODE): go to the Events tab and join it.
+    function fromLink() {
+        const params = new URLSearchParams(location.search), code = (params.get("event") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (!code) return;
+        params.delete("event");
+        try {
+            history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
+        } catch (e) {}
+        if (!serverUrl()) return;
+        // Let the lobby fill in the pilot's name and plane first.
+        setTimeout(() => {
+            open();
+            join(code);
+        }, 400);
+    }
+
     function init() {
         el = document.createElement("div");
         el.className = "events panel-backdrop";
@@ -551,9 +595,11 @@ window.BitEvents = (function () {
                 }
                 render();
             } else if (t.closest(".ev-copy")) {
-                const c = t.closest(".ev-copy").dataset.code;
-                if (navigator.clipboard) navigator.clipboard.writeText(c).catch(() => {});
-                t.textContent = "Copied";
+                const b = t.closest(".ev-copy");
+                copy(b.dataset.code).then(ok => {
+                    b.textContent = ok ? "Copied!" : "Couldn't copy";
+                    if (!ok) prompt("Copy this:", b.dataset.code);
+                });
             }
         });
         el.addEventListener("submit", e => {
@@ -592,8 +638,12 @@ window.BitEvents = (function () {
         }, 5000);
     }
 
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-    else init();
+    const boot = () => {
+        init();
+        fromLink();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+    else boot();
 
     return {open, close, state: () => ev, join, watch: askWatch, deleteEvent, live: () => live};
 })();

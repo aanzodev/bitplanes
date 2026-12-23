@@ -91,8 +91,17 @@ function limited(ws) {
 
 function handle(ws, msg, send) {
     const op = msg.op;
-    if (!["signup", "login", "resume", "save", "load", "logout"].includes(op)) return false;
+    if (!["signup", "login", "resume", "save", "load", "logout", "user-check", "passwd", "logout-others"].includes(op)) return false;
     const err = type => send(ws, {op: "acct-err", type, for: op});
+    if (op === "user-check") {
+        // Is this username free? (Sign-up says "taken" anyway, so this shows it while typing.)
+        const now = Date.now();
+        ws.userChecks = (ws.userChecks || []).filter(t => now - t < 60000);
+        if (ws.userChecks.push(now) > 40) return true;
+        const ok = validUser(msg.user);
+        send(ws, {op: "user-free", user: typeof msg.user === "string" ? msg.user.slice(0, 16) : "", free: ok && !accounts.has(msg.user.toLowerCase()), bad: !ok});
+        return true;
+    }
     if (op === "signup" || op === "login") {
         if (limited(ws)) return err("slow-down"), true;
         if (!validUser(msg.user)) return err("bad-user"), true;
@@ -120,6 +129,21 @@ function handle(ws, msg, send) {
     if (!a) return err("signed-out"), true;
     if (op === "resume") send(ws, {op: "acct", user: a.user, token: msg.token, savedAt: a.savedAt, resumed: true});
     else if (op === "load") send(ws, {op: "acct-data", save: a.save, savedAt: a.savedAt});
+    else if (op === "passwd") {
+        // Change the password: needs the current one. Every other device is signed out.
+        if (limited(ws)) return err("slow-down"), true;
+        if (typeof msg.old !== "string" || !crypto.timingSafeEqual(Buffer.from(hashPass(msg.old, a.salt), "hex"), Buffer.from(a.hash, "hex"))) return err("wrong-old"), true;
+        if (!validPass(msg.pass)) return err("bad-pass"), true;
+        a.salt = crypto.randomBytes(16).toString("hex");
+        a.hash = hashPass(msg.pass, a.salt);
+        a.tokens = [sha(msg.token)];
+        touch(a);
+        send(ws, {op: "acct-ok", what: "passwd"});
+    } else if (op === "logout-others") {
+        a.tokens = [sha(msg.token)];
+        touch(a);
+        send(ws, {op: "acct-ok", what: "others"});
+    }
     else if (op === "save") {
         if (!validSave(msg.save)) return err("too-big"), true;
         if (typeof msg.base === "number" && a.savedAt > msg.base + 1000) return send(ws, {op: "acct-stale", savedAt: a.savedAt}), true;

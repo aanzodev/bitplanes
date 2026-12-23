@@ -1262,3 +1262,31 @@
     border-color: rgba(255, 90, 100, 0.7);
     background: rgba(220, 50, 60, 0.35);
 }
+
+/* Rate-of-fire meter: rounds per minute while shooting */
+.fm-rof-row {
+    opacity: 0.45;
+    transition: opacity 0.2s;
+}
+
+.fm-rof-row.on {
+    opacity: 1;
+}
+
+.fm-rof i {
+    background: linear-gradient(90deg, #ffb347, #ff5a3a);
+}
+
+.fm-rof-n {
+    min-width: 46px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.fm-row small.fm-rof-u {
+    width: auto;
+}
+
+.in-cockpit .fm-row.fm-rof-row {
+    display: flex;
+}

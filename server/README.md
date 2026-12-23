@@ -38,6 +38,8 @@ username and password and log in on any device, and their progress (credits,
 aircraft, skins, upgrades, level, challenges, settings and friend code) is
 saved on the server and loaded wherever they log in. Passwords are never
 stored, only a salted scrypt hash; logins use random tokens, stored hashed.
+Players can change their password (it needs the current one, and logs out
+every other device) or log out their other devices from the Account panel.
 Accounts are saved to `accounts.json` next to `DATA_FILE` (or the file in
 `$ACCOUNTS_FILE`) every 15 seconds. **On Render's free plan that file is
 wiped when the server restarts or redeploys**, so set up the free database

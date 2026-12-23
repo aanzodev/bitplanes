@@ -106,7 +106,7 @@ async function test(group, name, fn) {
         console.log(`  ✓ ${group}: ${name} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     } catch (e) {
         results.push({group, name, ok: false, error: e.message});
-        console.log(`  ✗ ${group}: ${name}\n      ${e.message.split("\n")[0]}`);
+        console.log(`  ✗ ${group}: ${name}\n      ${e.message.split("\n")[0]}${process.env.STACK ? "\n" + e.message : ""}`);
     } finally {
         for (const p of pages) await p.context().close().catch(() => {});
     }
@@ -1000,13 +1000,17 @@ async function run() {
             g.respawnAt.delete(e);
             const e2 = foes.find(f => f !== e && f.alive);
             e2.flares = 0;
-            for (let i = 0; i < 40 && g.lock.progress < 1; i++) {
+            // Put the target 900 m ahead and wait for a full lock on it. (The loop always runs:
+            // a lock left over from the gun kill must not skip it, or the target stays parked
+            // 14 km away and the missile can't reach it.)
+            for (let i = 0; i < 40; i++) {
                 foes.forEach((f, k) => f !== e2 && f.alive && park(f, k));
                 e2.pos.copy(pl.pos).addScaledVector(pl.forward, 900);
                 e2.quat.copy(pl.quat);
                 D.advance(0.1);
+                if (g.lock.target === e2 && g.lock.progress >= 1) break;
             }
-            out.locked = !!g.lock.target && g.lock.progress >= 1;
+            out.locked = g.lock.target === e2 && g.lock.progress >= 1;
             const h = e2.health;
             g.combat.launch(pl, e2);
             for (let i = 0; i < 60 && e2.alive && e2.health === h; i++) D.advance(0.1);
@@ -1169,9 +1173,29 @@ async function run() {
             }
             return out;
         });
-        // F-22 with Reload 5 and Rapid-fire 3: about 1,490 rounds per minute, whatever the frame rate.
-        check(Math.abs(r.maxRpm - 1486 * 1.2 * 1.6) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
-        check(Math.abs(r.rpm - 1486) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
+        // F-22 with Reload 5 and Rapid-fire 3: about 1,220 rounds per minute, whatever the frame rate.
+        check(Math.abs(r.maxRpm - 1224 * 1.2 * 1.6) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
+        check(Math.abs(r.rpm - 1224) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
+    await test("flightmode", "rate-of-fire meter shows the real rounds per minute while shooting", async open => {
+        const p = await open({viewport: {width: 960, height: 540}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "free"}));
+        await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        check(await p.evaluate(() => document.querySelector(".fm-rof-n").textContent === "0" && !document.querySelector(".fm-rof-row").classList.contains("on")), "meter not idle");
+        await p.evaluate(() => {
+            const g = BitFlightMode.state();
+            g.player.ammo = g.player.maxAmmo = 100000;
+            g.held.add("fire");
+        });
+        // Wait until a full second of shots is in the meter, then read it.
+        await p.waitForFunction(() => BitFlightMode.state().time > 3 && BitFlightMode.state().rof.log.length > 5, null, {timeout: 30000});
+        await p.waitForTimeout(1500);
+        const r = await p.evaluate(() => ({shown: Number(document.querySelector(".fm-rof-n").textContent.replace(/\D/g, "")),
+            on: document.querySelector(".fm-rof-row").classList.contains("on"), expect: 60 / BitFlightMode.gunInterval(BitFlightMode.state().player)}));
+        await p.evaluate(() => BitFlightMode.state().held.delete("fire"));
+        check(r.on && Math.abs(r.shown - r.expect) < r.expect * 0.08, "meter " + JSON.stringify(r));
         check(!p.errors.length, p.errors.join(" | "));
     });
 
@@ -1246,6 +1270,88 @@ async function run() {
         check(r[0] === 10 && r[1] === 2, JSON.stringify(r));
     });
 
+    await test("online", "accounts: sign-up checks the name and passwords; changing the password logs out other devices", async open => {
+        let step = "";
+        try {
+            await accountSteps(open, s => (step = s));
+        } catch (e) {
+            throw new Error(`${step}: ${e.message}`);
+        }
+    });
+
+    async function accountSteps(open, at) {
+        const user = "ace" + Math.floor(Math.random() * 1e6), pass = "first-pass1", next = "Second-pass2!";
+        const text = (p, sel) => p.evaluate(s => (document.querySelector(s) || {}).textContent || "", sel);
+        at("sign up form");
+        const c = await open({query: q});
+        await c.waitForFunction(() => window.BitAccount && window.BitMarket);
+        await c.click(".open-account");
+        await c.click('.account .set-tab[data-tab="signup"]');
+        await c.waitForFunction(() => !document.querySelector(".acct-go").disabled, null, {timeout: 15000});
+        await c.fill('.acct-form input[name="user"]', user);
+        await c.waitForFunction(u => /^Available/.test(document.querySelector('.acct-hint[data-for="user"]').textContent), user, {timeout: 10000});
+        await c.fill('.acct-form input[name="pass"]', pass);
+        await c.fill('.acct-form input[name="pass2"]', pass + "x");
+        check(/Doesn't match/.test(await text(c, '.acct-hint[data-for="pass2"]')), "mismatch hint");
+        check(Number(await c.evaluate(() => document.querySelector(".acct-meter").dataset.score)) >= 2, "strength meter");
+        await c.click(".acct-go");
+        check(/don't match/.test(await text(c, ".acct-msg.err")) && !(await c.evaluate(() => BitAccount.signedIn())), "signed up with mismatched passwords");
+        at("show password");
+        // Show password turns both fields into text.
+        await c.click(".acct-eye");
+        check(await c.evaluate(() => [...document.querySelectorAll(".acct-form input[name^=pass]")].every(i => i.type === "text")), "show password");
+        await c.fill('.acct-form input[name="pass2"]', pass);
+        await c.click(".acct-go");
+        await c.waitForFunction(() => BitAccount.signedIn(), null, {timeout: 10000});
+        check(/Account created/.test(await text(c, ".acct-msg.ok")) && /Level \d+/.test(await text(c, ".acct-chips")), "signed-in card");
+
+        at("second device");
+        // A second device sees the name is taken, then logs in.
+        const d = await open({query: q});
+        await d.waitForFunction(() => window.BitAccount);
+        await d.click(".open-account");
+        await d.click('.account .set-tab[data-tab="signup"]');
+        await d.waitForFunction(() => !document.querySelector(".acct-go").disabled, null, {timeout: 15000});
+        await d.fill('.acct-form input[name="user"]', user);
+        await d.waitForFunction(() => /^Taken/.test(document.querySelector('.acct-hint[data-for="user"]').textContent), null, {timeout: 10000});
+        await d.click('.account .set-tab[data-tab="login"]');
+        check(/replaces this device's progress/.test(await text(d, ".acct-carry")), "login warns about replacing progress");
+        await d.fill('.acct-form input[name="user"]', user);
+        await d.fill('.acct-form input[name="pass"]', pass);
+        await Promise.all([d.waitForNavigation({timeout: 15000}), d.click(".acct-go")]);
+        await d.waitForFunction(() => window.BitAccount && BitAccount.signedIn(), null, {timeout: 15000});
+
+        at("change password");
+        // Change the password on the first device: the wrong current one is refused.
+        await c.click(".acct-security summary");
+        await c.fill('.acct-passwd input[name="old"]', "not-it-at-all");
+        await c.fill('.acct-passwd input[name="pass"]', next);
+        await c.fill('.acct-passwd input[name="pass2"]', next);
+        await c.click(".acct-change");
+        await c.waitForFunction(() => /current password isn't right/.test((document.querySelector(".acct-msg.err") || {}).textContent || ""), null, {timeout: 10000});
+        await c.fill('.acct-passwd input[name="old"]', pass);
+        await c.fill('.acct-passwd input[name="pass"]', next);
+        await c.fill('.acct-passwd input[name="pass2"]', next);
+        await c.click(".acct-change");
+        await c.waitForFunction(() => /Password changed/.test((document.querySelector(".acct-msg.ok") || {}).textContent || ""), null, {timeout: 10000});
+        check(await c.evaluate(() => BitAccount.signedIn()), "the device that changed it stays signed in");
+
+        at("other device signed out");
+        // The other device is signed out when it comes back, and the old password no longer works.
+        await d.reload();
+        await d.waitForFunction(() => window.BitAccount && !BitAccount.signedIn(), null, {timeout: 15000});
+        await d.click(".open-account");
+        await d.waitForFunction(() => !document.querySelector(".acct-go").disabled, null, {timeout: 15000});
+        await d.fill('.acct-form input[name="user"]', user);
+        await d.fill('.acct-form input[name="pass"]', pass);
+        await d.click(".acct-go");
+        await d.waitForFunction(() => /Wrong username or password/.test(document.querySelector(".account").textContent), null, {timeout: 10000});
+        await d.fill('.acct-form input[name="pass"]', next);
+        await Promise.all([d.waitForNavigation({timeout: 15000}), d.click(".acct-go")]);
+        await d.waitForFunction(() => window.BitAccount && BitAccount.signedIn(), null, {timeout: 15000});
+        check(!c.errors.length && !d.errors.length, c.errors.concat(d.errors).join(" | "));
+    }
+
     await test("online", "accounts: sign up, log in on another device, progress follows", async open => {
         const user = "pilot" + Math.floor(Math.random() * 1e6), pass = "hunter22";
         const a = await open({query: q});
@@ -1256,6 +1362,7 @@ async function run() {
         await a.waitForFunction(() => !document.querySelector(".acct-go").disabled, null, {timeout: 15000});
         await a.fill('.acct-form input[name="user"]', user);
         await a.fill('.acct-form input[name="pass"]', pass);
+        await a.fill('.acct-form input[name="pass2"]', pass);
         await a.click(".acct-go");
         await a.waitForFunction(() => BitAccount.signedIn(), null, {timeout: 10000});
 
@@ -1420,6 +1527,37 @@ async function run() {
         check(await b.evaluate(() => !BitMarket.state().owned.includes("f16")), "the loser got the prize");
         const ping = await a.evaluate(url => BitFlightMode.pingServer(url), relay.url);
         check(ping > 0 && ping < 2000, "ping " + ping);
+    });
+
+    await test("online", "events: the host's copy link opens BitPlanes and joins, or offers to watch once it has started", async open => {
+        const storage = (name, extra) => Object.assign({nickname: name, progress: JSON.stringify({xp: 999999}), settings: JSON.stringify({dfQuality: "low"})}, extra || {});
+        const host = await open({query: q, storage: storage("Host", {adminCode: "test-admin-code"})});
+        await host.evaluate(() => {
+            document.querySelector(".open-events").click();
+            const f = document.querySelector(".events .ev-form");
+            f.name.value = "Link Cup";
+            f.querySelector("button[type=submit]").click();
+        });
+        await host.waitForFunction(() => document.querySelector(".events .ev-copy-link"), null, {timeout: 15000});
+        const r = await host.evaluate(async () => {
+            const b = document.querySelector(".events .ev-copy-link");
+            b.click();
+            await new Promise(res => setTimeout(res, 300));
+            return {link: b.dataset.code, code: document.querySelector(".events .ev-code b").textContent, label: b.textContent};
+        });
+        const u = new URL(r.link);
+        check(u.searchParams.get("event") === r.code && u.searchParams.get("server") && /Copied|copy/.test(r.label), "link " + JSON.stringify(r));
+        const query = u.search + "&direct=off";
+        const a = await open({query, storage: storage("Ana")}), b = await open({query, storage: storage("Bo")});
+        await host.waitForFunction(() => document.querySelectorAll(".events .ev-players li:not(.ev-empty)").length === 2, null, {timeout: 15000});
+        check(await a.evaluate(() => !document.querySelector(".events").hidden && !/event=/.test(location.search)), "the link didn't open the Events tab");
+        await host.evaluate(() => document.querySelector(".ev-start").click());
+        for (const p of [a, b]) await p.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().event, null, {timeout: 180000});
+        // Too late to join: the same link offers to watch it live.
+        const late = await open({query, storage: storage("Cy")});
+        await late.waitForFunction(() => /watch it live/.test((document.querySelector(".events .ev-note") || {}).textContent || ""), null, {timeout: 15000});
+        await late.evaluate(() => document.querySelector(".ev-note .ev-watch").click());
+        await late.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().spectate, null, {timeout: 180000});
     });
 
     await test("online", "events: team codes, watching live with a free camera, viewer count, admin deletes mid-match", async open => {
