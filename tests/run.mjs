@@ -231,6 +231,55 @@ async function run() {
         check(!missing.length, "missing: " + missing.join(", "));
     });
 
+    await test("2d", "admin aimbot leads the shot onto the enemy plane ahead", async open => {
+        const p = await open();
+        await p.click(".play-btn");
+        await p.waitForFunction(() => BitEngine.player.hasPlane() && BitEngine.world.participants.some(x => x !== BitEngine.player && x.hasPlane()), null, {timeout: 15000});
+        const r = await p.evaluate(() => {
+            const W = BitEngine.world, me = BitEngine.player.hasPlane(), fire = BitEngine.require(14).d, Bullet = BitEngine.require(15).a;
+            const foe = W.participants.find(x => x !== BitEngine.player && x.hasPlane()).hasPlane();
+            W.frozen = false;
+            // Me flying right; the enemy 300 px ahead, 60 px above, crossing downwards.
+            me.position = {x: 1000, y: 300};
+            me.velocity = {x: 30, y: 0};
+            me.forward = {x: 1, y: 0};
+            me.ammo = 50;
+            foe.team = null;
+            foe.position = {x: 1300, y: 240};
+            foe.velocity = {x: -10, y: 25};
+            const shot = aim => {
+                window.BitAimbot = aim;
+                const before = new Set([...W].filter(o => o instanceof Bullet));
+                fire(W, me, true);
+                const b = [...W].find(o => o instanceof Bullet && !before.has(o));
+                W.delete(b);
+                // Fly the bullet and the enemy forward (the engine moves 4 units of velocity per second-step).
+                let bp = {x: b.position.x, y: b.position.y}, bv = {x: b.velocity.x, y: b.velocity.y}, fp = {x: foe.position.x, y: foe.position.y}, miss = 1e9;
+                for (let i = 0; i < 400; i++) {
+                    const dt = 0.005;
+                    bv.y += 9.81 * dt;
+                    bp = {x: bp.x + bv.x * dt, y: bp.y + bv.y * dt};
+                    fp = {x: fp.x + foe.velocity.x * dt, y: fp.y + foe.velocity.y * dt};
+                    miss = Math.min(miss, Math.hypot(bp.x - fp.x, bp.y - fp.y));
+                }
+                return Math.round(miss * 10) / 10;
+            };
+            const out = {plain: shot(false), aimed: shot(true)};
+            // Nothing to aim at behind you: the gun fires straight.
+            foe.position = {x: 700, y: 300};
+            window.BitAimbot = true;
+            const before = new Set([...W].filter(o => o instanceof Bullet));
+            fire(W, me, true);
+            const b = [...W].find(o => o instanceof Bullet && !before.has(o));
+            out.straight = Math.abs(b.velocity.y - me.velocity.y) < 0.01;
+            window.BitAimbot = false;
+            return out;
+        });
+        check(r.aimed < 4 && r.plain > 25 && r.straight, JSON.stringify(r));
+        if (process.env.SHOW) console.log("      " + JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
     await test("2d", "take off, shoot, eject in your pilot skin", async open => {
         const p = await open({storage: {skins: {owned: ["rookie", "neon"], selected: "neon"}}});
         await p.click(".play-btn");
@@ -1383,9 +1432,30 @@ async function run() {
         await b.waitForTimeout(1500);
         await b.evaluate(() => (BitMarket.setCoins(5000), BitAccount.saveNow()));
         await b.waitForTimeout(800);
-        await Promise.all([a.waitForNavigation({timeout: 15000}), a.evaluate(() => BitAccount.saveNow())]);
-        await a.waitForFunction(() => window.BitMarket, null, {timeout: 15000});
+        // The first device doesn't reload by itself: it asks.
+        const navs = [];
+        a.on("framenavigated", f => f === a.mainFrame() && navs.push(f.url()));
+        await a.evaluate(() => BitAccount.saveNow());
+        await a.waitForSelector(".acct-newer", {timeout: 15000});
+        await a.waitForTimeout(2500);
+        check(!navs.length, "the page reloaded by itself");
+        await Promise.all([a.waitForNavigation({timeout: 15000}), a.click(".acct-newer-load")]);
+        await a.waitForFunction(() => window.BitMarket && window.BitAccount, null, {timeout: 15000});
         check(await a.evaluate(() => BitMarket.state().coins) === 5000, "the first device didn't pick up the newer save");
+
+        // Both pages open on the same account: neither keeps reloading the other.
+        const navA = [], navB = [];
+        a.on("framenavigated", f => f === a.mainFrame() && navA.push(1));
+        b.on("framenavigated", f => f === b.mainFrame() && navB.push(1));
+        await b.reload();
+        await b.waitForFunction(() => window.BitAccount && BitAccount.signedIn(), null, {timeout: 15000});
+        await a.reload();
+        await a.waitForFunction(() => window.BitAccount && BitAccount.signedIn(), null, {timeout: 15000});
+        navA.length = navB.length = 0;
+        await a.evaluate(() => BitAccount.saveNow());
+        await b.evaluate(() => BitAccount.saveNow());
+        await a.waitForTimeout(4000);
+        check(!navA.length && !navB.length, `pages reloaded by themselves: a ${navA.length}, b ${navB.length}`);
     });
 
     await test("online", "setlevel needs the admin code from the server", async open => {

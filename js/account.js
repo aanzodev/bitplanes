@@ -110,34 +110,87 @@ window.BitAccount = (function () {
         kind = k || "";
     }
 
+    // A short fingerprint of a save, so a page that just loaded the account's progress
+    // knows it has nothing new to send (sending it anyway made two open tabs reload each
+    // other over and over).
+    function sum(text) {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+        return (h >>> 0).toString(16);
+    }
+
+    // Reload to pick up the account's progress, but never twice in a row by itself.
+    function reloadOnce(why) {
+        let last = 0;
+        try {
+            last = Number(sessionStorage.getItem("acctReload") || 0);
+            sessionStorage.setItem("acctReload", String(Date.now()));
+        } catch (e) {}
+        if (why !== "login" && Date.now() - last < 60000) return newer(true);
+        location.reload();
+    }
+
+    // Another device or tab saved newer progress: ask instead of reloading mid-flight.
+    let waiting = false;
+    function newer(on) {
+        waiting = on;
+        let bar = document.querySelector(".acct-newer");
+        if (!on) return bar && bar.remove();
+        if (bar) return;
+        bar = document.createElement("div");
+        bar.className = "acct-newer";
+        bar.innerHTML = `<span>Your account was saved on another device or tab.</span>
+            <button type="button" class="acct-newer-load">Load it</button><button type="button" class="acct-newer-keep">Keep this one</button>`;
+        bar.addEventListener("click", ev => {
+            if (ev.target.closest(".acct-newer-load")) {
+                newer(false);
+                try {
+                    sessionStorage.removeItem("acctReload");
+                } catch (e) {}
+                send({op: "load", token: acct.token, why: "user"});
+            } else if (ev.target.closest(".acct-newer-keep")) {
+                newer(false);
+                const save = collect(), json = JSON.stringify(save);
+                lastSent = json;
+                send({op: "save", token: acct.token, save, base: Date.now() + 3600000});
+            }
+        });
+        document.body.appendChild(bar);
+    }
+
+    function synced(at) {
+        lastSent = JSON.stringify(collect());
+        store(Object.assign({}, acct, {syncedAt: at, sum: sum(lastSent)}));
+    }
+
     function onMessage(msg) {
         if (msg.op === "acct") {
             busy = false;
             if (msg.resumed) {
                 write(Object.assign({}, acct, {user: msg.user}));
                 if (msg.savedAt > (acct.syncedAt || 0) + 1000) send({op: "load", token: acct.token});
-                else autosave(true);
+                else autosave(false);
                 return;
             }
             if (msg.fresh) {
                 write({user: msg.user, token: msg.token, syncedAt: msg.savedAt});
-                lastSent = JSON.stringify(collect());
+                synced(msg.savedAt);
                 say(`Account created. This device's progress now saves to ${msg.user}.`, "ok");
                 return paint();
             }
             write({user: msg.user, token: msg.token, syncedAt: msg.savedAt});
             apply(msg.save);
-            lastSent = JSON.stringify(collect());
-            location.reload();
+            synced(msg.savedAt);
+            reloadOnce("login");
         } else if (msg.op === "acct-data") {
             apply(msg.save);
-            write(Object.assign({}, acct, {syncedAt: msg.savedAt}));
-            location.reload();
+            synced(msg.savedAt);
+            reloadOnce("data");
         } else if (msg.op === "acct-stale") {
-            send({op: "load", token: acct.token});
+            newer(true);
         } else if (msg.op === "saved") {
             // Only the "Last saved" time changes: don't redraw the panel under the player's mouse.
-            if (acct) store(Object.assign({}, acct, {syncedAt: msg.savedAt}));
+            if (acct) store(Object.assign({}, acct, {syncedAt: msg.savedAt, sum: sum(lastSent)}));
             tickAgo();
         } else if (msg.op === "logged-out") {
             write(null);
@@ -162,9 +215,9 @@ window.BitAccount = (function () {
     }
 
     function autosave(force) {
-        if (!acct || !acct.token || !ready) return;
+        if (!acct || !acct.token || !ready || (waiting && !force)) return;
         const save = collect(), json = JSON.stringify(save);
-        if (!force && json === lastSent) return;
+        if (!force && (json === lastSent || sum(json) === acct.sum)) return;
         lastSent = json;
         send({op: "save", token: acct.token, save, base: acct.syncedAt || 0});
     }

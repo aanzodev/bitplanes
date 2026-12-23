@@ -1490,6 +1490,43 @@ main .lobby-right .lobby-mode {
     justify-self: start;
 }
 
+.acct-newer {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    z-index: 1200;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100% - 32px);
+    padding: 10px 12px;
+    border-left: 3px solid #e0a74a;
+    border-radius: 4px;
+    color: #dfe9f5;
+    background: #0b1a34;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    font-size: 14px;
+    font-weight: 700;
+    transform: translateX(-50%);
+}
+
+.acct-newer button {
+    padding: 6px 12px;
+    border: 1px solid #34496a;
+    border-radius: 3px;
+    color: #dfe9f5;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.acct-newer .acct-newer-load {
+    border-color: #e6d32b;
+    color: #14181f;
+    background: #e6d32b;
+}
+
 @media only screen and (max-width: 760px) {
     .lobby-account .account-label {
         display: none;

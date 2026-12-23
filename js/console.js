@@ -388,12 +388,12 @@
             },
         },
         aimbot: {
-            help: "Toggle: your guns aim themselves at the plane ahead (3D Flight Mode: bots and online)",
+            help: "Toggle: your guns aim themselves at the enemy plane ahead (2D and 3D Flight Mode)",
             run() {
-                const D = window.BitFlightMode;
-                if (!D) throw new Error("3D Flight Mode isn't loaded.");
-                D.aimbot = !D.aimbot;
-                print(`Aimbot ${D.aimbot ? "on" : "off"}. Works in every 3D Flight Mode match, bots and online.`, "ok");
+                const D = window.BitFlightMode, on = !window.BitAimbot;
+                window.BitAimbot = on;
+                if (D) D.aimbot = on;
+                print(`Aimbot ${on ? "on" : "off"}. Works in 2D and in every 3D Flight Mode match, bots and online (2D online: when you host).`, "ok");
             },
         },
         adminpanel: {help: "Open the admin panel", run: () => openPanel()},
@@ -443,7 +443,7 @@
             {label: "Reset credits, planes and upgrades", cmd: "reset", danger: true},
         ]},
         {title: "In flight", rows: [
-            {label: "Aimbot (3D: bots and online)", cmd: "aimbot", button: "Toggle", state: () => !!(window.BitFlightMode && window.BitFlightMode.aimbot)},
+            {label: "Aimbot (2D and 3D)", cmd: "aimbot", button: "Toggle", state: () => !!window.BitAimbot},
             {label: "God mode (2D)", cmd: "god", button: "Toggle"},
             {label: "Repair (2D)", cmd: "heal"},
             {label: "Reload (2D)", cmd: "refill"},

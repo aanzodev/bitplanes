@@ -45,7 +45,7 @@ BitModules[14] = function (M, j, t) {
             setInterval(() => {
                 let t = j.hasPlane();
                 if (t)
-                    (u && (c(M, t), g.c.bullets++, N()),
+                    (u && (c(M, t, !0), g.c.bullets++, N()),
                         e && ((t.thrust -= 2), t.thrust < 0 && (t.thrust = 0), N()),
                         I &&
                             ((t.thrust += 2),
@@ -126,18 +126,47 @@ BitModules[14] = function (M, j, t) {
         (t > L.l && (i = 1 - 1 / 1.5), (M.angle += 10 * (M.smart ? 1.8 : 1) * i * M.elevator * j));
     }
 
-    function c(M, j) {
+    // Admin aimbot (console: aimbot): where to point a shot so it meets the enemy plane
+    // ahead. Bullets keep the shooter's speed and fall with gravity (9.81, in the same
+    // time units as velocity), and the world wraps left to right.
+    function aimAt(M, p, from) {
+        const S = 120 * (p.bulletSpeed || 1), W = M.width || 0, G = 9.81, cone = Math.cos(Math.PI / 4);
+        let best = null, bestDot = cone;
+        for (const o of M) {
+            if (!(o instanceof u.a) || o === p || (p.team && o.team === p.team)) continue;
+            let dx = o.position.x - from.x;
+            W && Math.abs(dx) > W / 2 && (dx -= Math.sign(dx) * W);
+            const dy = o.position.y - from.y, d = Math.hypot(dx, dy);
+            if (d < 1 || d > 900) continue;
+            const dot = (dx * p.forward.x + dy * p.forward.y) / d;
+            dot > bestDot && ((best = {o, dx, dy}), (bestDot = dot));
+        }
+        if (!best) return null;
+        const vx = best.o.velocity.x - p.velocity.x, vy = best.o.velocity.y - p.velocity.y;
+        let t = Math.hypot(best.dx, best.dy) / S, qx = 0, qy = 0;
+        for (let k = 0; k < 5; k++) {
+            qx = best.dx + vx * t;
+            qy = best.dy + vy * t - 0.5 * G * t * t;
+            t = Math.hypot(qx, qy) / S;
+        }
+        const q = Math.hypot(qx, qy);
+        return q > 0 ? Object(N.s)(qx / q, qy / q) : null;
+    }
+
+    function c(M, j, aim) {
         if (M.frozen) return;
         if (M.has(j)) {
             if (j.ammo > 0) {
                 (j.ammo--, window.BitSound && window.BitSound.gun(j));
-                const t = (function (M) {
-                    const j = new e.a(M);
+                const t = (function (P) {
+                    const j = new e.a(P),
+                        from = Object(N.a)(P.position, Object(N.e)(P.forward, P.radius + 5)),
+                        dir = (aim && window.BitAimbot && aimAt(M, P, from)) || P.forward;
                     return (
-                        j.move(Object(N.a)(M.position, Object(N.e)(M.forward, M.radius + 5))),
+                        j.move(from),
                         (j.velocity = Object(N.a)(
-                            Object(N.c)(M.velocity),
-                            Object(N.e)(M.forward, 120 * (M.bulletSpeed || 1)),
+                            Object(N.c)(P.velocity),
+                            Object(N.e)(dir, 120 * (P.bulletSpeed || 1)),
                         )),
                         j
                     );
