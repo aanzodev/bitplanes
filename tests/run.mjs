@@ -1008,8 +1008,19 @@ async function run() {
             }
             out.locked = !!g.lock.target && g.lock.progress >= 1;
             const h = e2.health;
+            // The target flies straight while the missile is on its way (no AI dodging), so
+            // this checks that a locked missile hits, not whether the bot happens to evade it.
+            const think = e2.pilot.think;
+            e2.pilot.think = () => {
+                e2.input = {pitch: 0, roll: 0, yaw: 0, throttle: 0.6, boost: false};
+                e2.pilot.wantFire = false;
+            };
             g.combat.launch(pl, e2);
-            for (let i = 0; i < 60 && e2.alive && e2.health === h; i++) D.advance(0.1);
+            for (let i = 0; i < 60 && e2.alive && e2.health === h; i++) {
+                foes.forEach((f, k) => f !== e2 && f.alive && park(f, k));
+                D.advance(0.1);
+            }
+            e2.pilot.think = think;
             out.missileHit = e2.health < h || !e2.alive;
             const shooter = foes.find(f => f !== e && f !== e2 && f.alive) || e2;
             shooter.pos.copy(pl.pos).addScaledVector(pl.forward, -1500);
