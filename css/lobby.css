@@ -3491,3 +3491,224 @@ tr.galaxy-banner td {
     color: #c9d6e3;
     font-size: 12px;
 }
+
+/* Events: tournaments for prizes */
+.events {
+    z-index: 1040;
+    background: radial-gradient(ellipse at 50% 20%, rgba(36, 64, 126, 0.78), rgba(6, 10, 24, 0.92));
+}
+
+.events .panel {
+    max-width: 720px;
+    background: linear-gradient(180deg, #17254a, #0d1530);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+}
+
+.events .shop-header h2 {
+    font-size: 30px;
+    font-weight: 900;
+}
+
+.events .shop-note {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.events h3 {
+    margin: 18px 0 8px;
+    font-size: 18px;
+}
+
+.events h3 small {
+    font-weight: 400;
+    opacity: 0.6;
+}
+
+.ev-note {
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: rgba(255, 196, 0, 0.14);
+    border: 1px solid rgba(255, 196, 0, 0.4);
+}
+
+.ev-card {
+    padding: 16px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ev-card.ev-live {
+    border-color: #3fe0c8;
+    box-shadow: 0 0 18px rgba(63, 224, 200, 0.25);
+}
+
+.ev-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.ev-head h3 {
+    margin: 0;
+    font-size: 22px;
+}
+
+.ev-state {
+    padding: 3px 10px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.ev-live .ev-state {
+    background: #3fe0c8;
+    color: #06202a;
+}
+
+.ev-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+}
+
+.ev-facts small, .ev-code small {
+    display: block;
+    opacity: 0.6;
+    font-size: 12px;
+}
+
+.ev-facts b .coin {
+    vertical-align: -2px;
+}
+
+.ev-code {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px dashed rgba(255, 255, 255, 0.3);
+}
+
+.ev-code small {
+    flex-basis: 100%;
+}
+
+.ev-code b {
+    font-size: 28px;
+    letter-spacing: 6px;
+    font-family: ui-monospace, monospace;
+}
+
+.ev-status {
+    font-weight: 700;
+}
+
+.ev-players {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    counter-reset: ev;
+}
+
+.ev-players li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    counter-increment: ev;
+}
+
+.ev-players li::before {
+    content: counter(ev);
+    width: 20px;
+    opacity: 0.5;
+}
+
+.ev-players li.ev-empty::before {
+    content: "";
+}
+
+.ev-players li.me {
+    background: rgba(63, 224, 200, 0.12);
+}
+
+.ev-players li.gone {
+    opacity: 0.45;
+}
+
+.ev-p-name {
+    flex: 1;
+    font-weight: 700;
+}
+
+.ev-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.ev-join-row {
+    display: flex;
+    gap: 8px;
+}
+
+.ev-join-row input {
+    flex: 1;
+    max-width: 220px;
+    font-size: 22px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    font-family: ui-monospace, monospace;
+}
+
+.events input, .events select {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(0, 0, 0, 0.3);
+    color: #fff;
+}
+
+.ev-form {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ev-form label {
+    display: grid;
+    gap: 4px;
+    font-size: 13px;
+    opacity: 0.95;
+}
+
+.ev-form .ev-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ev-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.ev-players .ev-kick {
+    padding: 3px 10px;
+    font-size: 12px;
+    min-height: 0;
+}

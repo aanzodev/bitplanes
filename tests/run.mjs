@@ -1360,6 +1360,67 @@ async function run() {
         await a.waitForFunction(() => !BitFlightMode.state().planes.some(x => x.remote), null, {timeout: 5000});
         check(!a.errors.length && !b.errors.length, a.errors.concat(b.errors).join(" | "));
     });
+
+    await test("online", "events: admin hosts a tournament, code to join, leaving kicks, winner gets the prize", async open => {
+        const storage = (name, extra) => Object.assign({nickname: name, progress: JSON.stringify({xp: 999999}), settings: JSON.stringify({dfQuality: "low"})}, extra || {});
+        const host = await open({query: q, storage: storage("Host", {adminCode: "test-admin-code"})});
+        const a = await open({query: q, storage: storage("Ana")}), b = await open({query: q, storage: storage("Bo")}), c = await open({query: q, storage: storage("Cy")});
+        // Only an admin sees the form; players only see the code box.
+        check(await a.evaluate(() => (document.querySelector(".open-events").click(), !document.querySelector(".events .ev-form") && !!document.querySelector(".events .ev-join"))), "player sees the host form");
+        const nav = await host.evaluate(() => [...document.querySelectorAll(".lobby-nav .nav-tab")].map(t => t.textContent.trim()));
+        check(nav.indexOf("Events") === nav.indexOf("Locker") + 1, "Events is not next to Locker: " + nav);
+        await host.evaluate(() => {
+            document.querySelector(".open-events").click();
+            const f = document.querySelector(".events .ev-form");
+            f.name.value = "Test Cup";
+            f.coins.value = "12345";
+            f.plane.value = "f16";
+            f.min.value = "2";
+            f.max.value = "3";
+            f.kills.value = "1";
+            f.minutes.value = "5";
+            f.querySelector("button[type=submit]").click();
+        });
+        await host.waitForFunction(() => document.querySelector(".events .ev-code b"), null, {timeout: 15000});
+        const code = await host.evaluate(() => document.querySelector(".events .ev-code b").textContent);
+        check(/^[A-Z0-9]{6}$/.test(code), "bad code " + code);
+        check(await host.evaluate(() => document.querySelector(".ev-start").disabled), "start allowed with nobody in it");
+        // A wrong code doesn't get in.
+        await a.evaluate(() => BitEvents.join("ZZZZZZ"));
+        await a.waitForFunction(() => /No event has that code/.test(document.querySelector(".events .ev-body").textContent), null, {timeout: 10000});
+        for (const p of [a, b, c]) await p.evaluate(code => {
+            document.querySelector(".open-events").click();
+            BitEvents.join(code);
+        }, code);
+        await host.waitForFunction(() => document.querySelectorAll(".events .ev-players li:not(.ev-empty)").length === 3, null, {timeout: 10000});
+        // Leaving the website takes Cy out of the lobby.
+        await c.context().close();
+        await host.waitForFunction(() => document.querySelectorAll(".events .ev-players li:not(.ev-empty)").length === 2, null, {timeout: 10000});
+        const coins0 = await a.evaluate(() => BitMarket.state().coins);
+        await host.evaluate(() => document.querySelector(".ev-start").click());
+        for (const p of [a, b]) await p.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().event && !document.querySelector(".fm-loading"), null, {timeout: 180000});
+        await a.waitForFunction(() => BitFlightMode.state().planes.some(x => x.remote && x.name === "Bo" && x.alive), null, {timeout: 20000});
+        check(await a.evaluate(() => /Test Cup/.test(document.querySelector(".fm-event").textContent) && !!document.querySelector(".fm-ping")), "no event bar or ping");
+        const aim = await a.evaluate(() => {
+            const p = BitFlightMode.state().player, t = p.pos.clone().addScaledVector(p.forward, 90);
+            return {t: [t.x, t.y, t.z], q: [p.quat.x, p.quat.y, p.quat.z, p.quat.w]};
+        });
+        await b.evaluate(({t, q}) => {
+            const p = BitFlightMode.state().player;
+            p.pos.set(...t);
+            p.quat.set(...q);
+            p.health = 15;
+        }, aim);
+        await a.waitForTimeout(1200);
+        await a.evaluate(() => BitFlightMode.state().held.add("fire"));
+        await host.waitForFunction(() => /Ana won/.test(document.querySelector(".events .ev-status").textContent), null, {timeout: 15000});
+        await a.evaluate(() => BitFlightMode.state().held.delete("fire"));
+        const won = await a.evaluate(() => ({coins: BitMarket.state().coins, owns: BitMarket.state().owned.includes("f16")}));
+        check(won.coins - coins0 === 12345 && won.owns, "prize not given: " + JSON.stringify(won) + " from " + coins0);
+        check(await b.evaluate(() => !BitMarket.state().owned.includes("f16")), "the loser got the prize");
+        const ping = await a.evaluate(url => BitFlightMode.pingServer(url), relay.url);
+        check(ping > 0 && ping < 2000, "ping " + ping);
+    });
 }
 
 

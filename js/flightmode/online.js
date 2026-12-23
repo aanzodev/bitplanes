@@ -2,7 +2,7 @@
 // the other pilots' planes in step with what they send.
 (function () {
     const D = (window.BitFlightMode = window.BitFlightMode || {});
-    const SEND_HZ = 12;
+    const SEND_HZ = 20;
 
     function url() {
         const O = window.BitOnline;
@@ -11,13 +11,71 @@
 
     D.skyAvailable = () => !!url();
 
-    // Opens a socket and joins a sky. Resolves with what the server sent.
-    D.skyConnect = function (info) {
-        return new Promise((resolve, reject) => {
-            const u = url();
-            if (!u) return reject(new Error("Online play isn't set up here (no server)."));
-            let ws, done = false;
+    // Sky servers in different parts of the world (js/online/config.js). With more than
+    // one, players fly on the one with the lowest ping, or the one picked in Settings.
+    D.skyServers = function () {
+        const main = url(), list = (window.BitSkyServers || []).filter(s => s && /^wss?:\/\//.test(s.url || ""));
+        if (!main) return [];
+        if (new URLSearchParams(location.search).get("server")) return [{id: "main", name: "Main", url: main}];
+        return list.length ? list : [{id: "main", name: "Main", url: main}];
+    };
+
+    // Round trip in ms to a server (Infinity when it doesn't answer in time).
+    D.pingServer = function (u, wait = 6000) {
+        return new Promise(resolve => {
+            let ws, best = Infinity, n = 0;
+            const done = () => {
+                clearTimeout(timer);
+                try {
+                    ws.close();
+                } catch (e) {}
+                resolve(best);
+            };
+            const timer = setTimeout(done, wait);
             try {
+                ws = new WebSocket(u);
+            } catch (e) {
+                return done();
+            }
+            const ping = () => ws.send(JSON.stringify({op: "ping", t: performance.now()}));
+            ws.onopen = ping;
+            ws.onerror = done;
+            ws.onmessage = ev => {
+                let m;
+                try {
+                    m = JSON.parse(ev.data);
+                } catch (e) {
+                    return;
+                }
+                if (m.op !== "pong") return;
+                best = Math.min(best, performance.now() - m.t);
+                if (++n < 3) ping();
+                else done();
+            };
+        });
+    };
+
+    // The sky server to use: the one picked in Settings, else the lowest ping.
+    D.pickSkyServer = async function () {
+        const list = D.skyServers();
+        if (list.length < 2) return list[0] ? Object.assign({ping: null}, list[0]) : null;
+        const want = window.BitSettings ? window.BitSettings.get("skyRegion") || "auto" : "auto";
+        const fixed = list.find(s => s.id === want);
+        if (fixed) return Object.assign({ping: null}, fixed);
+        const pings = await Promise.all(list.map(s => D.pingServer(s.url)));
+        let best = 0;
+        pings.forEach((p, i) => p < pings[best] && (best = i));
+        return Object.assign({ping: isFinite(pings[best]) ? Math.round(pings[best]) : null}, list[best]);
+    };
+
+    // Opens a socket (or uses opts.ws, already open) and joins a sky. Resolves with what
+    // the server sent. opts.event joins that tournament's private sky.
+    D.skyConnect = function (info, opts = {}) {
+        return new Promise((resolve, reject) => {
+            const u = opts.url || url();
+            if (!u && !opts.ws) return reject(new Error("Online play isn't set up here (no server)."));
+            let ws = opts.ws, done = false;
+            if (!ws) try {
                 ws = new WebSocket(u);
             } catch (e) {
                 return reject(new Error("Couldn't reach the online server."));
@@ -31,9 +89,11 @@
                 reject(new Error(text));
             };
             const timer = setTimeout(() => fail("The online server didn't answer. Try again in a moment."), 12000);
+            const join = () => ws.send(JSON.stringify(Object.assign({op: "sky-join"}, info, opts.event ? {event: opts.event} : {})));
             ws.onerror = () => fail("Couldn't reach the online server.");
             ws.onclose = () => fail("The online server closed the connection.");
-            ws.onopen = () => ws.send(JSON.stringify(Object.assign({op: "sky-join"}, info)));
+            if (opts.ws) join();
+            else ws.onopen = join;
             const early = [];
             ws.onmessage = ev => {
                 let m;
@@ -43,8 +103,8 @@
                     return;
                 }
                 if (done) return early.push(m);
-                if (m.op === "sky-err") fail("Every online sky is full right now. Try again soon.");
-                if (m.op !== "sky-in") return;
+                if (m.op === "sky-err") fail(m.type === "event" ? "Couldn't join the event's sky." : "Every online sky is full right now. Try again soon.");
+                if (m.op !== "sky-in") return opts.other && opts.other(m);
                 done = true;
                 clearTimeout(timer);
                 ws.onerror = ws.onclose = null;
@@ -53,7 +113,7 @@
                         early.push(JSON.parse(e2.data));
                     } catch (e) {}
                 };
-                resolve({ws, id: m.id, sky: m.sky, map: m.map, weather: m.weather, peers: m.peers || [], early});
+                resolve({ws, id: m.id, sky: m.sky, map: m.map, weather: m.weather, peers: m.peers || [], early, other: opts.other, region: opts.region || null, event: opts.event || null});
             };
         });
     };
@@ -64,9 +124,9 @@
     // hooks: add(id, info) -> plane, remove(plane), event(plane, e), lost()
     D.makeSkyLink = function (THREE, conn, hooks) {
         const ws = conn.ws, planes = new Map();
-        let sendT = 0, closed = false;
+        let sendT = 0, pingT = 0, closed = false;
         const link = {
-            id: conn.id, planes, sky: conn.sky, count: () => planes.size,
+            id: conn.id, planes, sky: conn.sky, count: () => planes.size, rtt: conn.region && conn.region.ping || 0, region: conn.region, event: conn.event,
             byId: id => planes.get(id) || null,
             send(o) {
                 if (!closed && ws.readyState === 1) ws.send(JSON.stringify(o));
@@ -133,7 +193,10 @@
             } else if (m.op === "sky-ev") {
                 const p = planes.get(m.id);
                 if (p && m.e) hooks.event(p, m.e);
-            }
+            } else if (m.op === "pong" && typeof m.t === "number") {
+                const r = performance.now() - m.t;
+                link.rtt = link.rtt ? link.rtt * 0.7 + r * 0.3 : r;
+            } else if (conn.other) conn.other(m);
         }
 
         for (const peer of conn.peers) {
@@ -158,6 +221,11 @@
         const want = new THREE.Vector3(), fwd = new THREE.Vector3();
         link.update = function (dt, me, firing) {
             sendT -= dt;
+            pingT -= dt;
+            if (pingT <= 0) {
+                pingT = 2;
+                link.send({op: "ping", t: performance.now()});
+            }
             if (sendT <= 0) {
                 sendT = 1 / SEND_HZ;
                 const q = me.quat, i = me.input;
@@ -172,7 +240,8 @@
             for (const p of planes.values()) {
                 const n = p.net;
                 if (!p.alive || !n.have) continue;
-                const age = Math.min(0.5, (now - n.at) / 1000);
+                // How old the update is, plus about half the round trip it spent on the way.
+                const age = Math.min(0.5, (now - n.at) / 1000 + link.rtt / 2000);
                 fwd.set(0, 0, -1).applyQuaternion(n.quat);
                 want.copy(n.pos).addScaledVector(fwd, n.speed * age);
                 if (p.pos.distanceTo(want) > 400) p.pos.copy(want);

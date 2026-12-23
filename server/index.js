@@ -4,6 +4,7 @@ const accounts = require("./accounts");
 const store = require("./store");
 const sky = require("./sky");
 const admin = require("./admin");
+const events = require("./events");
 const {WebSocketServer} = require("ws");
 
 const PORT = Number(process.env.PORT) || 8787;
@@ -59,6 +60,7 @@ function onMessage(ws, text) {
     if (accounts.handle(ws, msg, send)) return;
     if (social.handle(ws, msg, send)) return;
     if (sky.handle(ws, msg, send)) return;
+    if (events.handle(ws, msg)) return;
 
     if (msg.op === "list") {
         const list = [];
@@ -140,6 +142,7 @@ function onMessage(ws, text) {
 function onClose(ws) {
     social.closed(ws);
     sky.closed(ws);
+    events.closed(ws);
     const room = ws.room && rooms.get(ws.room);
     if (!room) return;
     if (ws.isHost) {
@@ -155,14 +158,16 @@ function onClose(ws) {
 const server = http.createServer((req, res) => {
     res.writeHead(200, {"Content-Type": "text/plain", "Access-Control-Allow-Origin": "*"});
     const pub = [...rooms.values()].filter(r => r.public).length;
-    res.end(`Bit Planes relay server is running. Rooms open: ${rooms.size} (${pub} Multiplayer). ${social.summary()} ${accounts.summary()} ${sky.summary()}\n`);
+    res.end(`Bit Planes relay server is running. Rooms open: ${rooms.size} (${pub} Multiplayer). ${social.summary()} ${accounts.summary()} ${sky.summary()} ${events.summary()}\n`);
 });
 
-const wss = new WebSocketServer({server, maxPayload: 512 * 1024});
+// No compression: it adds delay to every small flight update.
+const wss = new WebSocketServer({server, maxPayload: 512 * 1024, perMessageDeflate: false});
 wss.on("connection", ws => {
     send(ws, {op: "hello", v: 5});
     ws.alive = true;
     ws.on("pong", () => (ws.alive = true));
+    if (ws._socket && ws._socket.setNoDelay) ws._socket.setNoDelay(true);
     ws.on("message", data => onMessage(ws, data.toString()));
     ws.on("close", () => onClose(ws));
     ws.on("error", () => {});
