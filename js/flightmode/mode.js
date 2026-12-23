@@ -962,12 +962,12 @@
 
     // Seconds between shots: the plane's reload (with Reload and Hair trigger, at most 33%
     // faster), heavy cannons 25% slower, then Rapid-fire guns, Barrel cooling and Gun mastery
-    // make it faster. Never faster than MIN_GUN (about 1,330 rounds a minute), whatever stacks.
-    const MIN_GUN = 0.045;
+    // make it faster. Never faster than MIN_GUN (1,000 rounds a minute), whatever stacks.
+    const MIN_GUN = 0.06;
     function gunInterval(plane) {
         const s = plane.stats;
         const faster = (1 + 0.05 * (s.rapidfire || 0)) * (1 + 0.02 * (s.cooling || 0)) * (1 + 0.002 * (s.gunmastery || 0));
-        return Math.max(MIN_GUN, 0.085 * Math.max(0.75, s.reload || 1) * (plane.heavyGun ? 1.25 : 1) / faster);
+        return Math.max(MIN_GUN, 0.11 * Math.max(0.75, s.reload || 1) * (plane.heavyGun ? 1.25 : 1) / faster);
     }
 
 
