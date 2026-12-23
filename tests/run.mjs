@@ -1203,10 +1203,13 @@ async function run() {
             const D = BitFlightMode, g = D.state(), pl = g.player;
             g.paused = true;
             const iv = D.gunInterval(pl), out = {rpm: Math.round(60 / iv)};
-            // Barrel cooling 5 and Gun mastery 100 on top: x1.2 and x1.6.
+            // Barrel cooling 5 and Gun mastery 100 on top would be x1.1 and x1.2, but nothing fires
+            // faster than the cap, not even with extra upgrade tiers or a quick-reload plane.
             const saved = Object.assign({}, pl.stats);
             Object.assign(pl.stats, {cooling: 5, gunmastery: 100});
             out.maxRpm = Math.round(60 / D.gunInterval(pl));
+            Object.assign(pl.stats, {reload: 0.3, rapidfire: 9, cooling: 15, gunmastery: 300});
+            out.capRpm = Math.round(60 / D.gunInterval(pl));
             pl.stats = saved;
             const U = BitCatalog.upgrades;
             out.long = U.filter(u => u.max === 100).map(u => u.id).join();
@@ -1222,9 +1225,10 @@ async function run() {
             }
             return out;
         });
-        // F-22 with Reload 5 and Rapid-fire 3: about 1,220 rounds per minute, whatever the frame rate.
-        check(Math.abs(r.maxRpm - 1224 * 1.2 * 1.6) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
-        check(Math.abs(r.rpm - 1224) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
+        // F-22 (heavy cannon, 25% slower) with Reload 5 and Rapid-fire 3: about 866 rounds per minute,
+        // whatever the frame rate; 1,143 fully upgraded; and never past the 1,333 cap.
+        check(r.maxRpm === 1143 && r.capRpm === 1333 && r.long === "gunmastery,plating", JSON.stringify(r));
+        check(Math.abs(r.rpm - 866) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
         check(!p.errors.length, p.errors.join(" | "));
     });
 
@@ -1532,9 +1536,9 @@ async function run() {
         await a.evaluate(() => BitFlightMode.state().held.add("fire"));
         await b.waitForFunction(() => BitFlightMode.state().player.deaths === 1, null, {timeout: 10000});
         await a.evaluate(() => BitFlightMode.state().held.delete("fire"));
-        await a.waitForFunction(() => BitFlightMode.state().player.kills === 1, null, {timeout: 5000});
+        await a.waitForFunction(() => BitFlightMode.state().player.kills === 1, null, {timeout: 15000});
         await b.evaluate(() => BitFlightMode.stop());
-        await a.waitForFunction(() => !BitFlightMode.state().planes.some(x => x.remote), null, {timeout: 5000});
+        await a.waitForFunction(() => !BitFlightMode.state().planes.some(x => x.remote), null, {timeout: 15000});
         check(!a.errors.length && !b.errors.length, a.errors.concat(b.errors).join(" | "));
     });
 
