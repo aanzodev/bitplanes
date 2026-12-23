@@ -5,37 +5,37 @@ window.BitOnlineServer = "wss://bitplanes-relay.onrender.com";
 // A subregion with a "url" has its own sky server; one without uses the closest
 // subregion that has one. Add a url once that server is live (see server/README.md,
 // "Better ping around the world"). Accounts, friends and events always use
-// BitOnlineServer above. lat/lon place each subregion so "closest" can be worked out.
+// BitOnlineServer above. lat/lon are each subregion's main city, used to work out the closest one.
 window.BitRegions = [
     {id: "na", name: "North America", subs: [
-        {id: "texas", name: "Texas", lat: 32.8, lon: -96.8},
-        {id: "virginia", name: "Virginia", lat: 38.9, lon: -77.4},
-        {id: "iowa", name: "Iowa", lat: 41.3, lon: -95.9},
-        {id: "mexico", name: "Mexico", lat: 20.6, lon: -100.4},
-        {id: "ncal", name: "Northern California", lat: 37.4, lon: -122.0},
-        {id: "ohio", name: "Ohio", lat: 40.0, lon: -83.0},
+        {id: "texas", name: "Texas", lat: 32.78, lon: -96.8},
+        {id: "virginia", name: "Virginia", lat: 37.54, lon: -77.44},
+        {id: "iowa", name: "Iowa", lat: 41.59, lon: -93.62},
+        {id: "mexico", name: "Mexico", lat: 19.43, lon: -99.13},
+        {id: "ncal", name: "Northern California", lat: 37.77, lon: -122.42},
+        {id: "ohio", name: "Ohio", lat: 39.96, lon: -83.0},
         // The main server runs in Render's Oregon region.
-        {id: "oregon", name: "Oregon", lat: 45.6, lon: -121.2, url: "wss://bitplanes-relay.onrender.com"},
+        {id: "oregon", name: "Oregon", lat: 45.52, lon: -122.68, url: "wss://bitplanes-relay.onrender.com"},
     ]},
     {id: "eu", name: "Europe", subs: [
-        {id: "france", name: "France", lat: 48.9, lon: 2.35},
-        {id: "uk", name: "United Kingdom", lat: 51.5, lon: -0.1},
-        {id: "germany", name: "Germany", lat: 50.1, lon: 8.7},
+        {id: "france", name: "France", lat: 48.86, lon: 2.35},
+        {id: "uk", name: "United Kingdom", lat: 51.51, lon: -0.13},
+        {id: "germany", name: "Germany", lat: 50.11, lon: 8.68},
     ]},
     {id: "oc", name: "Oceania", subs: [
-        {id: "sydney", name: "Sydney", lat: -33.9, lon: 151.2},
+        {id: "sydney", name: "Sydney", lat: -33.87, lon: 151.21},
     ]},
     {id: "br", name: "Brazil", subs: [
-        {id: "saopaulo", name: "São Paulo", lat: -23.5, lon: -46.6},
+        {id: "saopaulo", name: "São Paulo", lat: -23.55, lon: -46.63},
     ]},
     {id: "asia", name: "Asia", subs: [
-        {id: "tokyo", name: "Tokyo", lat: 35.7, lon: 139.7},
+        {id: "tokyo", name: "Tokyo", lat: 35.68, lon: 139.69},
         // Render's Singapore region (bitplanes-relay-asia in render.yaml).
-        {id: "singapore", name: "Singapore", lat: 1.35, lon: 103.8},
+        {id: "singapore", name: "Singapore", lat: 1.29, lon: 103.85},
     ]},
     {id: "me", name: "Middle East", subs: [
-        {id: "israel", name: "Israel", lat: 32.1, lon: 34.8},
-        {id: "bahrain", name: "Bahrain", lat: 26.1, lon: 50.6},
-        {id: "mumbai", name: "Mumbai", lat: 19.1, lon: 72.9},
+        {id: "israel", name: "Israel", lat: 32.09, lon: 34.78},
+        {id: "bahrain", name: "Bahrain", lat: 26.23, lon: 50.59},
+        {id: "mumbai", name: "Mumbai", lat: 19.08, lon: 72.88},
     ]},
 ];

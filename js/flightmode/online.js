@@ -33,23 +33,39 @@
     };
 
     // Where the player probably is, from their time zone (no location access needed).
+    // Time zones that clearly belong to one subregion.
+    const TZ_SUB = {
+        "America/Chicago": "texas", "America/Indiana/Knox": "iowa", "America/Menominee": "iowa", "America/North_Dakota/Center": "iowa",
+        "America/New_York": "virginia", "America/Detroit": "ohio", "America/Indiana/Indianapolis": "ohio", "America/Kentucky/Louisville": "ohio",
+        "America/Los_Angeles": "ncal", "America/Boise": "oregon", "America/Vancouver": "oregon", "America/Anchorage": "oregon",
+        "America/Mexico_City": "mexico", "America/Monterrey": "mexico", "America/Merida": "mexico", "America/Cancun": "mexico",
+        "America/Chihuahua": "mexico", "America/Hermosillo": "mexico", "America/Mazatlan": "mexico", "America/Tijuana": "ncal",
+        "America/Sao_Paulo": "saopaulo", "America/Bahia": "saopaulo", "America/Fortaleza": "saopaulo", "America/Recife": "saopaulo",
+        "America/Manaus": "saopaulo", "America/Belem": "saopaulo", "America/Cuiaba": "saopaulo", "America/Porto_Velho": "saopaulo",
+        "Europe/London": "uk", "Europe/Dublin": "uk", "Europe/Paris": "france", "Europe/Brussels": "france", "Europe/Madrid": "france",
+        "Europe/Lisbon": "france", "Europe/Berlin": "germany", "Europe/Amsterdam": "germany", "Europe/Zurich": "germany", "Europe/Vienna": "germany",
+        "Asia/Jerusalem": "israel", "Asia/Tel_Aviv": "israel", "Asia/Bahrain": "bahrain", "Asia/Kolkata": "mumbai", "Asia/Calcutta": "mumbai",
+        "Asia/Tokyo": "tokyo", "Asia/Singapore": "singapore", "Australia/Sydney": "sydney",
+    };
+    // Other time zones: roughly where their people are, then the closest subregion.
     const TZ = {
-        "America/New_York": [40.7, -74], "America/Chicago": [41.9, -87.6], "America/Denver": [39.7, -105], "America/Phoenix": [33.4, -112],
-        "America/Los_Angeles": [34, -118.2], "America/Anchorage": [61.2, -149.9], "America/Toronto": [43.7, -79.4], "America/Vancouver": [49.3, -123.1],
-        "America/Mexico_City": [19.4, -99.1], "America/Monterrey": [25.7, -100.3], "America/Bogota": [4.7, -74], "America/Lima": [-12, -77],
+        "America/Denver": [39.7, -105], "America/Phoenix": [33.4, -112], "America/Toronto": [43.7, -79.4], "America/Winnipeg": [49.9, -97.1],
+        "America/Edmonton": [53.5, -113.5], "America/Regina": [50.4, -104.6], "America/Halifax": [44.6, -63.6], "America/St_Johns": [47.6, -52.7],
+        "America/Puerto_Rico": [18.4, -66.1], "America/Havana": [23.1, -82.4], "America/Guatemala": [14.6, -90.5], "America/Costa_Rica": [9.9, -84.1],
+        "America/Panama": [9, -79.5], "America/Bogota": [4.7, -74], "America/Lima": [-12, -77], "America/Caracas": [10.5, -66.9],
         "America/Santiago": [-33.4, -70.6], "America/Argentina/Buenos_Aires": [-34.6, -58.4], "America/Buenos_Aires": [-34.6, -58.4],
-        "America/Sao_Paulo": [-23.5, -46.6], "America/Caracas": [10.5, -66.9], "Pacific/Honolulu": [21.3, -157.8],
-        "Europe/London": [51.5, -0.1], "Europe/Dublin": [53.3, -6.3], "Europe/Paris": [48.9, 2.35], "Europe/Madrid": [40.4, -3.7],
-        "Europe/Lisbon": [38.7, -9.1], "Europe/Berlin": [52.5, 13.4], "Europe/Rome": [41.9, 12.5], "Europe/Amsterdam": [52.4, 4.9],
-        "Europe/Warsaw": [52.2, 21], "Europe/Stockholm": [59.3, 18.1], "Europe/Moscow": [55.8, 37.6], "Europe/Istanbul": [41, 29],
-        "Africa/Cairo": [30, 31.2], "Africa/Lagos": [6.5, 3.4], "Africa/Johannesburg": [-26.2, 28], "Africa/Nairobi": [-1.3, 36.8],
-        "Asia/Jerusalem": [31.8, 35.2], "Asia/Tel_Aviv": [32.1, 34.8], "Asia/Dubai": [25.2, 55.3], "Asia/Riyadh": [24.7, 46.7],
-        "Asia/Bahrain": [26.1, 50.6], "Asia/Qatar": [25.3, 51.5], "Asia/Tehran": [35.7, 51.4], "Asia/Karachi": [24.9, 67],
-        "Asia/Kolkata": [22.6, 88.4], "Asia/Calcutta": [22.6, 88.4], "Asia/Dhaka": [23.8, 90.4], "Asia/Bangkok": [13.8, 100.5],
-        "Asia/Singapore": [1.35, 103.8], "Asia/Jakarta": [-6.2, 106.8], "Asia/Manila": [14.6, 121], "Asia/Shanghai": [31.2, 121.5],
-        "Asia/Hong_Kong": [22.3, 114.2], "Asia/Taipei": [25, 121.5], "Asia/Seoul": [37.6, 127], "Asia/Tokyo": [35.7, 139.7],
-        "Australia/Sydney": [-33.9, 151.2], "Australia/Melbourne": [-37.8, 145], "Australia/Brisbane": [-27.5, 153], "Australia/Perth": [-31.9, 115.9],
-        "Pacific/Auckland": [-36.8, 174.8],
+        "America/Montevideo": [-34.9, -56.2], "America/Asuncion": [-25.3, -57.6], "America/La_Paz": [-16.5, -68.1], "Pacific/Honolulu": [21.3, -157.8],
+        "Europe/Rome": [41.9, 12.5], "Europe/Warsaw": [52.2, 21], "Europe/Prague": [50.1, 14.4], "Europe/Stockholm": [59.3, 18.1],
+        "Europe/Oslo": [59.9, 10.8], "Europe/Copenhagen": [55.7, 12.6], "Europe/Helsinki": [60.2, 24.9], "Europe/Athens": [38, 23.7],
+        "Europe/Bucharest": [44.4, 26.1], "Europe/Kiev": [50.5, 30.5], "Europe/Kyiv": [50.5, 30.5], "Europe/Moscow": [55.8, 37.6],
+        "Europe/Istanbul": [41, 29], "Africa/Cairo": [30, 31.2], "Africa/Casablanca": [33.6, -7.6], "Africa/Lagos": [6.5, 3.4],
+        "Africa/Johannesburg": [-26.2, 28], "Africa/Nairobi": [-1.3, 36.8], "Asia/Beirut": [33.9, 35.5], "Asia/Amman": [31.9, 35.9],
+        "Asia/Baghdad": [33.3, 44.4], "Asia/Riyadh": [24.7, 46.7], "Asia/Kuwait": [29.4, 48], "Asia/Qatar": [25.3, 51.5], "Asia/Dubai": [25.2, 55.3],
+        "Asia/Muscat": [23.6, 58.4], "Asia/Tehran": [35.7, 51.4], "Asia/Karachi": [24.9, 67], "Asia/Dhaka": [23.8, 90.4], "Asia/Colombo": [6.9, 79.9],
+        "Asia/Kathmandu": [27.7, 85.3], "Asia/Bangkok": [13.8, 100.5], "Asia/Ho_Chi_Minh": [10.8, 106.7], "Asia/Kuala_Lumpur": [3.1, 101.7],
+        "Asia/Jakarta": [-6.2, 106.8], "Asia/Manila": [14.6, 121], "Asia/Shanghai": [31.2, 121.5], "Asia/Hong_Kong": [22.3, 114.2],
+        "Asia/Taipei": [25, 121.5], "Asia/Seoul": [37.6, 127], "Australia/Melbourne": [-37.8, 145], "Australia/Brisbane": [-27.5, 153],
+        "Australia/Adelaide": [-34.9, 138.6], "Australia/Perth": [-31.9, 115.9], "Pacific/Auckland": [-36.8, 174.8],
     };
     const LAT = {America: 38, Europe: 50, Asia: 30, Africa: 5, Australia: -30, Pacific: -20, Atlantic: 40, Indian: -5};
 
@@ -60,6 +76,8 @@
         try {
             tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
         } catch (e) {}
+        const direct = TZ_SUB[tz] && subs.find(s => s.id === TZ_SUB[tz]);
+        if (direct) return direct;
         let at = TZ[tz];
         if (!at) {
             // Unknown zone: longitude from the clock offset, latitude from the zone's continent.
