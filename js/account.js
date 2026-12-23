@@ -13,13 +13,21 @@ window.BitAccount = (function () {
         }
     }
 
-    function write(a) {
+    function store(a) {
         acct = a;
         try {
             if (a) localStorage.setItem(KEY, JSON.stringify(a));
             else localStorage.removeItem(KEY);
         } catch (e) {}
+    }
+
+    function write(a) {
+        store(a);
         paint();
+    }
+
+    function tickAgo() {
+        if (el && acct) el.querySelectorAll(".acct-ago").forEach(b => (b.textContent = ago(acct.syncedAt)));
     }
 
     function collect() {
@@ -128,7 +136,9 @@ window.BitAccount = (function () {
         } else if (msg.op === "acct-stale") {
             send({op: "load", token: acct.token});
         } else if (msg.op === "saved") {
-            if (acct) write(Object.assign({}, acct, {syncedAt: msg.savedAt}));
+            // Only the "Last saved" time changes: don't redraw the panel under the player's mouse.
+            if (acct) store(Object.assign({}, acct, {syncedAt: msg.savedAt}));
+            tickAgo();
         } else if (msg.op === "logged-out") {
             write(null);
         } else if (msg.op === "user-free") {
@@ -272,7 +282,7 @@ window.BitAccount = (function () {
                 ${net}
             </div>
             <p class="acct-carry">${chips()}</p>
-            <p class="acct-tip">Saves automatically. Last saved: <b>${ago(acct.syncedAt)}</b>.<br>Log in as ${esc(user)} on another device to play with the same progress.</p>
+            <p class="acct-tip">Saves automatically. Last saved: <b class="acct-ago">${ago(acct.syncedAt)}</b>.<br>Log in as ${esc(user)} on another device to play with the same progress.</p>
             ${msg}
             <div class="acct-buttons"><button type="button" class="btn acct-save"${ready ? "" : " disabled"}>Save now</button>
                 <button type="button" class="pill acct-logout">Log out</button></div>
@@ -418,7 +428,7 @@ window.BitAccount = (function () {
             show();
         }));
         setInterval(() => autosave(false), 20000);
-        setInterval(() => el && !el.hidden && acct && !el.contains(document.activeElement) && paint(), 10000);
+        setInterval(tickAgo, 10000);
         window.addEventListener("pagehide", () => autosave(false));
         document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && autosave(false));
         paint();

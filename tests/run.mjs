@@ -106,7 +106,7 @@ async function test(group, name, fn) {
         console.log(`  ✓ ${group}: ${name} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     } catch (e) {
         results.push({group, name, ok: false, error: e.message});
-        console.log(`  ✗ ${group}: ${name}\n      ${e.message.split("\n")[0]}`);
+        console.log(`  ✗ ${group}: ${name}\n      ${e.message.split("\n")[0]}${process.env.STACK ? "\n" + e.message : ""}`);
     } finally {
         for (const p of pages) await p.context().close().catch(() => {});
     }
@@ -1271,8 +1271,18 @@ async function run() {
     });
 
     await test("online", "accounts: sign-up checks the name and passwords; changing the password logs out other devices", async open => {
+        let step = "";
+        try {
+            await accountSteps(open, s => (step = s));
+        } catch (e) {
+            throw new Error(`${step}: ${e.message}`);
+        }
+    });
+
+    async function accountSteps(open, at) {
         const user = "ace" + Math.floor(Math.random() * 1e6), pass = "first-pass1", next = "Second-pass2!";
         const text = (p, sel) => p.evaluate(s => (document.querySelector(s) || {}).textContent || "", sel);
+        at("sign up form");
         const c = await open({query: q});
         await c.waitForFunction(() => window.BitAccount && window.BitMarket);
         await c.click(".open-account");
@@ -1286,6 +1296,7 @@ async function run() {
         check(Number(await c.evaluate(() => document.querySelector(".acct-meter").dataset.score)) >= 2, "strength meter");
         await c.click(".acct-go");
         check(/don't match/.test(await text(c, ".acct-msg.err")) && !(await c.evaluate(() => BitAccount.signedIn())), "signed up with mismatched passwords");
+        at("show password");
         // Show password turns both fields into text.
         await c.click(".acct-eye");
         check(await c.evaluate(() => [...document.querySelectorAll(".acct-form input[name^=pass]")].every(i => i.type === "text")), "show password");
@@ -1294,6 +1305,7 @@ async function run() {
         await c.waitForFunction(() => BitAccount.signedIn(), null, {timeout: 10000});
         check(/Account created/.test(await text(c, ".acct-msg.ok")) && /Level \d+/.test(await text(c, ".acct-chips")), "signed-in card");
 
+        at("second device");
         // A second device sees the name is taken, then logs in.
         const d = await open({query: q});
         await d.waitForFunction(() => window.BitAccount);
@@ -1309,6 +1321,7 @@ async function run() {
         await Promise.all([d.waitForNavigation({timeout: 15000}), d.click(".acct-go")]);
         await d.waitForFunction(() => window.BitAccount && BitAccount.signedIn(), null, {timeout: 15000});
 
+        at("change password");
         // Change the password on the first device: the wrong current one is refused.
         await c.click(".acct-security summary");
         await c.fill('.acct-passwd input[name="old"]', "not-it-at-all");
@@ -1323,6 +1336,7 @@ async function run() {
         await c.waitForFunction(() => /Password changed/.test((document.querySelector(".acct-msg.ok") || {}).textContent || ""), null, {timeout: 10000});
         check(await c.evaluate(() => BitAccount.signedIn()), "the device that changed it stays signed in");
 
+        at("other device signed out");
         // The other device is signed out when it comes back, and the old password no longer works.
         await d.reload();
         await d.waitForFunction(() => window.BitAccount && !BitAccount.signedIn(), null, {timeout: 15000});
@@ -1336,7 +1350,7 @@ async function run() {
         await Promise.all([d.waitForNavigation({timeout: 15000}), d.click(".acct-go")]);
         await d.waitForFunction(() => window.BitAccount && BitAccount.signedIn(), null, {timeout: 15000});
         check(!c.errors.length && !d.errors.length, c.errors.concat(d.errors).join(" | "));
-    });
+    }
 
     await test("online", "accounts: sign up, log in on another device, progress follows", async open => {
         const user = "pilot" + Math.floor(Math.random() * 1e6), pass = "hunter22";
