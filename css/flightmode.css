@@ -355,14 +355,16 @@
     transform: rotate(45deg);
 }
 
+/* Allies: a bigger blue circle with a soft glow, easy to spot. */
 .fm-box.friend i {
-    border-color: #5cc0ff;
+    border: 2.5px solid #5cc0ff;
     border-radius: 50%;
     transform: none;
-    width: 10px;
-    height: 10px;
-    left: -5px;
-    top: -5px;
+    width: 18px;
+    height: 18px;
+    left: -11px;
+    top: -11px;
+    box-shadow: 0 0 6px rgba(92, 192, 255, 0.85), inset 0 0 4px rgba(92, 192, 255, 0.5);
 }
 
 .fm-box.target i {
@@ -379,6 +381,7 @@
 }
 
 .fm-box.friend span {
+    left: 15px;
     color: #9fd8ff;
 }
 

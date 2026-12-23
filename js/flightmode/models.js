@@ -627,26 +627,28 @@
     const JETS = {
         f22: {gold: true, nose: -10, tail: 8.6, w: 1.5, chine: 3.2, wingR: [[1.2, -3.2], [6.8, 2.6], [6.8, 3.7], [3.6, 3.4], [1.2, 5.2]], tails: 2, cant: 0.45, engines: 2, spread: 0.85, flat: true, intake: "caret", stab: [[1.2, 5.2], [4.5, 7.5], [4.5, 8.5], [1.2, 9.1]], finSide: [[3.4, 0.5], [7.9, 0.5], [8.2, 3.6], [6.9, 3.6]]},
         f35: {gold: true, nose: -9.2, tail: 7.4, w: 1.65, chine: 3.0, wingR: [[1.3, -2.4], [5.4, 2.2], [5.4, 3.3], [1.3, 4.2]], tails: 2, cant: 0.4, engines: 1, flat: false, intake: "caret", stab: [[1.0, 4.6], [3.4, 6.6], [3.4, 7.4], [1.0, 7.4]], finSide: [[3.2, 0.6], [6.9, 0.6], [7.4, 3.2], [5.7, 3.2]]},
-        f15: {nose: -10.4, tail: 8.8, w: 1.45, chine: 2.4, wingR: [[1.6, -2.4], [6.6, 3.0], [6.6, 4.4], [1.6, 4.6]], tails: 2, cant: 0.04, engines: 2, spread: 0.9, intake: "box", stab: [[1.4, 5.6], [4.4, 7.8], [4.4, 8.8], [1.4, 8.8]], finSide: [[4.4, 0.8], [8.3, 0.8], [8.8, 4.3], [7.0, 4.3]]},
-        su27: {nose: -11, tail: 9.4, w: 1.3, chine: 2.2, wingR: [[1.2, -5.5], [2.0, -2.2], [7.4, 3.2], [7.4, 4.3], [2.0, 4.6]], tails: 2, cant: 0.06, engines: 2, spread: 1.55, pods: true, intake: "under", stab: [[2.0, 6.6], [4.6, 8.8], [4.6, 9.6], [2.0, 9.6]], finSide: [[4.8, 0.7], [8.4, 0.7], [9.1, 4.4], [7.3, 4.4]], finX: 1.8},
+        f15: {pitot: 0.01, nose: -10.4, tail: 8.8, w: 1.45, chine: 2.4, wingR: [[1.6, -2.4], [6.6, 3.0], [6.6, 4.4], [1.6, 4.6]], tails: 2, cant: 0.04, engines: 2, spread: 0.9, intake: "box", stab: [[1.4, 5.6], [4.4, 7.8], [4.4, 8.8], [1.4, 8.8]], finSide: [[4.4, 0.8], [8.3, 0.8], [8.8, 4.3], [7.0, 4.3]]},
+        su27: {ventral: [1.5, 4.4, 6.2, 0.9, 0.2], stinger: 2.4, nose: -11, tail: 9.4, w: 1.3, chine: 2.2, wingR: [[1.2, -5.5], [2.0, -2.2], [7.4, 3.2], [7.4, 4.3], [2.0, 4.6]], tails: 2, cant: 0.06, engines: 2, spread: 1.55, pods: true, intake: "under", stab: [[2.0, 6.6], [4.6, 8.8], [4.6, 9.6], [2.0, 9.6]], finSide: [[4.8, 0.7], [8.4, 0.7], [9.1, 4.4], [7.3, 4.4]], finX: 1.8},
         mig29: {nose: -9.6, tail: 8.2, w: 1.25, chine: 2.2, wingR: [[1.1, -4.6], [1.9, -1.8], [6.0, 2.6], [6.0, 3.6], [1.9, 3.9]], tails: 2, cant: 0.1, engines: 2, spread: 1.4, pods: true, intake: "under", stab: [[1.8, 5.6], [4.0, 7.6], [4.0, 8.3], [1.8, 8.3]], finSide: [[4.0, 0.6], [7.2, 0.6], [7.8, 3.8], [6.2, 3.8]], finX: 1.6},
-        f16: {gold: true, nose: -8.6, tail: 7.0, w: 1.15, chine: 2.3, wingR: [[0.9, -3.6], [1.3, -1.2], [5.0, 2.4], [5.0, 3.2], [1.3, 3.4]], tails: 1, cant: 0, engines: 1, intake: "chin", stab: [[0.9, 4.6], [3.0, 6.3], [3.0, 7.0], [0.9, 7.0]], finSide: [[2.6, 0.8], [6.2, 0.8], [6.9, 4.2], [5.4, 4.2]], bubble: true},
-        mirage2000: {nose: -8.0, tail: 6.5, w: 1.0, chine: 2.2, wingR: [[0.9, -2.8], [4.5, 4.0], [4.5, 4.6], [0.9, 5.0]], tails: 1, cant: 0, engines: 1, intake: "box", stab: null, finSide: [[2.2, 0.7], [6.0, 0.7], [6.5, 3.6], [5.3, 3.6]], bubble: true},
+        f16: {gold: true, ventral: [0.55, 2.6, 4.0, 0.7, 0.55], pitot: 1.0, nose: -8.6, tail: 7.0, w: 1.15, chine: 2.3, wingR: [[0.9, -3.6], [1.3, -1.2], [5.0, 2.4], [5.0, 3.2], [1.3, 3.4]], tails: 1, cant: 0, engines: 1, intake: "chin", stab: [[0.9, 4.6], [3.0, 6.3], [3.0, 7.0], [0.9, 7.0]], finSide: [[2.6, 0.8], [6.2, 0.8], [6.9, 4.2], [5.4, 4.2]], bubble: true},
+        mirage2000: {cones: true, pitot: 1.2, nose: -8.0, tail: 6.5, w: 1.0, chine: 2.2, wingR: [[0.9, -2.8], [4.5, 4.0], [4.5, 4.6], [0.9, 5.0]], tails: 1, cant: 0, engines: 1, intake: "box", stab: null, finSide: [[2.2, 0.7], [6.0, 0.7], [6.5, 3.6], [5.3, 3.6]], bubble: true},
         typhoon: {nose: -9.2, tail: 7.0, w: 1.15, chine: 2.4, wingR: [[1.0, -1.6], [5.4, 4.2], [5.4, 4.8], [1.0, 5.2]], canard: [[0.7, -5.4], [2.3, -4.3], [2.3, -3.9], [0.7, -3.9]], tails: 1, cant: 0, engines: 2, spread: 0.55, intake: "chin", stab: null, finSide: [[2.6, 0.8], [6.4, 0.8], [7.0, 4.0], [5.6, 4.0]]},
-        f14: {nose: -11, tail: 9, w: 1.5, chine: 2.6, wingR: [[1.8, -1.5], [3.2, 0.2], [9.2, 3.8], [9.2, 4.6], [3.0, 4.4]], tails: 2, cant: 0.06, engines: 2, spread: 1.3, pods: true, intake: "under", stab: [[1.6, 6.0], [4.6, 8.2], [4.6, 9.0], [1.6, 9.0]], finSide: [[4.6, 0.7], [8.4, 0.7], [9.0, 4.2], [7.3, 4.2]], finX: 1.3},
+        f14: {ventral: [1.1, 5.0, 6.6, 0.8, 0.25], nose: -11, tail: 9, w: 1.5, chine: 2.6, wingR: [[1.8, -1.5], [3.2, 0.2], [9.2, 3.8], [9.2, 4.6], [3.0, 4.4]], tails: 2, cant: 0.06, engines: 2, spread: 1.3, pods: true, intake: "under", stab: [[1.6, 6.0], [4.6, 8.2], [4.6, 9.0], [1.6, 9.0]], finSide: [[4.6, 0.7], [8.4, 0.7], [9.0, 4.2], [7.3, 4.2]], finX: 1.3},
         fa18: {nose: -9.6, tail: 7.8, w: 1.25, chine: 2.4, wingR: [[1.0, -4.2], [1.6, -1.0], [6.0, 2.2], [6.0, 3.2], [1.6, 3.6]], tails: 2, cant: 0.35, engines: 2, spread: 0.75, intake: "box", stab: [[1.2, 5.2], [3.6, 7.0], [3.6, 7.8], [1.2, 7.8]], finSide: [[2.8, 0.7], [5.6, 0.7], [6.3, 3.4], [5.0, 3.4]], finX: 1.05},
-        mig21: {nose: -8.4, tail: 6.8, w: 0.95, chine: 2.0, wingR: [[0.9, -1.0], [4.1, 3.8], [4.1, 4.2], [0.9, 4.3]], tails: 1, cant: 0, engines: 1, intake: "nose", stab: [[0.8, 5.0], [2.4, 6.4], [2.4, 6.8], [0.8, 6.8]], finSide: [[2.4, 0.7], [6.0, 0.7], [6.7, 3.8], [5.5, 3.8]]},
+        mig21: {ventral: [0, 4.2, 6.0, 0.75, 0], pitot: 1.6, nose: -8.4, tail: 6.8, w: 0.95, chine: 2.0, wingR: [[0.9, -1.0], [4.1, 3.8], [4.1, 4.2], [0.9, 4.3]], tails: 1, cant: 0, engines: 1, intake: "nose", stab: [[0.8, 5.0], [2.4, 6.4], [2.4, 6.8], [0.8, 6.8]], finSide: [[2.4, 0.7], [6.0, 0.7], [6.7, 3.8], [5.5, 3.8]]},
     };
 
     function buildJet(def, color, opts, out) {
         const g = out.group, body = paint(color, {pattern: opts.pattern, rough: 0.45, metal: 0.35});
         const dark = darkOf(color, 0.5, 0.4), black = plain(0x1b1b1b, 0.6, 0.3);
         const L0 = def.nose, L1 = def.tail, w = def.w, n = def.chine;
+        // Rounded radome nose (an ogive, not a needle), then a deeper cockpit section.
         const st = [
-            {z: L0, w: 0.02, h: 0.02, y: -0.1, n: 2},
-            {z: L0 + 0.6, w: 0.22, h: 0.2, y: -0.08, n: 2.2},
-            {z: L0 + 2, w: 0.52, h: 0.45, y: 0, n: n * 0.8, top: 1, bot: 0.85},
-            {z: L0 + 4, w: 0.85, h: 0.7, y: 0.1, n, top: 1.15, bot: 0.8},
+            {z: L0, w: 0.05, h: 0.05, y: -0.06, n: 2},
+            {z: L0 + 0.3, w: 0.25, h: 0.24, y: -0.05, n: 2},
+            {z: L0 + 1.0, w: 0.46, h: 0.42, y: -0.02, n: 2.1},
+            {z: L0 + 2, w: 0.56, h: 0.52, y: 0.02, n: n * 0.8, top: 1.05, bot: 0.85},
+            {z: L0 + 4, w: 0.86, h: 0.78, y: 0.1, n, top: 1.2, bot: 0.82},
             {z: -2.5, w: w, h: 0.78, y: 0.1, n, top: 1.05, bot: 0.85},
             {z: 1.5, w: w * (def.engines === 2 && !def.pods ? 1.2 : 1), h: 0.72, y: 0.05, n: n + 0.4, top: 0.9, bot: 0.9},
             {z: L1 - 2, w: w * (def.engines === 2 && !def.pods ? 1.15 : 0.8), h: 0.62, y: 0, n: n + 0.4},
@@ -665,10 +667,15 @@
         if (def.intake === "caret" || def.intake === "box") [-1, 1].forEach(s => {
             // Intake trunks run all the way back and blend into the body, like a real twin-engine jet.
             const ox = w + 0.25, back = def.engines === 2 ? (def.spread || 0.8) + 0.55 : w * 0.6;
-            const caret = mesh(loft([
+            // Single-engine jets: the intake ducts curve in and merge into the body by mid-length.
+            const trunk = def.engines === 2 ? [
                 {z: -4.6, w: 0.42, h: 0.5, n: 4, x: 0}, {z: -3.4, w: 0.56, h: 0.62, n: 4, x: 0}, {z: -0.5, w: 0.62, h: 0.62, n: 3.4, x: -0.05},
                 {z: 3, w: 0.62, h: 0.58, n: 3.2, x: -0.12}, {z: L1 - 1.6, w: 0.55, h: 0.5, n: 3, x: back - ox}, {z: L1 - 0.5, w: 0.48, h: 0.44, n: 3, x: back - ox},
-            ], 20), body, s * ox, -0.05, 0);
+            ] : [
+                {z: -4.6, w: 0.42, h: 0.5, n: 4, x: 0}, {z: -3.4, w: 0.54, h: 0.6, n: 4, x: -0.04}, {z: -1.2, w: 0.5, h: 0.56, n: 3.4, x: -0.3},
+                {z: 0.8, w: 0.36, h: 0.44, n: 3, x: -0.62}, {z: 2.2, w: 0.14, h: 0.2, n: 2.6, x: -0.85},
+            ];
+            const caret = mesh(loft(trunk, 20), body, s * ox, -0.05, 0);
             if (def.intake === "caret") caret.rotation.z = s * -0.18;
             g.add(caret);
             const mouth = intakeMouth(0.86, 1.02, 4, body);
@@ -691,7 +698,7 @@
             cone.rotation.x = -Math.PI / 2;
             cone.position.set(0, -0.04, L0 + 0.05);
             g.add(cone);
-            g.children[0].geometry = loft([{z: L0, w: 0.55, h: 0.55, n: 2}].concat(st.slice(3)), 28);
+            g.children[0].geometry = loft([{z: L0, w: 0.55, h: 0.55, n: 2}].concat(st.slice(4)), 28);
         }
         if (def.intake === "under") {
         }
@@ -706,7 +713,7 @@
         [-1, 1].forEach(s => {
             const span = Math.abs(tipBack[0]);
             const a = [[span * 0.55, tipBack[1] - 0.2], [span * 0.95, tipBack[1] - 0.15], [span * 0.95, tipBack[1] + 0.55], [span * 0.55, tipBack[1] + 0.6]].map(([x, z]) => [x * s, z]);
-            const ail = mesh(wing(s > 0 ? a : a.slice().reverse(), 0.14, {tip: 1}), dark);
+            const ail = mesh(wing(s > 0 ? a : a.slice().reverse(), 0.14, {tip: 1}), body);
             const h = hinge(ail, 0, -0.06, tipBack[1] - 0.1, 0, -0.06, 0);
             g.add(h);
             out.ailerons.push({pivot: h, side: s});
@@ -731,7 +738,7 @@
             f.add(mesh(fin(def.finSide, 0.22), body));
             const fz = def.finSide[1][0];
             const rudGeo = fin([[fz - 0.9, 0.7], [fz, 0.7], [fz + 0.25, 2.6], [fz - 0.6, 2.6]], 0.12);
-            const rud = hinge(mesh(rudGeo, dark), 0, 0, fz - 0.9);
+            const rud = hinge(mesh(rudGeo, body), 0, 0, fz - 0.9);
             f.add(rud);
             out.rudders.push(rud);
             if (opts.number) [-1, 1].forEach(side => {
@@ -743,6 +750,25 @@
             f.position.set(s * (def.finX || (def.engines === 2 && !def.pods ? w + 0.2 : w * 0.7)), 0.55, 0);
             f.rotation.z = -s * def.cant;
             g.add(f);
+        });
+        // Ventral fins under the tail (F-16, Su-27, F-14, MiG-21), canted outward.
+        if (def.ventral) {
+            const [vx, z0, z1, vh, cant] = def.ventral;
+            (vx ? [-1, 1] : [0]).forEach(s => {
+                const v = mesh(fin([[z0, 0], [z1, 0], [z1, -vh * 0.85], [z0 + (z1 - z0) * 0.45, -vh]].map(([z, y]) => [z, -y]), 0.1), body);
+                v.rotation.z = Math.PI + s * cant;
+                v.position.set(s * vx, def.pods ? -0.95 : -0.5, 0);
+                g.add(v);
+            });
+        }
+        // Su-27: the long tail stinger between the engines.
+        if (def.stinger) g.add(mesh(loft([{z: L1 - 1.5, w: 0.42, h: 0.34, n: 2.4}, {z: L1 + def.stinger * 0.6, w: 0.32, h: 0.26, n: 2.4}, {z: L1 + def.stinger, w: 0.12, h: 0.1, n: 2}], 16), body, 0, 0.02, 0));
+        // Mirage 2000: half-cone shock bodies in the intakes.
+        if (def.cones) [-1, 1].forEach(s => {
+            const c = new T.Mesh(new T.ConeGeometry(0.3, 0.9, 14, 1, false, 0, Math.PI), dark);
+            c.rotation.set(-Math.PI / 2, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+            c.position.set(s * (w + 0.02), -0.05, -4.9);
+            g.add(c);
         });
         const cz = L0 + 4.3;
         const canopy = mesh(loft([
@@ -767,7 +793,7 @@
         const bow2 = new T.Mesh(new T.TorusGeometry(0.52, 0.035, 6, 20, Math.PI), frameMat);
         bow2.position.set(0, 0.79, cz + 1.25);
         g.add(bow2);
-        const pitot = cyl(0.018, 0.03, 1.1, plain(0x8a8f96, 0.3, 0.9), 8);
+        const pitot = cyl(0.018, 0.03, def.pitot || 0.7, plain(0x8a8f96, 0.3, 0.9), 8);
         pitot.position.set(0, def.intake === "nose" ? 0.42 : -0.08, L0 - 0.45);
         g.add(pitot);
         [[0.74, 1.6, 0.3], [-0.52, -2.5, 0.22], [-0.5, 3.2, 0.18]].forEach(([y, z, h]) => {
