@@ -641,7 +641,7 @@
     function buildJet(def, color, opts, out) {
         const g = out.group, body = paint(color, {pattern: opts.pattern, rough: 0.45, metal: 0.35});
         const dark = darkOf(color, 0.5, 0.4), black = plain(0x1b1b1b, 0.6, 0.3);
-        const L0 = def.nose, L1 = def.tail, w = def.w, n = def.chine;
+        const L0 = def.nose, L1 = def.tail, w = def.w, n = def.chine, twinBody = def.engines === 2 && !def.pods;
         // Rounded radome nose (an ogive, not a needle), then a deeper cockpit section.
         const st = [
             {z: L0, w: 0.05, h: 0.05, y: -0.06, n: 2},
@@ -650,9 +650,10 @@
             {z: L0 + 2, w: 0.56, h: 0.52, y: 0.02, n: n * 0.8, top: 1.05, bot: 0.85},
             {z: L0 + 4, w: 0.86, h: 0.78, y: 0.1, n, top: 1.2, bot: 0.82},
             {z: -2.5, w: w, h: 0.78, y: 0.1, n, top: 1.05, bot: 0.85},
-            {z: 1.5, w: w * (def.engines === 2 && !def.pods ? 1.2 : 1), h: 0.72, y: 0.05, n: n + 0.4, top: 0.9, bot: 0.9},
-            {z: L1 - 2, w: w * (def.engines === 2 && !def.pods ? 1.15 : 0.8), h: 0.62, y: 0, n: n + 0.4},
-            {z: L1 - 0.5, w: w * (def.engines === 2 && !def.pods ? 1.05 : 0.66), h: 0.55, y: 0, n: n},
+            // Twin-engine jets: a wide, flat centre body that the engines sit inside.
+            {z: 1.5, w: w * (twinBody ? 1.6 : 1), h: twinBody ? 0.66 : 0.72, y: 0.05, n: n + (twinBody ? 1.2 : 0.4), top: 0.9, bot: 0.9},
+            {z: L1 - 2, w: w * (twinBody ? 1.55 : 0.8), h: twinBody ? 0.58 : 0.62, y: 0, n: n + (twinBody ? 1.2 : 0.4)},
+            {z: L1 - 0.5, w: w * (twinBody ? 1.35 : 0.66), h: 0.55, y: 0, n: n + (twinBody ? 0.8 : 0)},
         ];
         g.add(mesh(loft(st, 28), body));
         if (def.pods) [-1, 1].forEach(s => {
@@ -771,28 +772,28 @@
             g.add(c);
         });
         const cz = L0 + 4.3;
-        const canopy = mesh(loft([
-            {z: cz - 1.6, w: 0.05, h: 0.05, y: 0.75, n: 2}, {z: cz - 0.9, w: 0.45, h: 0.42, y: 0.75, n: 2, bot: 0.1},
-            {z: cz, w: 0.55, h: 0.55, y: 0.78, n: 2, bot: 0.1}, {z: cz + 1.3, w: 0.48, h: 0.42, y: 0.78, n: 2, bot: 0.1},
-            {z: cz + (def.bubble ? 2.2 : 2.6), w: 0.1, h: 0.08, y: 0.8, n: 2, bot: 0.1},
-        ], 20), glassMat(def.gold));
+        // Canopy: a raised bubble over a dark cockpit, so it reads as glass against the paint.
+        const cy = 0.86, canopyShape = (k, kh = k) => [
+            {z: cz - 1.7, w: 0.05 * k, h: 0.05 * kh, y: cy - 0.02, n: 2}, {z: cz - 0.95, w: 0.44 * k, h: 0.44 * kh, y: cy, n: 2, bot: 0.1},
+            {z: cz, w: 0.54 * k, h: 0.6 * kh, y: cy + 0.02, n: 2, bot: 0.1}, {z: cz + 1.3, w: 0.48 * k, h: 0.5 * kh, y: cy + 0.02, n: 2, bot: 0.1},
+            {z: cz + (def.bubble ? 2.3 : 2.7), w: 0.12 * k, h: 0.1 * kh, y: cy + 0.02, n: 2, bot: 0.1},
+        ];
+        // Dark cockpit tub, low enough that the pilot's helmet shows above it.
+        g.add(mesh(loft(canopyShape(0.9, 0.25), 18), plain(0x15191e, 0.7, 0.2)));
+        const canopy = mesh(loft(canopyShape(1), 20), glassMat(def.gold));
+        canopy.renderOrder = 2;
         g.add(canopy);
         out.canopy = canopy;
         const frameMat = plain(0x1d2024, 0.5, 0.5);
-        const sill = new T.Mesh(new T.TorusGeometry(1, 0.025, 6, 40), frameMat);
-        sill.scale.set(0.5, (def.bubble ? 1.9 : 2.1), 1);
-        sill.rotation.x = Math.PI / 2;
-        sill.position.set(0, 0.8, cz + (def.bubble ? 0.25 : 0.45));
-        g.add(sill);
-        if (!def.bubble) {
-            const bow = new T.Mesh(new T.TorusGeometry(0.5, 0.03, 6, 20, Math.PI), frameMat);
-            bow.scale.set(1, 1.05, 1);
-            bow.position.set(0, 0.79, cz - 0.75);
-            g.add(bow);
-        }
-        const bow2 = new T.Mesh(new T.TorusGeometry(0.52, 0.035, 6, 20, Math.PI), frameMat);
-        bow2.position.set(0, 0.79, cz + 1.25);
-        g.add(bow2);
+        // Canopy frames: the windscreen bow (not on one-piece bubbles) and the rear arch.
+        const arch = (z, r, h) => {
+            const a = new T.Mesh(new T.TorusGeometry(r, 0.03, 6, 20, Math.PI), frameMat);
+            a.scale.set(1, h / r, 1);
+            a.position.set(0, cy + 0.03, z);
+            g.add(a);
+        };
+        if (!def.bubble) arch(cz - 0.75, 0.47, 0.5);
+        arch(cz + 1.25, 0.49, 0.52);
         const pitot = cyl(0.018, 0.03, def.pitot || 0.7, plain(0x8a8f96, 0.3, 0.9), 8);
         pitot.position.set(0, def.intake === "nose" ? 0.42 : -0.08, L0 - 0.45);
         g.add(pitot);
