@@ -1096,6 +1096,51 @@ async function run() {
         check(!p.errors.length, p.errors.join(" | "));
     });
 
+    await test("flightmode", "a mid-air collision is a kill and a death for both pilots, with their card and plane", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "team", size: 2, difficulty: "normal"}));
+        await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state(), me = g.player;
+            const foe = g.planes.find(x => x !== me && x.team !== me.team && x.alive);
+            const k0 = me.kills, fk0 = foe.kills, d0 = me.deaths, fd0 = foe.deaths;
+            me.pos.y += 600;
+            foe.pos.copy(me.pos);
+            D.advance(1 / 60);
+            const card = document.querySelector(".fm-killcam");
+            return {meKill: me.kills - k0, foeKill: foe.kills - fk0, meDeath: me.deaths - d0, foeDeath: foe.deaths - fd0,
+                text: card && !card.hidden ? card.textContent : "", plane: !!(card && card.querySelector("img.fm-kc-plane")), badge: !!(card && card.querySelector(".lvb")), name: foe.name, label: foe.label};
+        });
+        check(r.meKill === 1 && r.foeKill === 1 && r.meDeath === 1 && r.foeDeath === 1 && /Collided with/.test(r.text) && r.text.includes(r.name)
+            && r.text.includes(r.label) && r.plane && r.badge, JSON.stringify(r));
+    });
+
+    await test("flightmode", "a stall in a climb coasts up, falls with the nose down, then gives control back", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "free", difficulty: "normal"}));
+        await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state(), pl = g.player, T = g.THREE;
+            pl.pos.y = 3000;
+            // Point straight up at a slow speed.
+            pl.quat.setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2 * 0.98);
+            pl.speed = pl.stallSpeed ? pl.stallSpeed * 1.3 : 90;
+            pl.throttle = 0.3;
+            const y0 = pl.pos.y, out = {stalled: false, peak: y0, fell: false, noseDown: false, recovered: null};
+            for (let t = 0; t < 40 * 60; t++) {
+                D.advance(1 / 60);
+                out.peak = Math.max(out.peak, pl.pos.y);
+                if (pl.stalling) out.stalled = true;
+                if (out.stalled && pl.velocity.y < -15) out.fell = true;
+                if (out.stalled && pl.forward.y < -0.4) out.noseDown = true;
+                if (out.fell && !pl.stalling && pl.control > 0.95) { out.recovered = Math.round(t / 6) / 10; break; }
+            }
+            out.climbed = Math.round(out.peak - y0);
+            return out;
+        });
+        check(r.stalled && r.climbed > 30 && r.fell && r.noseDown && r.recovered !== null, JSON.stringify(r));
+    });
+
     await test("flightmode", "gun rate of fire is the same at 30, 60 and 144 frames per second", async open => {
         const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"},
             shop: {coins: 0, owned: ["classic", "f22"], selected: "f22", upgrades: {reload: 5, rapidfire: 3}, paint: {}, pattern: {}}}});
@@ -1105,7 +1150,7 @@ async function run() {
             const D = BitFlightMode, g = D.state(), pl = g.player;
             g.paused = true;
             const iv = D.gunInterval(pl), out = {rpm: Math.round(60 / iv)};
-            // Barrel cooling 5 and Gun mastery 100 on top: x1.25 and x2.
+            // Barrel cooling 5 and Gun mastery 100 on top: x1.2 and x1.6.
             const saved = Object.assign({}, pl.stats);
             Object.assign(pl.stats, {cooling: 5, gunmastery: 100});
             out.maxRpm = Math.round(60 / D.gunInterval(pl));
@@ -1125,7 +1170,7 @@ async function run() {
             return out;
         });
         // F-22 with Reload 5 and Rapid-fire 3: about 1,490 rounds per minute, whatever the frame rate.
-        check(Math.abs(r.maxRpm - 1486 * 2.5) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
+        check(Math.abs(r.maxRpm - 1486 * 1.2 * 1.6) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
         check(Math.abs(r.rpm - 1486) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
         check(!p.errors.length, p.errors.join(" | "));
     });

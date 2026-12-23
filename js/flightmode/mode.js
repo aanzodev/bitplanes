@@ -613,7 +613,7 @@
             window.BitMarket && window.BitMarket.addCoins(pay);
             g.hud.kill();
             g.audio.killConfirm();
-            g.hud.ribbon(100, `Target down · ${plane.name}`, true);
+            g.hud.ribbon(100, `${how === "collision" ? "Collision kill" : "Target down"} · ${plane.name}`, true);
             if (st) {
                 st.killed++;
                 st.dfKills++;
@@ -647,8 +647,11 @@
             }
             g.killcam = killer ? {target: killer, until: g.time + 3.5} : null;
             const dist = killer ? Math.round(killer.pos.distanceTo(plane.pos)) : 0;
+            const hit = how === "collision";
+            // Their plane goes down too, so the card shows a picture of it instead of the follow camera.
+            const pic = hit && killer && window.bitPlaneImage ? `<img class="fm-kc-plane" src="${window.bitPlaneImage(killer.color, true, killer.shape, killer.pattern)}" alt="">` : "";
             g.hud.killcam(killer
-                ? `${window.BitBadge ? window.BitBadge.html(window.BitBadge.levelOf(killer), 64) : ""}<small>Shot down by</small><b class="fm-n ${killer.team || "red"}">${killer.name}</b>${window.BitBadge ? window.BitBadge.label(window.BitBadge.levelOf(killer)) : ""}<span>${killer.label} · ${dist} m · ${Math.max(0, Math.ceil(100 * killer.health / killer.maxHealth))}% health left</span><em class="fm-respawn"></em>`
+                ? `${window.BitBadge ? window.BitBadge.html(window.BitBadge.levelOf(killer), 64) : ""}${pic}<small>${hit ? "Collided with" : "Shot down by"}</small><b class="fm-n ${killer.team || "red"}">${killer.name}</b>${window.BitBadge ? window.BitBadge.label(window.BitBadge.levelOf(killer)) : ""}<span>${hit ? `${killer.label} · both planes went down` : `${killer.label} · ${dist} m · ${Math.max(0, Math.ceil(100 * killer.health / killer.maxHealth))}% health left`}</span><em class="fm-respawn"></em>`
                 : `<b>${how === "eject" ? "You ejected" : collidedWith ? `You collided with ${collidedWith.name}` : "You crashed"}</b><em class="fm-respawn"></em>`);
         }
         if (g.survival && plane === g.player) {
@@ -807,7 +810,7 @@
     // 25% slower, then Rapid-fire guns, Barrel cooling and Gun mastery make it faster.
     function gunInterval(plane) {
         const s = plane.stats;
-        const faster = (1 + 0.1 * (s.rapidfire || 0)) * (1 + 0.05 * (s.cooling || 0)) * (1 + 0.01 * (s.gunmastery || 0));
+        const faster = (1 + 0.1 * (s.rapidfire || 0)) * (1 + 0.04 * (s.cooling || 0)) * (1 + 0.006 * (s.gunmastery || 0));
         return 0.07 * Math.max(0.6, s.reload || 1) * (plane.heavyGun ? 1.25 : 1) / faster;
     }
 
@@ -1240,12 +1243,13 @@
             const A = g.planes[a], B = g.planes[b];
             if (g.online && A !== p && B !== p) continue;
             if (A.alive && B.alive && A.pos.distanceTo(B.pos) < (A.radius * A.scale + B.radius * B.scale) * 0.55) {
+                // A mid-air collision is a kill and a death for both pilots (enemies only, no team kills).
                 if (g.online) {
-                    destroy(p, null, "collision", A === p ? B : A);
+                    destroy(p, A === p ? B : A, "collision", A === p ? B : A);
                     continue;
                 }
-                destroy(A, null, "collision", B);
-                destroy(B, null, "collision", A);
+                destroy(A, B, "collision", B);
+                destroy(B, A, "collision", A);
             }
         }
         if (g.net) g.net.update(dt, p, p.alive && h("fire") && !p.reloadAt && p.ammo > 0);

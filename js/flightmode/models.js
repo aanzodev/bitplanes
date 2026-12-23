@@ -209,13 +209,14 @@
         return m;
     }
 
-    function glassMat() {
-        const key = "glass|" + (D.pbr ? 1 : 0);
+    // gold: the gold-tinted canopy of the F-22, F-35 and F-16.
+    function glassMat(gold) {
+        const key = "glass|" + (D.pbr ? 1 : 0) + (gold ? "|gold" : "");
         if (matCache.has(key)) return matCache.get(key);
         const m = D.pbr
-            ? new T.MeshPhysicalMaterial({color: 0x26394a, roughness: 0.16, metalness: 0.15, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.2,
+            ? new T.MeshPhysicalMaterial({color: gold ? 0x6a5420 : 0x26394a, roughness: 0.16, metalness: 0.15, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.2,
                 envMapIntensity: 3.2, depthWrite: false, side: T.DoubleSide})
-            : new T.MeshPhongMaterial({color: 0x6fa8c8, shininess: 120, specular: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false});
+            : new T.MeshPhongMaterial({color: gold ? 0xc8a85a : 0x6fa8c8, shininess: 120, specular: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false});
         matCache.set(key, m);
         return m;
     }
@@ -297,7 +298,7 @@
         }
         for (let k = 0; k < stations.length - 1; k++) for (let i = 0; i < radial; i++) {
             const a = k * radial + i, b = k * radial + (i + 1) % radial, c = (k + 1) * radial + i, d = (k + 1) * radial + (i + 1) % radial;
-            idx.push(a, c, b, b, c, d);
+            idx.push(a, b, c, b, d, c); // outward-facing sides (the caps already face out)
         }
         const cap = (k, flip) => {
             const s = stations[k], center = pos.length / 3;
@@ -624,12 +625,12 @@
 
 
     const JETS = {
-        f22: {nose: -10, tail: 8.6, w: 1.5, chine: 3.2, wingR: [[1.2, -3.2], [6.8, 2.6], [6.8, 3.7], [3.6, 3.4], [1.2, 5.2]], tails: 2, cant: 0.45, engines: 2, spread: 0.85, flat: true, intake: "caret", stab: [[1.2, 5.2], [4.5, 7.5], [4.5, 8.5], [1.2, 9.1]], finSide: [[3.4, 0.5], [7.9, 0.5], [8.2, 3.6], [6.9, 3.6]]},
-        f35: {nose: -9.2, tail: 7.4, w: 1.65, chine: 3.0, wingR: [[1.3, -2.4], [5.4, 2.2], [5.4, 3.3], [1.3, 4.2]], tails: 2, cant: 0.4, engines: 1, flat: false, intake: "caret", stab: [[1.0, 4.6], [3.4, 6.6], [3.4, 7.4], [1.0, 7.4]], finSide: [[3.2, 0.6], [6.9, 0.6], [7.4, 3.2], [5.7, 3.2]]},
+        f22: {gold: true, nose: -10, tail: 8.6, w: 1.5, chine: 3.2, wingR: [[1.2, -3.2], [6.8, 2.6], [6.8, 3.7], [3.6, 3.4], [1.2, 5.2]], tails: 2, cant: 0.45, engines: 2, spread: 0.85, flat: true, intake: "caret", stab: [[1.2, 5.2], [4.5, 7.5], [4.5, 8.5], [1.2, 9.1]], finSide: [[3.4, 0.5], [7.9, 0.5], [8.2, 3.6], [6.9, 3.6]]},
+        f35: {gold: true, nose: -9.2, tail: 7.4, w: 1.65, chine: 3.0, wingR: [[1.3, -2.4], [5.4, 2.2], [5.4, 3.3], [1.3, 4.2]], tails: 2, cant: 0.4, engines: 1, flat: false, intake: "caret", stab: [[1.0, 4.6], [3.4, 6.6], [3.4, 7.4], [1.0, 7.4]], finSide: [[3.2, 0.6], [6.9, 0.6], [7.4, 3.2], [5.7, 3.2]]},
         f15: {nose: -10.4, tail: 8.8, w: 1.45, chine: 2.4, wingR: [[1.6, -2.4], [6.6, 3.0], [6.6, 4.4], [1.6, 4.6]], tails: 2, cant: 0.04, engines: 2, spread: 0.9, intake: "box", stab: [[1.4, 5.6], [4.4, 7.8], [4.4, 8.8], [1.4, 8.8]], finSide: [[4.4, 0.8], [8.3, 0.8], [8.8, 4.3], [7.0, 4.3]]},
         su27: {nose: -11, tail: 9.4, w: 1.3, chine: 2.2, wingR: [[1.2, -5.5], [2.0, -2.2], [7.4, 3.2], [7.4, 4.3], [2.0, 4.6]], tails: 2, cant: 0.06, engines: 2, spread: 1.55, pods: true, intake: "under", stab: [[2.0, 6.6], [4.6, 8.8], [4.6, 9.6], [2.0, 9.6]], finSide: [[4.8, 0.7], [8.4, 0.7], [9.1, 4.4], [7.3, 4.4]], finX: 1.8},
         mig29: {nose: -9.6, tail: 8.2, w: 1.25, chine: 2.2, wingR: [[1.1, -4.6], [1.9, -1.8], [6.0, 2.6], [6.0, 3.6], [1.9, 3.9]], tails: 2, cant: 0.1, engines: 2, spread: 1.4, pods: true, intake: "under", stab: [[1.8, 5.6], [4.0, 7.6], [4.0, 8.3], [1.8, 8.3]], finSide: [[4.0, 0.6], [7.2, 0.6], [7.8, 3.8], [6.2, 3.8]], finX: 1.6},
-        f16: {nose: -8.6, tail: 7.0, w: 1.15, chine: 2.3, wingR: [[0.9, -3.6], [1.3, -1.2], [5.0, 2.4], [5.0, 3.2], [1.3, 3.4]], tails: 1, cant: 0, engines: 1, intake: "chin", stab: [[0.9, 4.6], [3.0, 6.3], [3.0, 7.0], [0.9, 7.0]], finSide: [[2.6, 0.8], [6.2, 0.8], [6.9, 4.2], [5.4, 4.2]], bubble: true},
+        f16: {gold: true, nose: -8.6, tail: 7.0, w: 1.15, chine: 2.3, wingR: [[0.9, -3.6], [1.3, -1.2], [5.0, 2.4], [5.0, 3.2], [1.3, 3.4]], tails: 1, cant: 0, engines: 1, intake: "chin", stab: [[0.9, 4.6], [3.0, 6.3], [3.0, 7.0], [0.9, 7.0]], finSide: [[2.6, 0.8], [6.2, 0.8], [6.9, 4.2], [5.4, 4.2]], bubble: true},
         mirage2000: {nose: -8.0, tail: 6.5, w: 1.0, chine: 2.2, wingR: [[0.9, -2.8], [4.5, 4.0], [4.5, 4.6], [0.9, 5.0]], tails: 1, cant: 0, engines: 1, intake: "box", stab: null, finSide: [[2.2, 0.7], [6.0, 0.7], [6.5, 3.6], [5.3, 3.6]], bubble: true},
         typhoon: {nose: -9.2, tail: 7.0, w: 1.15, chine: 2.4, wingR: [[1.0, -1.6], [5.4, 4.2], [5.4, 4.8], [1.0, 5.2]], canard: [[0.7, -5.4], [2.3, -4.3], [2.3, -3.9], [0.7, -3.9]], tails: 1, cant: 0, engines: 2, spread: 0.55, intake: "chin", stab: null, finSide: [[2.6, 0.8], [6.4, 0.8], [7.0, 4.0], [5.6, 4.0]]},
         f14: {nose: -11, tail: 9, w: 1.5, chine: 2.6, wingR: [[1.8, -1.5], [3.2, 0.2], [9.2, 3.8], [9.2, 4.6], [3.0, 4.4]], tails: 2, cant: 0.06, engines: 2, spread: 1.3, pods: true, intake: "under", stab: [[1.6, 6.0], [4.6, 8.2], [4.6, 9.0], [1.6, 9.0]], finSide: [[4.6, 0.7], [8.4, 0.7], [9.0, 4.2], [7.3, 4.2]], finX: 1.3},
@@ -748,7 +749,7 @@
             {z: cz - 1.6, w: 0.05, h: 0.05, y: 0.75, n: 2}, {z: cz - 0.9, w: 0.45, h: 0.42, y: 0.75, n: 2, bot: 0.1},
             {z: cz, w: 0.55, h: 0.55, y: 0.78, n: 2, bot: 0.1}, {z: cz + 1.3, w: 0.48, h: 0.42, y: 0.78, n: 2, bot: 0.1},
             {z: cz + (def.bubble ? 2.2 : 2.6), w: 0.1, h: 0.08, y: 0.8, n: 2, bot: 0.1},
-        ], 20), glassMat());
+        ], 20), glassMat(def.gold));
         g.add(canopy);
         out.canopy = canopy;
         const frameMat = plain(0x1d2024, 0.5, 0.5);
@@ -824,53 +825,128 @@
         out.tail = [def.tails === 2 ? (def.finX || (def.engines === 2 && !def.pods ? w + 0.2 : w * 0.7)) : 0, 4.2, def.finSide[2][0]];
     }
 
+    // A-10: long straight wing with drooped tips, wheel pods on the wing, twin engines high
+    // on the back, twin square tails, a raised bubble canopy and the big 7-barrel cannon.
     function buildA10(color, opts, out) {
-        const g = out.group, body = paint(color, {pattern: opts.pattern, rough: 0.7, metal: 0.1});
-        const dark = plain(0x2a2d30, 0.6, 0.4), black = plain(0x1a1a1a, 0.7, 0.3);
+        const g = out.group, body = paint(color, {pattern: opts.pattern, rough: 0.72, metal: 0.08});
+        const dark = plain(0x2a2d30, 0.6, 0.4), black = plain(0x141618, 0.7, 0.3), steel = plain(0x55595e, 0.35, 0.85);
+        const tyre = plain(0x1b1b1b, 0.9, 0), olive = plain(0x5d6a48, 0.7, 0.1), white = plain(0xdedede, 0.5, 0.2);
+        // Fuselage: flat-sided, blunt nose, thin tail boom.
         g.add(mesh(loft([
-            {z: -9.4, w: 0.25, h: 0.25, y: -0.2, n: 2}, {z: -8.6, w: 0.75, h: 0.75, y: -0.1, n: 2.4}, {z: -6, w: 1.0, h: 1.0, y: 0.05, n: 2.6},
-            {z: -2, w: 1.05, h: 1.0, y: 0.1, n: 2.8}, {z: 3, w: 0.8, h: 0.8, y: 0.15, n: 2.4}, {z: 7.5, w: 0.45, h: 0.5, y: 0.35, n: 2.2},
-        ], 26), body));
-        g.add(cyl(0.12, 0.12, 2, dark).translateZ(-10.2).translateY(-0.35));
-        g.add(mesh(wing(both([[0.9, -2.2], [8.8, -1.6], [8.9, 0.2], [0.9, 0.4]]), 0.45, {tip: 0.55, dihedral: 0.02}), body, 0, -0.55, 0));
+            {z: -9.35, w: 0.32, h: 0.3, y: -0.32, n: 2}, {z: -9.05, w: 0.6, h: 0.58, y: -0.18, n: 2.3}, {z: -8.2, w: 0.82, h: 0.8, y: -0.02, n: 2.7},
+            {z: -6.6, w: 0.92, h: 0.9, y: 0.04, n: 3}, {z: -3.6, w: 0.98, h: 0.98, y: 0.05, n: 3.2}, {z: 0, w: 0.95, h: 0.95, y: 0.08, n: 3.2},
+            {z: 3, w: 0.68, h: 0.74, y: 0.18, n: 2.8}, {z: 6, w: 0.4, h: 0.48, y: 0.34, n: 2.4}, {z: 7.7, w: 0.2, h: 0.3, y: 0.42, n: 2},
+        ], 28), body));
+        // Spine behind the canopy.
+        g.add(mesh(loft([{z: -5.0, w: 0.46, h: 0.5, y: 0.96, bot: 0.1}, {z: -3.6, w: 0.4, h: 0.32, y: 0.98, bot: 0.1}, {z: -1.4, w: 0.25, h: 0.08, y: 0.98, bot: 0.1}], 16), body));
+        // GAU-8: seven barrels in a ring under the nose, slightly to the left like the real one.
+        const gun = new T.Group();
+        for (let i = 0; i < 7; i++) {
+            const a = (i / 7) * Math.PI * 2, b = cyl(0.035, 0.035, 1.3, steel, 8);
+            b.position.set(Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0);
+            gun.add(b);
+        }
+        gun.add(cyl(0.16, 0.16, 0.12, steel, 14).translateZ(-0.45));
+        gun.add(cyl(0.16, 0.16, 0.08, steel, 14).translateZ(0.55));
+        gun.add(cyl(0.05, 0.05, 1.32, black, 8));
+        gun.position.set(-0.06, -0.33, -9.95);
+        g.add(gun);
+        // Wing: thick and straight, low on the body, with drooped tips.
+        const wingY = -0.55, tipX = 8.0, tipY = wingY + tipX * 0.02;
+        g.add(mesh(wing(both([[0.9, -2.3], [tipX, -1.7], [tipX, 0.2], [0.9, 0.45]]), 0.55, {tip: 0.62, dihedral: 0.02, maxRatio: 0.11}), body, 0, wingY, 0));
         [-1, 1].forEach(s => {
-            const pod = mesh(loft([{z: 2.5, w: 0.75, h: 0.75, n: 2}, {z: 3.2, w: 0.85, h: 0.85, n: 2}, {z: 6.2, w: 0.78, h: 0.78, n: 2}, {z: 6.8, w: 0.6, h: 0.6, n: 2}], 20), body, s * 1.75, 1.45, 0);
-            g.add(pod);
-            const mouth = intakeMouth(1.5, 1.5, 2, body);
-            mouth.position.set(s * 1.75, 1.45, 2.42);
+            const droop = mesh(wing(s > 0 ? [[0, -1.7], [0.95, -1.45], [0.95, 0.05], [0, 0.2]] : [[0, 0.2], [-0.95, 0.05], [-0.95, -1.45], [0, -1.7]], 0.3, {tip: 0.55, camber: 0}), body);
+            droop.position.set(s * tipX, tipY, 0);
+            droop.rotation.z = -s * 0.32;
+            g.add(droop);
+            // Main wheel pod on the leading edge, wheel half out of it.
+            g.add(mesh(loft([{z: -3.2, w: 0.08, h: 0.08, n: 2}, {z: -2.8, w: 0.36, h: 0.36, n: 2}, {z: -0.8, w: 0.38, h: 0.4, n: 2.4}, {z: 0.6, w: 0.16, h: 0.16, n: 2}], 16), body, s * 2.55, wingY - 0.22, 0));
+            const wheel = new T.Mesh(new T.CylinderGeometry(0.36, 0.36, 0.26, 16), tyre);
+            wheel.rotation.z = Math.PI / 2;
+            wheel.position.set(s * 2.55 + s * 0.06, wingY - 0.55, -2.2);
+            g.add(wheel);
+            // Pylons and stores: a rocket pod, a guided missile and a bomb.
+            [[3.9, "rockets"], [5.2, "missile"], [6.6, "bomb"]].forEach(([x, kind]) => {
+                const py = mesh(new T.BoxGeometry(0.09, 0.28, 1.3), body, s * x, wingY - 0.32, -0.8 + x * 0.04);
+                g.add(py);
+                const z = -0.9 + x * 0.04, y = wingY - 0.62;
+                if (kind === "rockets") {
+                    const pod = cyl(0.22, 0.22, 1.8, white, 14);
+                    pod.position.set(s * x, y, z);
+                    g.add(pod);
+                    for (let k = 0; k < 7; k++) {
+                        const a = (k / 7) * Math.PI * 2, r = k ? 0.12 : 0;
+                        const tube = new T.Mesh(new T.CircleGeometry(0.045, 8), black);
+                        tube.rotation.y = Math.PI;
+                        tube.position.set(s * x + Math.cos(a) * r, y + Math.sin(a) * r, z - 0.91);
+                        g.add(tube);
+                    }
+                } else if (kind === "missile") {
+                    const m = missile(2.4);
+                    m.scale.setScalar(1.15);
+                    m.position.set(s * x, y, z);
+                    g.add(m);
+                } else {
+                    g.add(mesh(loft([{z: -1.1, w: 0.05, h: 0.05, n: 2}, {z: -0.7, w: 0.22, h: 0.22, n: 2}, {z: 0.5, w: 0.22, h: 0.22, n: 2}, {z: 1.0, w: 0.1, h: 0.1, n: 2}], 14), olive, s * x, y, z));
+                }
+            });
+        });
+        // Engines: big round nacelles high on the back, on short stubs.
+        [-1, 1].forEach(s => {
+            const x = s * 1.85, y = 1.5;
+            g.add(mesh(loft([{z: 2.1, w: 0.86, h: 0.86, n: 2}, {z: 2.6, w: 0.95, h: 0.95, n: 2}, {z: 4.4, w: 0.9, h: 0.9, n: 2}, {z: 6.0, w: 0.66, h: 0.66, n: 2}, {z: 6.6, w: 0.5, h: 0.5, n: 2}], 24), body, x, y, 0));
+            const mouth = intakeMouth(1.66, 1.66, 2, body);
+            mouth.position.set(x, y, 2.02);
             g.add(mouth);
-            const hot = new T.Mesh(new T.RingGeometry(0.2, 0.55, 18), glowMat(0xff7a2a, 0.3));
-            hot.position.set(s * 1.75, 1.45, 6.7);
+            const cone = new T.Mesh(new T.ConeGeometry(0.3, 0.8, 14), dark);
+            cone.rotation.x = Math.PI / 2;
+            cone.position.set(x, y, 6.85);
+            g.add(cone);
+            const hot = new T.Mesh(new T.RingGeometry(0.22, 0.48, 18), glowMat(0xff7a2a, 0.3));
+            hot.position.set(x, y, 6.62);
             g.add(hot);
             out.glows.push(hot);
-            g.add(mesh(new T.BoxGeometry(0.25, 0.7, 1.2), body, s * 1.75, 0.95, 4.2));
+            const stub = mesh(wing(s > 0 ? [[0.5, 3.0], [1.4, 3.3], [1.4, 5.2], [0.5, 5.4]] : [[-0.5, 5.4], [-1.4, 5.2], [-1.4, 3.3], [-0.5, 3.0]], 0.3, {tip: 0.8, camber: 0}), body);
+            stub.position.y = 0.95;
+            g.add(stub);
         });
+        // Tail: straight stabilizer with a tall square fin on each tip.
         [-1, 1].forEach(s => {
-            const h = hinge(mesh(wing(s > 0 ? [[0.3, 6.4], [3.8, 6.6], [3.8, 7.8], [0.3, 7.8]] : [[-0.3, 7.8], [-3.8, 7.8], [-3.8, 6.6], [-0.3, 6.4]], 0.22, {tip: 0.8}), body), 0, 0.4, 6.5, 0, 0.4, 0);
+            const h = hinge(mesh(wing(s > 0 ? [[0.2, 6.2], [3.0, 6.4], [3.0, 7.85], [0.2, 7.85]] : [[-0.2, 7.85], [-3.0, 7.85], [-3.0, 6.4], [-0.2, 6.2]], 0.24, {tip: 0.8}), body), 0, 0.42, 6.6, 0, 0.42, 0);
             g.add(h);
             out.elevators.push(h);
             const f = new T.Group();
-            f.add(mesh(fin([[6.6, -0.8], [8.0, -0.8], [8.1, 2.4], [7.0, 2.4]], 0.2), body));
-            const rud = hinge(mesh(fin([[7.6, -0.6], [8.05, -0.6], [8.1, 2.2], [7.65, 2.2]], 0.12), dark), 0, 0, 7.6);
+            f.add(mesh(fin([[6.15, -1.1], [7.95, -1.1], [8.05, 2.5], [6.75, 2.5]], 0.24), body));
+            const rud = hinge(mesh(fin([[7.55, -0.9], [8.05, -0.9], [8.1, 2.3], [7.6, 2.3]], 0.12), body), 0, 0, 7.55);
             f.add(rud);
             out.rudders.push(rud);
-            f.position.set(s * 3.8, 0.45, 0);
+            f.position.set(s * 3.05, 0.42, 0);
             g.add(f);
-            const ail = hinge(mesh(wing(s > 0 ? [[5.5, 0.1], [8.8, 0.15], [8.8, 0.8], [5.5, 0.8]] : [[-5.5, 0.8], [-8.8, 0.8], [-8.8, 0.15], [-5.5, 0.1]], 0.16, {tip: 1}), dark), 0, -0.55, 0.15, 0, -0.55, 0);
+            const ail = hinge(mesh(wing(s > 0 ? [[5.4, 0.12], [7.9, 0.16], [7.9, 0.75], [5.4, 0.75]] : [[-5.4, 0.75], [-7.9, 0.75], [-7.9, 0.16], [-5.4, 0.12]], 0.16, {tip: 1}), body), 0, wingY, 0.14, 0, wingY, 0);
             g.add(ail);
             out.ailerons.push({pivot: ail, side: s});
-            const r = roundel(0.6, opts.team, color);
+            const r = roundel(0.55, opts.team, color);
             r.rotation.x = -Math.PI / 2;
-            r.position.set(s * 6.5, -0.3, -0.9);
+            r.position.set(s * 6.2, wingY + 0.3, -0.75);
             g.add(r);
+            const r2 = roundel(0.42, opts.team, color);
+            r2.rotation.y = s * Math.PI / 2;
+            r2.position.set(s * 0.99, 0.1, -2.6);
+            g.add(r2);
         });
-        const canopy = mesh(loft([{z: -7.2, w: 0.1, h: 0.1, y: 0.9, n: 2}, {z: -6.4, w: 0.55, h: 0.55, y: 0.95, bot: 0.1}, {z: -4.8, w: 0.55, h: 0.5, y: 0.95, bot: 0.1}, {z: -4.0, w: 0.15, h: 0.1, y: 1.0, bot: 0.1}], 18), glassMat());
+        // Bubble canopy sitting high, with a frame at the windscreen.
+        const canopy = mesh(loft([{z: -7.7, w: 0.12, h: 0.08, y: 0.82, bot: 0.1}, {z: -7.1, w: 0.52, h: 0.58, y: 0.86, bot: 0.1}, {z: -6.2, w: 0.6, h: 0.8, y: 0.9, n: 2.2, bot: 0.1},
+            {z: -5.2, w: 0.52, h: 0.64, y: 0.94, bot: 0.1}, {z: -4.7, w: 0.3, h: 0.3, y: 0.96, bot: 0.1}], 20), glassMat());
         g.add(canopy);
         out.canopy = canopy;
-        out.helmetPos = [0, 1.15, -5.4];
-        out.eye = [0, 1.5, -5.5];
-        out.tips = [[-8.9, -0.4, -0.6], [8.9, -0.4, -0.6]];
-        out.tail = [3.8, 2.8, 7.6];
+        const bow = new T.Mesh(new T.TorusGeometry(0.5, 0.03, 6, 20, Math.PI), dark);
+        bow.scale.y = 1.05;
+        bow.position.set(0, 0.86, -7.2);
+        g.add(bow);
+        out.helmetPos = [0, 1.2, -6.1];
+        out.eye = [0, 1.55, -6.2];
+        out.tips = [[-8.85, tipY - 0.3, -0.6], [8.85, tipY - 0.3, -0.6]];
+        out.tail = [3.05, 2.9, 7.6];
     }
 
     function buildB2(color, opts, out) {

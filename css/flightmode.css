@@ -493,6 +493,13 @@
     text-align: center;
 }
 
+.fm-kc-plane {
+    display: block;
+    width: 150px;
+    margin: 4px auto 2px;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+}
+
 .fm-killcam small,
 .fm-killcam b,
 .fm-killcam span,
