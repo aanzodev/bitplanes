@@ -1270,6 +1270,74 @@ async function run() {
         check(r[0] === 10 && r[1] === 2, JSON.stringify(r));
     });
 
+    await test("online", "accounts: sign-up checks the name and passwords; changing the password logs out other devices", async open => {
+        const user = "ace" + Math.floor(Math.random() * 1e6), pass = "first-pass1", next = "Second-pass2!";
+        const text = (p, sel) => p.evaluate(s => (document.querySelector(s) || {}).textContent || "", sel);
+        const c = await open({query: q});
+        await c.waitForFunction(() => window.BitAccount && window.BitMarket);
+        await c.click(".open-account");
+        await c.click('.account .set-tab[data-tab="signup"]');
+        await c.waitForFunction(() => !document.querySelector(".acct-go").disabled, null, {timeout: 15000});
+        await c.fill('.acct-form input[name="user"]', user);
+        await c.waitForFunction(u => /^Available/.test(document.querySelector('.acct-hint[data-for="user"]').textContent), user, {timeout: 10000});
+        await c.fill('.acct-form input[name="pass"]', pass);
+        await c.fill('.acct-form input[name="pass2"]', pass + "x");
+        check(/Doesn't match/.test(await text(c, '.acct-hint[data-for="pass2"]')), "mismatch hint");
+        check(Number(await c.evaluate(() => document.querySelector(".acct-meter").dataset.score)) >= 2, "strength meter");
+        await c.click(".acct-go");
+        check(/don't match/.test(await text(c, ".acct-msg.err")) && !(await c.evaluate(() => BitAccount.signedIn())), "signed up with mismatched passwords");
+        // Show password turns both fields into text.
+        await c.click(".acct-eye");
+        check(await c.evaluate(() => [...document.querySelectorAll(".acct-form input[name^=pass]")].every(i => i.type === "text")), "show password");
+        await c.fill('.acct-form input[name="pass2"]', pass);
+        await c.click(".acct-go");
+        await c.waitForFunction(() => BitAccount.signedIn(), null, {timeout: 10000});
+        check(/Account created/.test(await text(c, ".acct-msg.ok")) && /Level \d+/.test(await text(c, ".acct-chips")), "signed-in card");
+
+        // A second device sees the name is taken, then logs in.
+        const d = await open({query: q});
+        await d.waitForFunction(() => window.BitAccount);
+        await d.click(".open-account");
+        await d.click('.account .set-tab[data-tab="signup"]');
+        await d.waitForFunction(() => !document.querySelector(".acct-go").disabled, null, {timeout: 15000});
+        await d.fill('.acct-form input[name="user"]', user);
+        await d.waitForFunction(() => /^Taken/.test(document.querySelector('.acct-hint[data-for="user"]').textContent), null, {timeout: 10000});
+        await d.click('.account .set-tab[data-tab="login"]');
+        check(/replaces this device's progress/.test(await text(d, ".acct-carry")), "login warns about replacing progress");
+        await d.fill('.acct-form input[name="user"]', user);
+        await d.fill('.acct-form input[name="pass"]', pass);
+        await Promise.all([d.waitForNavigation({timeout: 15000}), d.click(".acct-go")]);
+        await d.waitForFunction(() => window.BitAccount && BitAccount.signedIn(), null, {timeout: 15000});
+
+        // Change the password on the first device: the wrong current one is refused.
+        await c.click(".acct-security summary");
+        await c.fill('.acct-passwd input[name="old"]', "not-it-at-all");
+        await c.fill('.acct-passwd input[name="pass"]', next);
+        await c.fill('.acct-passwd input[name="pass2"]', next);
+        await c.click(".acct-change");
+        await c.waitForFunction(() => /current password isn't right/.test((document.querySelector(".acct-msg.err") || {}).textContent || ""), null, {timeout: 10000});
+        await c.fill('.acct-passwd input[name="old"]', pass);
+        await c.fill('.acct-passwd input[name="pass"]', next);
+        await c.fill('.acct-passwd input[name="pass2"]', next);
+        await c.click(".acct-change");
+        await c.waitForFunction(() => /Password changed/.test((document.querySelector(".acct-msg.ok") || {}).textContent || ""), null, {timeout: 10000});
+        check(await c.evaluate(() => BitAccount.signedIn()), "the device that changed it stays signed in");
+
+        // The other device is signed out when it comes back, and the old password no longer works.
+        await d.reload();
+        await d.waitForFunction(() => window.BitAccount && !BitAccount.signedIn(), null, {timeout: 15000});
+        await d.click(".open-account");
+        await d.waitForFunction(() => !document.querySelector(".acct-go").disabled, null, {timeout: 15000});
+        await d.fill('.acct-form input[name="user"]', user);
+        await d.fill('.acct-form input[name="pass"]', pass);
+        await d.click(".acct-go");
+        await d.waitForFunction(() => /Wrong username or password/.test(document.querySelector(".account").textContent), null, {timeout: 10000});
+        await d.fill('.acct-form input[name="pass"]', next);
+        await Promise.all([d.waitForNavigation({timeout: 15000}), d.click(".acct-go")]);
+        await d.waitForFunction(() => window.BitAccount && BitAccount.signedIn(), null, {timeout: 15000});
+        check(!c.errors.length && !d.errors.length, c.errors.concat(d.errors).join(" | "));
+    });
+
     await test("online", "accounts: sign up, log in on another device, progress follows", async open => {
         const user = "pilot" + Math.floor(Math.random() * 1e6), pass = "hunter22";
         const a = await open({query: q});
@@ -1280,6 +1348,7 @@ async function run() {
         await a.waitForFunction(() => !document.querySelector(".acct-go").disabled, null, {timeout: 15000});
         await a.fill('.acct-form input[name="user"]', user);
         await a.fill('.acct-form input[name="pass"]', pass);
+        await a.fill('.acct-form input[name="pass2"]', pass);
         await a.click(".acct-go");
         await a.waitForFunction(() => BitAccount.signedIn(), null, {timeout: 10000});
 
