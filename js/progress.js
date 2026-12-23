@@ -1,9 +1,9 @@
 window.BitProgress = (function () {
     const KEY = "progress";
-    const MAX_LEVEL = 100;
+    const MAX_LEVEL = 500;
     const XP_FOR = {killed: 100, hits: 2, matches: 50, flySeconds: 1 / 6};
     const UPGRADE_TIERS = [10, 25, 50];
-    // Past level 100, every PRESTIGE_XP is one prestige (no limit). Each pays PRESTIGE_COINS.
+    // Past level 500, every PRESTIGE_XP is one prestige (no limit). Each pays PRESTIGE_COINS.
     const PRESTIGE_XP = 25000, PRESTIGE_COINS = 2500;
 
     let state = {xp: 0, seen: null, rewardedLevel: 1};
@@ -24,8 +24,9 @@ window.BitProgress = (function () {
     }
 
 
+    // XP for the next level: grows up to level 100, then slowly (15,275 at 101, 25,250 at 499).
     function needFor(n) {
-        return 400 + 150 * (n - 1);
+        return n <= 100 ? 400 + 150 * (n - 1) : 15250 + 25 * (n - 100);
     }
 
     function levelInfo(xp = state.xp) {
@@ -36,12 +37,13 @@ window.BitProgress = (function () {
         }
         const need = level < MAX_LEVEL ? needFor(level) : 0;
         const prestige = need ? 0 : Math.floor(left / PRESTIGE_XP), pInto = need ? 0 : left - prestige * PRESTIGE_XP;
-        // badge: the number the level crest shows. 1-100, then 100 + prestige.
+        // badge: the number the level crest shows. 1-500, then 500 + prestige.
         return {level, into: left, need, frac: need ? left / need : 1, xp: Math.floor(xp),
             prestige, pInto, pNeed: PRESTIGE_XP, pFrac: need ? 0 : pInto / PRESTIGE_XP, badge: level + prestige};
     }
 
     function levelReward(n) {
+        if (n > 100) return 1500 + (n % 10 === 0 ? 5000 : 0);
         return 100 * n + (n % 5 === 0 ? 500 : 0);
     }
 
@@ -66,9 +68,9 @@ window.BitProgress = (function () {
             } catch (e) {}
         });
         const after = levelInfo().level, pAfter = levelInfo().prestige;
-        if (pAfter > pBefore && pAfter > (state.rewardedPrestige || 0)) {
-            const coins = PRESTIGE_COINS * (pAfter - Math.max(pBefore, state.rewardedPrestige || 0));
-            state.rewardedPrestige = pAfter;
+        if (pAfter > pBefore && pAfter > (state.rewardedP500 || 0)) {
+            const coins = PRESTIGE_COINS * (pAfter - Math.max(pBefore, state.rewardedP500 || 0));
+            state.rewardedP500 = pAfter;
             window.BitMarket && window.BitMarket.addCoins(coins);
             window.BitStatistics && window.BitStatistics.addEarned(coins);
             toast(`<span class="toast-big">PRESTIGE ${pAfter}!</span> A new crest · +${coins.toLocaleString()} <i class="coin"></i>`, "level", 4200);
@@ -99,7 +101,7 @@ window.BitProgress = (function () {
         for (let l = 1; l < n; l++) xp += needFor(l);
         state.xp = xp + prestige * PRESTIGE_XP;
         state.rewardedLevel = n;
-        state.rewardedPrestige = Math.max(state.rewardedPrestige || 0, prestige);
+        state.rewardedP500 = Math.max(state.rewardedP500 || 0, prestige);
         save();
         return n;
     }

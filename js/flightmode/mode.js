@@ -260,7 +260,7 @@
         const selected = shop.selected();
         const lvl = id => shop.level(id);
         const extra = {boost: lvl("boost"), seeker: lvl("seeker"), radar: lvl("radar"), airframe: lvl("airframe"),
-            rapidfire: lvl("rapidfire"), rounds: lvl("rounds"), warhead: lvl("warhead"), guidance: lvl("guidance"), decoys: lvl("decoys"), gsuit: lvl("gsuit"), extinguisher: lvl("extinguisher")};
+            rapidfire: lvl("rapidfire"), cooling: lvl("cooling"), gunmastery: lvl("gunmastery"), plating: lvl("plating"), rounds: lvl("rounds"), warhead: lvl("warhead"), guidance: lvl("guidance"), decoys: lvl("decoys"), gsuit: lvl("gsuit"), extinguisher: lvl("extinguisher")};
         const teams = setup.mode === "team";
         const player = makePlane(scene, selected, shop.colorOf(selected), cleanName(), {isPlayer: true, team: teams ? "blue" : null, loadout: shop.loadout(), extra, pattern: shop.patternOf(selected)});
         player.setPilot(window.BitCustomization ? window.BitCustomization.selected() : null);
@@ -775,18 +775,40 @@
             plane.reloadAt = 0;
             plane.ammo = plane.maxAmmo;
         }
-        if (plane.gunT > 0 || plane.reloadAt || plane.ammo <= 0) return;
-        plane.gunT = 0.07 * Math.max(0.6, plane.stats.reload || 1) * (plane.heavyGun ? 1.25 : 1) / (1 + 0.1 * (plane.stats.rapidfire || 0));
-        plane.aimDir = plane === g.player && D.aimbot ? aimbotDir(plane) : null;
-        if (!g.combat.fire(plane)) return;
-        plane.ammo--;
-        if (plane.ammo <= 0) plane.reloadAt = g.time + 3 * (plane.stats.reload || 1);
+        if (plane.gunT > 0 || plane.reloadAt || plane.ammo <= 0) {
+            if (plane.reloadAt || plane.ammo <= 0) plane.gunT = Math.max(0, plane.gunT);
+            return;
+        }
+        const interval = gunInterval(plane);
+        // The time left over carries to the next shot, so the rate is the same at any
+        // frame rate (a slow frame can fire more than one shot).
+        for (let n = 0; plane.gunT <= 0 && n < 4; n++) {
+            plane.gunT += interval;
+            plane.aimDir = plane === g.player && D.aimbot ? aimbotDir(plane) : null;
+            if (!g.combat.fire(plane)) break;
+            plane.ammo--;
+            if (plane === g.player) {
+                const st = stats();
+                if (st) st.bullets++;
+            }
+            if (plane.ammo <= 0) {
+                plane.reloadAt = g.time + 3 * (plane.stats.reload || 1);
+                break;
+            }
+        }
+        plane.gunT = Math.max(0, plane.gunT);
         if (plane === g.player) {
-            g.audio.gun(plane, true, null, plane.gunT);
+            g.audio.gun(plane, true, null, interval);
             g.shake = Math.max(g.shake, 0.06);
-            const st = stats();
-            if (st) st.bullets++;
-        } else g.audio.gun(plane, false, g.camera.position, plane.gunT);
+        } else g.audio.gun(plane, false, g.camera.position, interval);
+    }
+
+    // Seconds between shots: the plane's reload (with Reload and Hair trigger), heavy cannons
+    // 25% slower, then Rapid-fire guns, Barrel cooling and Gun mastery make it faster.
+    function gunInterval(plane) {
+        const s = plane.stats;
+        const faster = (1 + 0.1 * (s.rapidfire || 0)) * (1 + 0.05 * (s.cooling || 0)) * (1 + 0.01 * (s.gunmastery || 0));
+        return 0.07 * Math.max(0.6, s.reload || 1) * (plane.heavyGun ? 1.25 : 1) / faster;
     }
 
 
@@ -1158,7 +1180,7 @@
         g.threat = threat;
 
         if (p.alive && h("fire")) shoot(p, dt);
-        else if (p.alive) p.gunT = (p.gunT || 0) - dt;
+        else if (p.alive) p.gunT = Math.max(0, (p.gunT || 0) - dt);
         for (const pl of g.planes) {
             if (pl.missileReloadAt && g.time >= pl.missileReloadAt) [pl.missiles, pl.missileReloadAt] = [pl.maxMissiles, 0];
             if (pl.flareReloadAt && g.time >= pl.flareReloadAt) [pl.flares, pl.flareReloadAt] = [pl.maxFlares, 0];
@@ -1201,12 +1223,12 @@
                 e.ammo = e.maxAmmo;
                 e.reloadAt = 0;
                 if (e.net.fire) shoot(e, dt);
-                else e.gunT = (e.gunT || 0) - dt;
+                else e.gunT = Math.max(0, (e.gunT || 0) - dt);
                 continue;
             }
             e.pilot.think(dt, ctx);
             if (e.pilot.wantFire) shoot(e, dt);
-            else e.gunT = (e.gunT || 0) - dt;
+            else e.gunT = Math.max(0, (e.gunT || 0) - dt);
         }
         for (const plane of g.planes) {
             if (plane.update(dt, g.world) === "crash" && !plane.remote) {
@@ -1448,6 +1470,8 @@
     D.stop = stop;
     D.state = () => fight;
     D.aimbotDir = p => aimbotDir(p);
+    D.gunInterval = p => gunInterval(p);
+    D.shoot = (p, dt) => shoot(p, dt);
     D.hit = (target, dmg, by) => fight && onHit(by, target, dmg, "gun", target.pos.clone());
     D.advance = seconds => {
         for (let t = 0; fight && t < seconds; t += 1 / 60) step(1 / 60);

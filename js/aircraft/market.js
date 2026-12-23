@@ -78,7 +78,7 @@
             skin: p.skin || "",
             thrust: p.thrust * (1 + 0.08 * lvl("engine")),
             turn: p.turn * (1 + 0.08 * lvl("handling")),
-            reload: p.reload * (1 - 0.1 * lvl("reload")),
+            reload: p.reload * (1 - 0.1 * lvl("reload")) / (1 + 0.04 * lvl("trigger")),
             bulletSpeed: (p.bulletSpeed || 1) * (1 + 0.06 * lvl("barrels")),
             missileReload: 1 - 0.12 * lvl("loader"),
             repair: lvl("repair"),

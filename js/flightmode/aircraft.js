@@ -88,7 +88,7 @@
             this.cornerSpeed = this.minSpeed + (this.topSpeed - this.minSpeed) * 0.5;
             this.radius = kind.radius;
             this.agility = 1 + ((opts.stats.turn || 1) - 1) * 0.5;
-            this.maxHealth = Math.round((100 + 18 * (opts.stats.life || 0)) * (1 + 0.1 * (opts.stats.airframe || 0)));
+            this.maxHealth = Math.round((100 + 18 * (opts.stats.life || 0)) * (1 + 0.1 * (opts.stats.airframe || 0)) * (1 + 0.005 * (opts.stats.plating || 0)));
             this.maxAmmo = Math.max(150, 260 + (opts.stats.ammo || 0) * 10);
             this.maxMissiles = 2 + (opts.stats.missiles || 0);
             this.maxFlares = 3 + (opts.stats.flares || 0);

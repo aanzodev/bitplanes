@@ -11,7 +11,7 @@ Plane dogfights in your browser, in 2D and 3D. Free, with no download and no sig
 - **Online:** private rooms with a 5-letter code, and the 3D online sky.
 - **Locker and hangar:** park your plane in a 3D hangar and see its real paint, including chrome, animated and galaxy finishes.
 - **Battle Pass:** 100 tiers and a new season every 4 weeks. Season rewards are never sold, and they can't be earned once the season ends.
-- **Level crests:** a new crest every 20 levels, and a galaxy banner at level 100 on the global leaderboard.
+- **Level crests:** a new crest every 20 levels up to 100 (with a galaxy banner on the global leaderboard), then a new galaxy crest every 100 levels up to the max, level 500. After that, prestige every 25,000 XP.
 - **Friends:** friend codes, invite links, and seeing what your friends are flying.
 
 ## Play with friends

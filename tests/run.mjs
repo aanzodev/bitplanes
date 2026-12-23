@@ -864,19 +864,23 @@ async function run() {
         check(!p.errors.length, p.errors.join(" | "));
     });
 
-    await test("lobby", "prestige past level 100 and the admin settier command", async open => {
+    await test("lobby", "levels go to 500, then prestige; and the admin settier command", async open => {
         const p = await open({storage: {progress: {xp: 0, seen: 0, rewardedLevel: 1}}});
         const r = await p.evaluate(() => {
             const P = BitProgress, B = BitBadge, out = {};
-            P.setLevel(100);
+            out.max = P.maxLevel;
+            P.setLevel(250);
+            out.l250 = P.levelInfo().level + "/" + P.levelInfo().prestige + "/" + P.levelInfo().badge;
+            P.setLevel(500);
             out.p0 = P.levelInfo().prestige;
             const coins = BitMarket.state().coins;
             P.addXp(P.prestigeXp + 10);
             const i = P.levelInfo();
             out.p1 = i.prestige, out.badge = i.badge, out.paid = BitMarket.state().coins - coins;
             out.crest = !!document.querySelector(".side-crest .lvb.prestige svg");
-            out.names = [B.name(100), B.name(101), B.name(115), B.name(160)].join();
-            out.text = B.text(103);
+            out.names = [B.name(100), B.name(501), B.name(515), B.name(560)].join();
+            out.high = [150, 200, 300, 400, 499, 500].map(B.name).join();
+            out.text = B.text(503) + "," + B.text(347);
             out.leaves = /#3e8a4a|#5fbf6a|laurel/i.test(B.svg(45) + B.svg(100));
             BitConsole.run("settier 40");
             out.refused = /Admin only/.test([...document.querySelectorAll(".con-line")].map(l => l.textContent).join(" "));
@@ -885,8 +889,8 @@ async function run() {
             out.tier = BitBattlePass.tier(), out.gotFree = got.length > 0;
             return out;
         });
-        check(r.p0 === 0 && r.p1 === 1 && r.badge === 101 && r.paid >= 2500 && r.crest && r.names === "Galaxy,Nebula Prestige 1,Solar Prestige 15,Diamond Prestige 60"
-            && r.text === "Prestige 3" && !r.leaves && r.refused && r.tier40 === 40 && r.tier === 70 && r.gotFree, JSON.stringify(r));
+        check(r.max === 500 && r.l250 === "250/0/250" && r.p0 === 0 && r.p1 === 1 && r.badge === 501 && r.paid >= 2500 && r.crest && r.names === "Galaxy,Nebula Prestige 1,Solar Prestige 15,Diamond Prestige 60"
+            && r.high === "Galaxy,Nova,Quasar,Supernova,Supernova,Infinity" && r.text === "Prestige 3,Level 347" && !r.leaves && r.refused && r.tier40 === 40 && r.tier === 70 && r.gotFree, JSON.stringify(r));
     });
 
     await test("lobby", "level crests: a new one every 20 levels, galaxy banner at 100; invite link panel; new maps", async open => {
@@ -1089,6 +1093,40 @@ async function run() {
         check(r.f35 && r.smart && r.turn > 1.6 && Math.abs(r.dmg - 71.5) < 0.01 && r.plainDmg === 55, JSON.stringify(r));
         check(r.smartFooled > 100 && r.smartFooled < 230, "flares fooled the smart missile " + r.smartFooled + "/300");
         check(r.stats && r.listed && r.botsNoSmart, JSON.stringify(r));
+        check(!p.errors.length, p.errors.join(" | "));
+    });
+
+    await test("flightmode", "gun rate of fire is the same at 30, 60 and 144 frames per second", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"},
+            shop: {coins: 0, owned: ["classic", "f22"], selected: "f22", upgrades: {reload: 5, rapidfire: 3}, paint: {}, pattern: {}}}});
+        await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "team", size: 2, difficulty: "normal"}));
+        await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state(), pl = g.player;
+            g.paused = true;
+            const iv = D.gunInterval(pl), out = {rpm: Math.round(60 / iv)};
+            // Barrel cooling 5 and Gun mastery 100 on top: x1.25 and x2.
+            const saved = Object.assign({}, pl.stats);
+            Object.assign(pl.stats, {cooling: 5, gunmastery: 100});
+            out.maxRpm = Math.round(60 / D.gunInterval(pl));
+            pl.stats = saved;
+            const U = BitCatalog.upgrades;
+            out.long = U.filter(u => u.max === 100).map(u => u.id).join();
+            for (const fps of [30, 60, 144]) {
+                pl.ammo = pl.maxAmmo = 100000;
+                pl.reloadAt = 0;
+                pl.gunT = 0;
+                const before = pl.ammo;
+                for (let i = 0; i < 3 * fps; i++) {
+                    D.shoot(pl, 1 / fps);
+                }
+                out["f" + fps] = Math.round((before - pl.ammo) / 3 * 60);
+            }
+            return out;
+        });
+        // F-22 with Reload 5 and Rapid-fire 3: about 1,490 rounds per minute, whatever the frame rate.
+        check(Math.abs(r.maxRpm - 1486 * 2.5) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
+        check(Math.abs(r.rpm - 1486) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
         check(!p.errors.length, p.errors.join(" | "));
     });
 
