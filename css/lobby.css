@@ -3965,3 +3965,9 @@ tr.galaxy-banner td {
 .ev-livenow-row .ev-viewers + .ev-watch {
     margin-left: 0;
 }
+
+.ev-code .ev-link {
+    flex-basis: 100%;
+    opacity: 0.6;
+    font-size: 12px;
+}

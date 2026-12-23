@@ -961,7 +961,7 @@
     function gunInterval(plane) {
         const s = plane.stats;
         const faster = (1 + 0.1 * (s.rapidfire || 0)) * (1 + 0.04 * (s.cooling || 0)) * (1 + 0.006 * (s.gunmastery || 0));
-        return 0.07 * Math.max(0.6, s.reload || 1) * (plane.heavyGun ? 1.25 : 1) / faster;
+        return 0.085 * Math.max(0.6, s.reload || 1) * (plane.heavyGun ? 1.25 : 1) / faster;
     }
 
 

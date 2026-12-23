@@ -1169,9 +1169,9 @@ async function run() {
             }
             return out;
         });
-        // F-22 with Reload 5 and Rapid-fire 3: about 1,490 rounds per minute, whatever the frame rate.
-        check(Math.abs(r.maxRpm - 1486 * 1.2 * 1.6) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
-        check(Math.abs(r.rpm - 1486) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
+        // F-22 with Reload 5 and Rapid-fire 3: about 1,220 rounds per minute, whatever the frame rate.
+        check(Math.abs(r.maxRpm - 1224 * 1.2 * 1.6) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
+        check(Math.abs(r.rpm - 1224) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
         check(!p.errors.length, p.errors.join(" | "));
     });
 
@@ -1420,6 +1420,37 @@ async function run() {
         check(await b.evaluate(() => !BitMarket.state().owned.includes("f16")), "the loser got the prize");
         const ping = await a.evaluate(url => BitFlightMode.pingServer(url), relay.url);
         check(ping > 0 && ping < 2000, "ping " + ping);
+    });
+
+    await test("online", "events: the host's copy link opens BitPlanes and joins, or offers to watch once it has started", async open => {
+        const storage = (name, extra) => Object.assign({nickname: name, progress: JSON.stringify({xp: 999999}), settings: JSON.stringify({dfQuality: "low"})}, extra || {});
+        const host = await open({query: q, storage: storage("Host", {adminCode: "test-admin-code"})});
+        await host.evaluate(() => {
+            document.querySelector(".open-events").click();
+            const f = document.querySelector(".events .ev-form");
+            f.name.value = "Link Cup";
+            f.querySelector("button[type=submit]").click();
+        });
+        await host.waitForFunction(() => document.querySelector(".events .ev-copy-link"), null, {timeout: 15000});
+        const r = await host.evaluate(async () => {
+            const b = document.querySelector(".events .ev-copy-link");
+            b.click();
+            await new Promise(res => setTimeout(res, 300));
+            return {link: b.dataset.code, code: document.querySelector(".events .ev-code b").textContent, label: b.textContent};
+        });
+        const u = new URL(r.link);
+        check(u.searchParams.get("event") === r.code && u.searchParams.get("server") && /Copied|copy/.test(r.label), "link " + JSON.stringify(r));
+        const query = u.search + "&direct=off";
+        const a = await open({query, storage: storage("Ana")}), b = await open({query, storage: storage("Bo")});
+        await host.waitForFunction(() => document.querySelectorAll(".events .ev-players li:not(.ev-empty)").length === 2, null, {timeout: 15000});
+        check(await a.evaluate(() => !document.querySelector(".events").hidden && !/event=/.test(location.search)), "the link didn't open the Events tab");
+        await host.evaluate(() => document.querySelector(".ev-start").click());
+        for (const p of [a, b]) await p.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().event, null, {timeout: 180000});
+        // Too late to join: the same link offers to watch it live.
+        const late = await open({query, storage: storage("Cy")});
+        await late.waitForFunction(() => /watch it live/.test((document.querySelector(".events .ev-note") || {}).textContent || ""), null, {timeout: 15000});
+        await late.evaluate(() => document.querySelector(".ev-note .ev-watch").click());
+        await late.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().spectate, null, {timeout: 180000});
     });
 
     await test("online", "events: team codes, watching live with a free camera, viewer count, admin deletes mid-match", async open => {
