@@ -3712,3 +3712,51 @@ tr.galaxy-banner td {
     font-size: 12px;
     min-height: 0;
 }
+
+.side-discord {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 16px;
+    border: 2px solid #5865f2;
+    border-radius: 6px;
+    background: rgba(8, 20, 44, 0.86);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), 0 0 14px rgba(88, 101, 242, 0.35);
+    color: #fff;
+    text-decoration: none;
+    transition: background 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.side-discord:hover {
+    background: rgba(30, 36, 90, 0.92);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), 0 0 22px rgba(88, 101, 242, 0.6);
+    transform: translateY(-1px);
+}
+
+.side-discord-icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: #5865f2;
+}
+
+.side-discord span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.side-discord b {
+    font-size: 17px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.side-discord small {
+    color: #aeb6d6;
+    font-size: 13px;
+}
