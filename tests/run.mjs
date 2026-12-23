@@ -1421,6 +1421,30 @@ async function run() {
         const ping = await a.evaluate(url => BitFlightMode.pingServer(url), relay.url);
         check(ping > 0 && ping < 2000, "ping " + ping);
     });
+
+    await test("online", "regions: detected from the time zone, region and subregion can be changed in Settings", async open => {
+        const p = await open({query: q});
+        const r = await p.evaluate(async () => {
+            const D = BitFlightMode, names = D.regions().regions.map(x => x.name);
+            const found = D.detectArea();
+            BitSettings.show("general");
+            const reg = document.querySelector('select[data-setting="skyRegion"]'), sub = document.querySelector('select[data-setting="skySubregion"]');
+            const autoOff = sub.disabled;
+            reg.value = "eu";
+            reg.dispatchEvent(new Event("input", {bubbles: true}));
+            const sub2 = document.querySelector('select[data-setting="skySubregion"]');
+            const subs = [...sub2.options].map(o => o.textContent);
+            sub2.value = "uk";
+            sub2.dispatchEvent(new Event("input", {bubbles: true}));
+            const area = D.skyArea(), server = await D.pickSkyServer();
+            return {names, found: !!found && !!found.server, autoOff, subs, area: area.sub.id, auto: area.auto, server: server && server.url,
+                note: document.querySelector(".sky-area").textContent};
+        });
+        check(r.names.join() === "North America,Europe,Oceania,Brazil,Asia,Middle East", "regions " + r.names);
+        check(r.found && r.autoOff, "detection / automatic subregion: " + JSON.stringify(r));
+        check(r.subs.some(t => /United Kingdom/.test(t)) && r.subs.some(t => /Germany/.test(t)) && r.subs.some(t => /France/.test(t)), "subregions " + r.subs);
+        check(r.area === "uk" && !r.auto && r.server === relay.url && /United Kingdom/.test(r.note), JSON.stringify(r));
+    });
 }
 
 

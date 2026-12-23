@@ -11,14 +11,78 @@
 
     D.skyAvailable = () => !!url();
 
-    // Sky servers in different parts of the world (js/online/config.js). With more than
-    // one, players fly on the one with the lowest ping, or the one picked in Settings.
-    D.skyServers = function () {
-        const main = url(), list = (window.BitSkyServers || []).filter(s => s && /^wss?:\/\//.test(s.url || ""));
-        if (!main) return [];
-        if (new URLSearchParams(location.search).get("server")) return [{id: "main", name: "Main", url: main}];
-        return list.length ? list : [{id: "main", name: "Main", url: main}];
+    // Regions and subregions (js/online/config.js). Every subregion gets the server to
+    // use: its own, or the closest subregion that has one, or the main server.
+    const rad = d => d * Math.PI / 180;
+    function km(a, b) {
+        const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
+        return 12742 * Math.asin(Math.sqrt(h));
+    }
+
+    D.regions = function () {
+        const main = url(), forced = new URLSearchParams(location.search).get("server");
+        const regions = (window.BitRegions || []).map(r => ({id: r.id, name: r.name, subs: (r.subs || []).map(s => Object.assign({region: r.id, regionName: r.name}, s))}));
+        const subs = regions.flatMap(r => r.subs);
+        const served = forced ? [] : subs.filter(s => /^wss?:\/\//.test(s.url || ""));
+        for (const s of subs) {
+            const near = served.slice().sort((x, y) => km(s, x) - km(s, y))[0];
+            s.server = forced || !near ? {id: "main", name: "Main", url: main} : {id: near.id, name: near.name, url: near.url};
+            s.own = !!near && near.id === s.id;
+        }
+        return {regions, subs, servers: forced || !served.length ? (main ? [{id: "main", name: "Main", url: main}] : []) : served.map(s => ({id: s.id, name: s.name, url: s.url}))};
     };
+
+    // Where the player probably is, from their time zone (no location access needed).
+    const TZ = {
+        "America/New_York": [40.7, -74], "America/Chicago": [41.9, -87.6], "America/Denver": [39.7, -105], "America/Phoenix": [33.4, -112],
+        "America/Los_Angeles": [34, -118.2], "America/Anchorage": [61.2, -149.9], "America/Toronto": [43.7, -79.4], "America/Vancouver": [49.3, -123.1],
+        "America/Mexico_City": [19.4, -99.1], "America/Monterrey": [25.7, -100.3], "America/Bogota": [4.7, -74], "America/Lima": [-12, -77],
+        "America/Santiago": [-33.4, -70.6], "America/Argentina/Buenos_Aires": [-34.6, -58.4], "America/Buenos_Aires": [-34.6, -58.4],
+        "America/Sao_Paulo": [-23.5, -46.6], "America/Caracas": [10.5, -66.9], "Pacific/Honolulu": [21.3, -157.8],
+        "Europe/London": [51.5, -0.1], "Europe/Dublin": [53.3, -6.3], "Europe/Paris": [48.9, 2.35], "Europe/Madrid": [40.4, -3.7],
+        "Europe/Lisbon": [38.7, -9.1], "Europe/Berlin": [52.5, 13.4], "Europe/Rome": [41.9, 12.5], "Europe/Amsterdam": [52.4, 4.9],
+        "Europe/Warsaw": [52.2, 21], "Europe/Stockholm": [59.3, 18.1], "Europe/Moscow": [55.8, 37.6], "Europe/Istanbul": [41, 29],
+        "Africa/Cairo": [30, 31.2], "Africa/Lagos": [6.5, 3.4], "Africa/Johannesburg": [-26.2, 28], "Africa/Nairobi": [-1.3, 36.8],
+        "Asia/Jerusalem": [31.8, 35.2], "Asia/Tel_Aviv": [32.1, 34.8], "Asia/Dubai": [25.2, 55.3], "Asia/Riyadh": [24.7, 46.7],
+        "Asia/Bahrain": [26.1, 50.6], "Asia/Qatar": [25.3, 51.5], "Asia/Tehran": [35.7, 51.4], "Asia/Karachi": [24.9, 67],
+        "Asia/Kolkata": [22.6, 88.4], "Asia/Calcutta": [22.6, 88.4], "Asia/Dhaka": [23.8, 90.4], "Asia/Bangkok": [13.8, 100.5],
+        "Asia/Singapore": [1.35, 103.8], "Asia/Jakarta": [-6.2, 106.8], "Asia/Manila": [14.6, 121], "Asia/Shanghai": [31.2, 121.5],
+        "Asia/Hong_Kong": [22.3, 114.2], "Asia/Taipei": [25, 121.5], "Asia/Seoul": [37.6, 127], "Asia/Tokyo": [35.7, 139.7],
+        "Australia/Sydney": [-33.9, 151.2], "Australia/Melbourne": [-37.8, 145], "Australia/Brisbane": [-27.5, 153], "Australia/Perth": [-31.9, 115.9],
+        "Pacific/Auckland": [-36.8, 174.8],
+    };
+    const LAT = {America: 38, Europe: 50, Asia: 30, Africa: 5, Australia: -30, Pacific: -20, Atlantic: 40, Indian: -5};
+
+    D.detectArea = function () {
+        const {subs} = D.regions();
+        if (!subs.length) return null;
+        let tz = "";
+        try {
+            tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+        } catch (e) {}
+        let at = TZ[tz];
+        if (!at) {
+            // Unknown zone: longitude from the clock offset, latitude from the zone's continent.
+            const lon = -new Date().getTimezoneOffset() / 4, part = tz.split("/")[0];
+            const south = /Argentina|Sao_Paulo|Santiago|Montevideo|Asuncion|La_Paz|Lima/.test(tz);
+            at = [south ? -20 : LAT[part] != null ? LAT[part] : 30, Math.max(-180, Math.min(180, lon))];
+        }
+        const me = {lat: at[0], lon: at[1]};
+        return subs.slice().sort((a, b) => km(me, a) - km(me, b))[0];
+    };
+
+    // The region and subregion in use: the ones picked in Settings, or the detected ones.
+    D.skyArea = function () {
+        const {regions, subs} = D.regions(), S = window.BitSettings;
+        const wantR = S ? S.get("skyRegion") || "auto" : "auto", wantS = S ? S.get("skySubregion") || "auto" : "auto";
+        const found = D.detectArea();
+        const region = regions.find(r => r.id === wantR);
+        let sub = region && region.subs.find(s => s.id === wantS);
+        if (!sub && region) sub = found && found.region === region.id ? found : region.subs[0];
+        return {sub: sub || found || subs[0] || null, auto: !region, detected: found};
+    };
+
+    D.skyServers = () => D.regions().servers;
 
     // Round trip in ms to a server (Infinity when it doesn't answer in time).
     D.pingServer = function (u, wait = 6000) {
@@ -55,13 +119,13 @@
         });
     };
 
-    // The sky server to use: the one picked in Settings, else the lowest ping.
+    // The sky server to use. A region picked in Settings uses its subregion's server.
+    // Automatic: with one server, that one; with several, the lowest ping.
     D.pickSkyServer = async function () {
-        const list = D.skyServers();
-        if (list.length < 2) return list[0] ? Object.assign({ping: null}, list[0]) : null;
-        const want = window.BitSettings ? window.BitSettings.get("skyRegion") || "auto" : "auto";
-        const fixed = list.find(s => s.id === want);
-        if (fixed) return Object.assign({ping: null}, fixed);
+        const list = D.skyServers(), area = D.skyArea();
+        if (!list.length) return null;
+        if (!area.auto && area.sub) return Object.assign({ping: null}, area.sub.server);
+        if (list.length < 2) return Object.assign({ping: null}, list[0]);
         // A sleeping free server can take a minute to wake: once one server has answered,
         // wait at most 1.5 s more for the rest (the ping still wakes the others up).
         const pings = list.map(() => Infinity);

@@ -52,6 +52,7 @@ window.BitSettings = (function () {
         dfAutoRes: true,
         dfShowFps: false,
         skyRegion: "auto",
+        skySubregion: "auto",
         keys2d: {},
         keysDf: {},
     };
@@ -175,12 +176,21 @@ window.BitSettings = (function () {
             `<option value="${v}"${String(state[k]) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
     }
 
-    // Online server region, when there are sky servers in more than one part of the world.
+    // Online region and subregion. Automatic uses the detected area; either can be changed.
     function regionRow() {
-        const D = window.BitFlightMode, list = D && D.skyServers ? D.skyServers() : [];
-        if (list.length < 2) return "";
-        return `<h3>Online</h3>${option("skyRegion", "Server region", [["auto", "Automatic (lowest ping)"]].concat(list.map(s => [s.id, s.name])))}
-            <p class="shop-note">Automatic picks the server with the lowest ping each time you join an online sky.</p>`;
+        const D = window.BitFlightMode;
+        if (!D || !D.regions || !D.skyServers().length) return "";
+        const {regions} = D.regions(), area = D.skyArea(), found = area.detected;
+        const region = regions.find(r => r.id === state.skyRegion);
+        const subChoices = region ? [["auto", "Automatic"]].concat(region.subs.map(s => [s.id, s.name + (s.own ? "" : " (no server yet)")])) : [["auto", "Automatic"]];
+        const sub = area.sub, using = sub && sub.server;
+        return `<h3>Online</h3>
+            ${option("skyRegion", "Region", [["auto", `Automatic${found ? ` (${found.regionName})` : ""}`]].concat(regions.map(r => [r.id, r.name])))}
+            <label class="set-row${region ? "" : " set-off"}"><span>Subregion</span><select data-setting="skySubregion"${region ? "" : " disabled"}>${subChoices.map(([v, t]) =>
+                `<option value="${v}"${String(state.skySubregion) === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+            <p class="shop-note sky-area">${found ? `Detected area: ${found.regionName} · ${found.name}. ` : ""}${area.auto
+                ? "Automatic joins the server with the lowest ping."
+                : sub ? `Using ${sub.regionName} · ${sub.name}${using && !sub.own ? `. There's no server there yet, so you fly on the closest one: ${using.name}` : ""}.` : ""}</p>`;
     }
 
     function check(k, label) {
@@ -310,9 +320,11 @@ window.BitSettings = (function () {
             if (!k) return;
             const v = ev.target.type === "checkbox" ? ev.target.checked : ev.target.type === "range" ? Number(ev.target.value) : ev.target.value;
             state[k] = v;
+            if (k === "skyRegion") state.skySubregion = "auto";
             const out = ev.target.parentElement.querySelector("output");
             if (out) out.textContent = /olume$/.test(k) ? Math.round(v * 100) + "%" : k === "dfFov" ? v + "°" : Number(v).toFixed(2) + "×";
             save();
+            if (k === "skyRegion" || k === "skySubregion") render();
         });
         el.addEventListener("contextmenu", ev => capturing && ev.preventDefault());
         window.addEventListener("keydown", onCaptureKey, true);
