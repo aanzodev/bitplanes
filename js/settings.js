@@ -51,6 +51,7 @@ window.BitSettings = (function () {
         dfShake: true,
         dfAutoRes: true,
         dfShowFps: false,
+        skyRegion: "auto",
         keys2d: {},
         keysDf: {},
     };
@@ -174,6 +175,14 @@ window.BitSettings = (function () {
             `<option value="${v}"${String(state[k]) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
     }
 
+    // Online server region, when there are sky servers in more than one part of the world.
+    function regionRow() {
+        const D = window.BitFlightMode, list = D && D.skyServers ? D.skyServers() : [];
+        if (list.length < 2) return "";
+        return `<h3>Online</h3>${option("skyRegion", "Server region", [["auto", "Automatic (lowest ping)"]].concat(list.map(s => [s.id, s.name])))}
+            <p class="shop-note">Automatic picks the server with the lowest ping each time you join an online sky.</p>`;
+    }
+
     function check(k, label) {
         return `<label class="set-row"><span>${label}</span><input type="checkbox" data-setting="${k}"${state[k] ? " checked" : ""}></label>`;
     }
@@ -204,7 +213,8 @@ window.BitSettings = (function () {
                 ${check("dfInvertPitch", "Invert pitch keys (↑ = nose down)")}
                 ${check("dfShake", "Camera shake")}
                 ${check("dfAutoRes", "Keep it smooth (lower the resolution when frames get slow)")}
-                ${check("dfShowFps", "Show the frame rate")}`;
+                ${check("dfShowFps", "Show the frame rate")}
+                ${regionRow()}`;
         } else {
             const set = tab === "keys2d" ? "keys2d" : "keysDf", list = set === "keys2d" ? KEYS_2D : KEYS_DF;
             body.innerHTML = `

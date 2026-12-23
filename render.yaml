@@ -1,8 +1,32 @@
 services:
+  # The main server: accounts, friends, leaderboard, events, and online skies for the Americas.
   - type: web
     name: bitplanes-relay
     runtime: node
     plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node index.js
+    healthCheckPath: /
+
+  # Extra online-sky servers closer to players in Europe and Asia (lower ping).
+  # They need no settings. After Render creates them, put their addresses in
+  # js/online/config.js (window.BitSkyServers).
+  - type: web
+    name: bitplanes-relay-eu
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node index.js
+    healthCheckPath: /
+
+  - type: web
+    name: bitplanes-relay-asia
+    runtime: node
+    plan: free
+    region: singapore
     rootDir: server
     buildCommand: npm install
     startCommand: node index.js

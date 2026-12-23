@@ -74,6 +74,55 @@
             gl_FragColor = vec4((c * grid * vig + vec3(0.02, 0.03, 0.03)) * power + glare, 1.0);
         }`;
 
+    // Every plane's cockpit is its own: panel colors, displays, stick, canopy frame and glass.
+    //   displays: mfd2 (two screens), mfd3 (three), mfd4 (four), wide (one long touch screen), analog (round dials + radar scope)
+    //   stick: side (on the right console) or center; frame: bubble, framed, heavy; hud: false = helmet display only
+    //   Props: frame bubble/framed/greenhouse/heavy/open/cabin, sight reflector/tube/none, stick center/yoke
+    //   Biplanes: wood light/dark/metal, screen round/flat/canopy
+    const STYLES = {
+        f22: {displays: "mfd3", stick: "side", frame: "bubble", tint: 0xd8b860, hud: 0x5cff8a, panel: ["#34383d", "#1e2125"]},
+        f35: {displays: "wide", stick: "side", frame: "bubble", tint: 0xd8b860, hud: false, hmd: 0x6affc8, panel: ["#2b2e32", "#17191c"]},
+        f16: {displays: "mfd2", stick: "side", frame: "bubble", tint: 0xe0c070, hud: 0x5cff8a, shell: [0.86, 0.7, 2.1], panel: ["#3a3f45", "#24282c"]},
+        f15: {displays: "mfd2", stick: "center", frame: "framed", hud: 0x7dff6a, panel: ["#4a4f55", "#30343a"]},
+        f14: {displays: "analog", stick: "center", frame: "framed", hud: 0x9dff5a, panel: ["#3c4045", "#25282c"], shell: [0.8, 0.6, 2.2]},
+        fa18: {displays: "mfd3", stick: "center", frame: "framed", hud: 0x5cff8a, panel: ["#3a3e43", "#222529"]},
+        su27: {displays: "analog", stick: "center", frame: "heavy", hud: 0x9dffb0, panel: ["#3f8a8c", "#28605f"], tub: 0x3d7372},
+        mig29: {displays: "analog", stick: "center", frame: "heavy", hud: 0x9dffb0, panel: ["#4a9497", "#2c6668"], tub: 0x467e7f},
+        mig21: {displays: "analog", stick: "center", frame: "heavy", hud: 0xffb050, panel: ["#4f9a9c", "#2f6a6b"], tub: 0x4a8384, shell: [0.7, 0.52, 1.7]},
+        mirage2000: {displays: "mfd2", stick: "center", frame: "framed", hud: 0x7dffa0, panel: ["#2d3034", "#17191c"], shell: [0.78, 0.62, 1.9]},
+        typhoon: {displays: "mfd3", stick: "center", frame: "framed", hud: 0x5cff8a, panel: ["#454a50", "#2a2d31"]},
+        a10: {displays: "analog", stick: "center", frame: "framed", hud: 0x5cff8a, panel: ["#4a5058", "#2e3238"], shell: [0.95, 0.78, 2.0]},
+        b2: {displays: "mfd4", stick: "center", frame: "heavy", hud: 0x5cff8a, panel: ["#2e3135", "#191b1e"], shell: [1.1, 0.48, 1.8]},
+        // Propeller fighters.
+        spitfire: {panel: "#151515", interior: 0x8a9a7a, frame: "framed", sight: "reflector"},
+        hurricane: {panel: "#151515", interior: 0x8a9a7a, frame: "greenhouse", sight: "reflector"},
+        bf109: {panel: "#3b3f43", interior: 0x4a4e52, frame: "heavy", sight: "reflector", sightColor: 0xffc040},
+        fw190: {panel: "#3b3f43", interior: 0x4a4e52, frame: "bubble", sight: "reflector", sightColor: 0xffc040},
+        mustang: {panel: "#141414", interior: 0x6e7a3e, frame: "bubble", sight: "reflector"},
+        yak3: {panel: "#5a5f62", interior: 0x7a8279, frame: "bubble", sight: "reflector", sightColor: 0xff6a40},
+        la7: {panel: "#5a5f62", interior: 0x7a8279, frame: "framed", sight: "reflector", sightColor: 0xff6a40},
+        p38: {panel: "#141414", interior: 0x6e7a3e, frame: "greenhouse", sight: "reflector", stick: "yoke"},
+        zero: {panel: "#2a2a26", interior: 0x8a9460, frame: "greenhouse", sight: "tube"},
+        corsair: {panel: "#141414", interior: 0x2f3a2e, frame: "framed", sight: "reflector"},
+        p47: {panel: "#141414", interior: 0x6e7a3e, frame: "framed", sight: "reflector", shell: [0.8, 0.6, 1.35]},
+        i16: {panel: "#5a5f62", interior: 0x8a8f7a, frame: "open", sight: "tube"},
+        cub: {panel: "#262626", interior: 0xd9b43a, frame: "cabin", sight: "none"},
+        p40: {panel: "#141414", interior: 0x6e7a3e, frame: "greenhouse", sight: "reflector"},
+        hellcat: {panel: "#141414", interior: 0x2f3a2e, frame: "framed", sight: "reflector", shell: [0.76, 0.58, 1.3]},
+        // Biplanes.
+        classic: {wood: "dark", screen: "round"},
+        tigermoth: {wood: "light", screen: "flat"},
+        duster: {wood: "metal", screen: "flat"},
+        swift: {wood: "light", screen: "round"},
+        gunship: {wood: "metal", screen: "flat"},
+        fokker: {wood: "dark", screen: "flat"},
+        spad: {wood: "light", screen: "round"},
+        fortress: {wood: "metal", screen: "flat"},
+        camel: {wood: "dark", screen: "round"},
+        phantom: {wood: "metal", screen: "canopy"},
+    };
+    const WOOD = {dark: ["#7a4a24", "#5a3418"], light: ["#b07c44", "#8a5a2c"], metal: ["#4a4d50", "#2e3033"]};
+
     function sunUniforms() {
         return {sunDir: {value: new T.Vector3(0.35, 0.62, 0.3)}, sunColor: {value: new T.Color(0xfff2d6)}, sky: {value: new T.Color(0xbfdcf5)}};
     }
@@ -339,13 +388,14 @@
     }
 
     function buildJet(ctx) {
-        const {g, ex, ey, ez, mats, color} = ctx;
+        const {g, ex, ey, ez, mats, color} = ctx, S = ctx.S;
         const panelTex = canvasTex(1024, 512);
         const panel = panelPlane(1.28, 0.64, panelTex.tex, mats.panel, -0.22);
         panel.position.set(ex, ey - 0.6, ez - 0.98);
         g.add(panel);
-        const mfds = [-1, 1].map(s => {
-            const t = canvasTex(512, 512);
+        // Two screen textures (radar, systems); layouts with more screens show them twice.
+        const mfds = [canvasTex(512, 512), canvasTex(512, 512)];
+        const screen = (t, u, v, size) => {
             const frame = new T.Group();
             frame.add(mesh(new T.ExtrudeGeometry(rounded(0.3, 0.3, 0.025), {depth: 0.03, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2}), mats.bezel, 0, 0, -0.012));
             frame.add(mesh(new T.PlaneGeometry(0.215, 0.215), lcdMat(t.tex), 0, 0, 0.026));
@@ -357,10 +407,30 @@
                 if (side === 3) b.position.set(-0.133, o, 0.026);
                 frame.add(b);
             }
-            frame.position.copy(at(panel, 1024, 512, 512 + s * 350, 300, 0.02));
+            frame.scale.setScalar(size / 0.3);
+            frame.position.copy(at(panel, 1024, 512, u, v, 0.02));
             panel.add(frame);
-            return t;
-        });
+        };
+        const lay = S.displays || "mfd2";
+        if (lay === "mfd2") [-1, 1].forEach(s => screen(mfds[s < 0 ? 0 : 1], 512 + s * 350, 300, 0.3));
+        else if (lay === "mfd3") [[170, 0], [854, 1]].forEach(([u, k]) => screen(mfds[k], u, 290, 0.3));
+        else if (lay === "mfd4") [[120, 0], [330, 1], [694, 0], [904, 1]].forEach(([u, k]) => screen(mfds[k], u, 330, 0.2));
+        else if (lay === "analog") screen(mfds[0], 170, 300, 0.22);
+        if (lay === "mfd3") screen(mfds[0], 512, 400, 0.18);
+        if (lay === "wide") {
+            // One long touch screen across the whole panel, in three parts.
+            const bar = mesh(new T.ExtrudeGeometry(rounded(1.08, 0.34, 0.03), {depth: 0.03, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2}), mats.bezel);
+            bar.position.copy(at(panel, 1024, 512, 512, 300, 0.008));
+            panel.add(bar);
+            [[-0.36, 0], [0, 1], [0.36, 0]].forEach(([x, k]) => {
+                const p = mesh(new T.PlaneGeometry(0.33, 0.3), lcdMat(mfds[k].tex));
+                p.position.copy(at(panel, 1024, 512, 512, 300, 0.045)).add(new T.Vector3(x, 0, 0));
+                panel.add(p);
+            });
+        }
+        // Analog panels: rows of round dials where the screens would be.
+        ctx.dials = lay === "analog" ? [[760, 110], [910, 110], [760, 250], [910, 250], [760, 390], [910, 390], [100, 440], [240, 440]] : [];
+        ctx.dials.forEach(([u, v]) => bezel(panel, 1024, 512, u, v, 56, mats.metal, ctx.gaugeGlass));
         const dedTex = canvasTex(512, 160);
         const ded = mesh(new T.PlaneGeometry(0.22, 0.068), lcdMat(dedTex.tex));
         ded.position.copy(at(panel, 1024, 512, 512, 118, 0.03));
@@ -382,15 +452,19 @@
         g.add(shield);
         const hudTex = canvasTex(512, 512);
         const hud = {w: 0.46, h: 0.42, d: 0.82};
-        [-1, 1].forEach(s => {
-            const post = box(0.022, 0.32, 0.022, mats.bezel, ex + s * 0.22, ey - 0.16, ez - hud.d - 0.04);
-            post.rotation.x = 0.12;
-            g.add(post);
-        });
-        g.add(box(0.5, 0.06, 0.16, mats.bezel, ex, ey - 0.3, ez - hud.d - 0.06));
-        const combiner = mesh(new T.PlaneGeometry(hud.w, hud.h), glassMat(0x6fae8a, 0.7, 0.5), ex, ey + 0.02, ez - hud.d);
-        g.add(combiner);
-        const hudPlane = mesh(new T.PlaneGeometry(hud.w, hud.h), glowMat(hudTex.tex, 0x5cff8a, 512, D.pbr ? 2.2 : 1.1), ex, ey + 0.02, ez - hud.d + 0.002);
+        let combiner = null;
+        if (S.hud !== false) {
+            [-1, 1].forEach(s => {
+                const post = box(0.022, 0.32, 0.022, mats.bezel, ex + s * 0.22, ey - 0.16, ez - hud.d - 0.04);
+                post.rotation.x = 0.12;
+                g.add(post);
+            });
+            g.add(box(0.5, 0.06, 0.16, mats.bezel, ex, ey - 0.3, ez - hud.d - 0.06));
+            combiner = mesh(new T.PlaneGeometry(hud.w, hud.h), glassMat(0x6fae8a, 0.7, 0.5), ex, ey + 0.02, ez - hud.d);
+            g.add(combiner);
+        }
+        // No HUD glass (F-35): the symbols float in the helmet visor instead.
+        const hudPlane = mesh(new T.PlaneGeometry(hud.w, hud.h), glowMat(hudTex.tex, S.hud === false ? S.hmd || 0x6affc8 : S.hud || 0x5cff8a, 512, D.pbr ? 2.2 : 1.1), ex, ey + 0.02, ez - hud.d + 0.002);
         hudPlane.renderOrder = 3;
         g.add(hudPlane);
         Object.assign(hud, {tex: hudTex, cx: ex, cy: ey + 0.02});
@@ -409,9 +483,25 @@
             g.add(rail);
             g.add(box(0.035, 0.035, 2.4, mats.frame, ex + s * 0.8, ey - 0.35, ez + 0.5));
         });
-        const bow = arch(0.78, 0.05, mats.frame, Math.PI, 1, 0.82);
-        bow.position.set(ex, ey - 0.36, ez + 0.62);
-        g.add(bow);
+        const frame = S.frame || "framed";
+        if (frame !== "bubble") {
+            const bow = arch(0.78, frame === "heavy" ? 0.07 : 0.05, mats.frame, Math.PI, 1, 0.82);
+            bow.position.set(ex, ey - 0.36, ez + 0.62);
+            g.add(bow);
+            // Windscreen frame: two posts in front of the pilot.
+            [-1, 1].forEach(s => {
+                const post = box(0.03, 0.62, 0.03, mats.frame, ex + s * 0.42, ey - 0.12, ez - 0.88);
+                post.rotation.z = -s * 0.42;
+                post.rotation.x = -0.45;
+                g.add(post);
+            });
+            if (frame === "heavy") {
+                // Soviet-style: a thick frame across the middle and a flat front pane.
+                const mid = arch(0.8, 0.055, mats.frame, Math.PI, 1, 0.8);
+                mid.position.set(ex, ey - 0.36, ez - 0.05);
+                g.add(mid);
+            }
+        }
         [-0.32, 0, 0.32].forEach(x => {
             const m = box(0.16, 0.06, 0.012, mats.mirror, ex + x, ey + 0.27 - Math.abs(x) * 0.45, ez + 0.58);
             m.rotation.x = 0.35;
@@ -419,19 +509,23 @@
             g.add(m);
             g.add(box(0.17, 0.07, 0.01, mats.frame, ex + x, ey + 0.27 - Math.abs(x) * 0.45, ez + 0.594).rotateX(0.35));
         });
-        const shell = new T.Mesh(new T.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), glassMat(0x8fb0c4, 1, 1));
-        shell.scale.set(0.82, 0.62, 2.0);
+        // Gold-tinted glass on the stealth jets and the F-16.
+        const shell = new T.Mesh(new T.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), glassMat(S.tint || 0x8fb0c4, S.tint ? 1.25 : 1, 1));
+        shell.scale.set(...(S.shell || [0.82, 0.62, 2.0]));
         shell.position.set(ex, ey - 0.36, ez - 0.2);
         shell.renderOrder = 2;
         g.add(shell);
-        ctx.glass.push(shell.material, combiner.material);
+        ctx.glass.push(shell.material);
+        if (combiner) ctx.glass.push(combiner.material);
+        const center = S.stick === "center";
         const stick = new T.Group();
-        stick.position.set(ex + 0.5, ey - 0.81, ez - 0.18);
-        stick.add(mesh(new T.CylinderGeometry(0.02, 0.026, 0.1, 10), mats.dark, 0, 0.05, 0));
-        const grip = mesh(new T.CapsuleGeometry(0.032, 0.09, 4, 10), mats.grip, 0, 0.14, 0);
+        stick.position.set(center ? ex : ex + 0.5, center ? ey - 1.05 : ey - 0.81, center ? ez - 0.42 : ez - 0.18);
+        stick.add(mesh(new T.CylinderGeometry(0.02, 0.026, center ? 0.34 : 0.1, 10), mats.dark, 0, center ? 0.17 : 0.05, 0));
+        const gy = center ? 0.38 : 0.14;
+        const grip = mesh(new T.CapsuleGeometry(0.032, 0.09, 4, 10), mats.grip, 0, gy, 0);
         grip.rotation.x = -0.2;
         stick.add(grip);
-        stick.add(mesh(new T.SphereGeometry(0.012, 8, 6), mats.red, 0, 0.2, -0.02));
+        stick.add(mesh(new T.SphereGeometry(0.012, 8, 6), mats.red, 0, gy + 0.06, -0.02));
         g.add(stick);
         const throttle = new T.Group();
         throttle.position.set(ex - 0.5, ey - 0.81, ez - 0.1);
@@ -441,7 +535,7 @@
         throttle.add(lever);
         g.add(throttle);
         ctx.moving = {stick, lever, leverRange: [0.12, -0.14]};
-        ctx.hands = [[stick, 0, 0.15, 0.02], [lever, 0, 0.16, 0.03]];
+        ctx.hands = [[stick, 0, gy + 0.01, 0.02], [lever, 0, 0.16, 0.03]];
         addTub(ctx, {half: 0.66, floor: 1.38, top: 0.42, front: 0.95, back: 0.7, mat: mats.tub, rib: mats.console});
         return {panelTex, mfds, dedTex, hud, panel};
     }
@@ -463,7 +557,7 @@
     }
 
     function buildProp(ctx) {
-        const {g, ex, ey, ez, mats, color} = ctx;
+        const {g, ex, ey, ez, mats, color} = ctx, S = ctx.S, frame = S.frame || "framed", sightKind = S.sight || "reflector";
         const panelTex = canvasTex(1024, 512);
         const panel = panelPlane(1.12, 0.56, panelTex.tex, mats.panel, -0.12);
         panel.position.set(ex, ey - 0.56, ez - 0.92);
@@ -474,6 +568,7 @@
         coaming.position.set(ex, ey - 0.4, ez - 1.06);
         g.add(coaming);
         const sight = new T.Group();
+        sight.visible = sightKind === "reflector";
         sight.position.set(ex, ey - 0.26, ez - 0.92);
         sight.add(box(0.07, 0.07, 0.14, mats.dark, 0, -0.02, 0.03));
         sight.add(cyl(0.028, 0.028, 0.08, mats.dark, 14).rotateX(Math.PI / 2));
@@ -483,12 +578,23 @@
         const ret = canvasTex(256, 256);
         drawReticle(ret.ctx);
         ret.tex.needsUpdate = true;
-        const reticle = mesh(new T.PlaneGeometry(0.15, 0.13), glowMat(ret.tex, 0xff9a3a, 256, D.pbr ? 2 : 1), 0, 0.09, -0.018);
+        const reticle = mesh(new T.PlaneGeometry(0.15, 0.13), glowMat(ret.tex, S.sightColor || 0xff9a3a, 256, D.pbr ? 2 : 1), 0, 0.09, -0.018);
         reticle.rotation.x = -0.12;
         reticle.renderOrder = 3;
         sight.add(reticle);
         g.add(sight);
         ctx.glass.push(refl.material);
+        if (sightKind === "tube") {
+            // Long telescope sight through the windscreen (Zero, I-16).
+            const tube = cyl(0.028, 0.028, 0.75, mats.dark, 12);
+            tube.rotation.x = Math.PI / 2;
+            tube.position.set(ex, ey - 0.2, ez - 1.05);
+            g.add(tube);
+            const eyepiece = cyl(0.04, 0.04, 0.06, mats.grip, 12);
+            eyepiece.rotation.x = Math.PI / 2;
+            eyepiece.position.set(ex, ey - 0.2, ez - 0.66);
+            g.add(eyepiece);
+        }
         const glass = mesh(new T.PlaneGeometry(0.42, 0.32), glassMat(0xa9c4cf, 1.3, 1.2), ex, ey - 0.06, ez - 1.02);
         glass.rotation.x = -0.18;
         g.add(glass);
@@ -510,15 +616,46 @@
             for (let k = 0; k < 6; k++) g.add(box(0.03, 0.42, 0.04, mats.interior, ex + s * 0.68, ey - 0.6, ez - 0.55 + k * 0.28));
             g.add(box(0.02, 0.45, 1.8, mats.interiorDark, ex + s * 0.7, ey - 0.62, ez + 0.2));
         });
-        const bow = arch(0.68, 0.04, mats.frame, Math.PI, 1, 0.75);
-        bow.position.set(ex, ey - 0.38, ez + 0.45);
-        g.add(bow);
-        const shell = new T.Mesh(new T.SphereGeometry(1, 36, 16, 0, Math.PI * 2, 0, Math.PI / 2), glassMat(0x9fb8c8, 1, 1));
-        shell.scale.set(0.7, 0.55, 1.2);
-        shell.position.set(ex, ey - 0.38, ez + 0.1);
-        shell.renderOrder = 2;
-        g.add(shell);
-        ctx.glass.push(shell.material);
+        if (frame !== "bubble" && frame !== "open") {
+            const bow = arch(0.68, frame === "heavy" ? 0.06 : 0.04, mats.frame, Math.PI, 1, 0.75);
+            bow.position.set(ex, ey - 0.38, ez + 0.45);
+            g.add(bow);
+        }
+        // Extra canopy bars: a greenhouse has several thin ones, a heavy (Bf 109) canopy a boxy frame.
+        if (frame === "greenhouse") [-0.45, -0.1, 0.2].forEach(z => {
+            const b = arch(0.7, 0.022, mats.frame, Math.PI, 1, 0.78);
+            b.position.set(ex, ey - 0.38, ez + z);
+            g.add(b);
+        });
+        if (frame === "heavy") {
+            [-0.35, 0.05].forEach(z => {
+                const b = arch(0.7, 0.045, mats.frame, Math.PI, 1, 0.72);
+                b.scale.set(1, 0.72, 1);
+                b.position.set(ex, ey - 0.38, ez + z);
+                g.add(b);
+            });
+            [-1, 1].forEach(s => g.add(box(0.045, 0.045, 1.3, mats.frame, ex + s * 0.42, ey + 0.1, ez - 0.2)));
+            g.add(box(0.9, 0.045, 0.045, mats.frame, ex, ey + 0.13, ez - 0.55));
+        }
+        if (frame === "cabin") {
+            // Piper Cub: a high wing overhead and big side windows, no sliding canopy.
+            g.add(box(1.5, 0.05, 1.6, mats.fabric, ex, ey + 0.32, ez - 0.1));
+            [-1, 1].forEach(s => {
+                const win = mesh(new T.PlaneGeometry(1.2, 0.6), glassMat(0xa9c4cf, 0.8, 0.8), ex + s * 0.66, ey - 0.02, ez - 0.2);
+                win.rotation.y = s * Math.PI / 2;
+                g.add(win);
+                ctx.glass.push(win.material);
+                g.add(box(0.04, 0.7, 0.04, mats.frame, ex + s * 0.64, ey - 0.02, ez - 0.8));
+                g.add(box(0.04, 0.04, 1.3, mats.frame, ex + s * 0.64, ey + 0.29, ez - 0.2));
+            });
+        } else if (frame !== "open") {
+            const shell = new T.Mesh(new T.SphereGeometry(1, 36, 16, 0, Math.PI * 2, 0, Math.PI / 2), glassMat(0x9fb8c8, frame === "bubble" ? 0.8 : 1, 1));
+            shell.scale.set(...(S.shell || (frame === "bubble" ? [0.78, 0.64, 1.35] : frame === "heavy" ? [0.66, 0.5, 1.15] : [0.7, 0.55, 1.2])));
+            shell.position.set(ex, ey - 0.38, ez + 0.1);
+            shell.renderOrder = 2;
+            g.add(shell);
+            ctx.glass.push(shell.material);
+        }
         const mirror = box(0.24, 0.07, 0.012, mats.mirror, ex, ey + 0.2, ez - 0.95);
         mirror.rotation.x = 0.3;
         g.add(mirror);
@@ -530,8 +667,10 @@
         const stick = new T.Group();
         stick.position.set(ex, ey - 1.05, ez - 0.45);
         stick.add(mesh(new T.CylinderGeometry(0.018, 0.026, 0.42, 10), mats.dark, 0, 0.21, 0));
-        const spade = new T.Mesh(new T.TorusGeometry(0.06, 0.014, 8, 20), mats.grip);
-        spade.position.y = 0.46;
+        // P-38: a half control wheel instead of a stick grip.
+        const spade = S.stick === "yoke" ? new T.Mesh(new T.TorusGeometry(0.16, 0.018, 8, 24, Math.PI), mats.grip) : new T.Mesh(new T.TorusGeometry(0.06, 0.014, 8, 20), mats.grip);
+        if (S.stick === "yoke") spade.rotation.z = Math.PI;
+        spade.position.y = S.stick === "yoke" ? 0.5 : 0.46;
         stick.add(spade);
         stick.add(mesh(new T.CylinderGeometry(0.012, 0.012, 0.03, 8), mats.brass, 0, 0.5, -0.03).rotateX(Math.PI / 2));
         g.add(stick);
@@ -544,7 +683,7 @@
         throttle.add(lever);
         g.add(throttle);
         ctx.moving = {stick, lever, leverRange: [0.1, -0.12], stickTravel: 0.28};
-        ctx.hands = [[stick, 0, 0.46, 0], [lever, 0, 0.16, 0]];
+        ctx.hands = [[stick, S.stick === "yoke" ? 0.15 : 0, S.stick === "yoke" ? 0.5 : 0.46, 0], [lever, 0, 0.16, 0]];
         addTub(ctx, {half: 0.67, floor: 1.38, top: 0.4, front: 0.9, back: 0.6, mat: mats.interiorDark, rib: mats.interior});
         return {panelTex, panel};
     }
@@ -571,7 +710,7 @@
     function buildBiplane(ctx) {
         const {g, ex, ey, ez, mats} = ctx;
         const panelTex = canvasTex(1024, 384);
-        const panel = panelPlane(0.96, 0.36, panelTex.tex, mats.wood, -0.18);
+        const panel = panelPlane(0.96, 0.36, panelTex.tex, ctx.S.wood === "metal" ? mats.gunmetal : mats.wood, -0.18);
         panel.position.set(ex, ey - 0.6, ez - 0.86);
         g.add(panel);
         [[200, 190, 105], [512, 170, 115], [824, 190, 105], [360, 320, 50], [664, 320, 50]].forEach(([u, v, r]) => bezel(panel, 1024, 384, u, v, r, mats.brass, ctx.gaugeGlass));
@@ -584,15 +723,35 @@
             const a = k / 24 * Math.PI * 2;
             g.add(mesh(new T.SphereGeometry(0.011, 6, 4), mats.brass, ex + Math.cos(a) * 0.62, ey - 0.44, ez - 0.05 + Math.sin(a) * 0.9));
         }
-        const ws = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.24, 24, 1, true, -0.7, 1.4), glassMat(0xc9dde6, 1.2, 1.3));
-        ws.rotation.y = Math.PI;
-        ws.position.set(ex, ey - 0.2, ez - 0.55);
-        g.add(ws);
-        ctx.glass.push(ws.material);
-        const wsFrame = new T.Mesh(new T.TorusGeometry(0.42, 0.012, 6, 24, 1.4), mats.brass);
-        wsFrame.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 0.7 + Math.PI);
-        wsFrame.position.set(ex, ey - 0.08, ez - 0.55);
-        g.add(wsFrame);
+        const screenKind = ctx.S.screen || "round";
+        if (screenKind === "flat") {
+            // A flat, upright windscreen in a brass frame.
+            const ws = mesh(new T.PlaneGeometry(0.5, 0.26), glassMat(0xc9dde6, 1.2, 1.3), ex, ey - 0.2, ez - 0.7);
+            ws.rotation.x = -0.25;
+            g.add(ws);
+            ctx.glass.push(ws.material);
+            g.add(box(0.52, 0.02, 0.02, mats.brass, ex, ey - 0.07, ez - 0.73));
+            [-1, 1].forEach(s => g.add(box(0.02, 0.27, 0.02, mats.brass, ex + s * 0.25, ey - 0.2, ez - 0.7).rotateX(-0.25)));
+        } else {
+            const ws = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.24, 24, 1, true, -0.7, 1.4), glassMat(0xc9dde6, 1.2, 1.3));
+            ws.rotation.y = Math.PI;
+            ws.position.set(ex, ey - 0.2, ez - 0.55);
+            g.add(ws);
+            ctx.glass.push(ws.material);
+            const wsFrame = new T.Mesh(new T.TorusGeometry(0.42, 0.012, 6, 24, 1.4), mats.brass);
+            wsFrame.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 0.7 + Math.PI);
+            wsFrame.position.set(ex, ey - 0.08, ez - 0.55);
+            g.add(wsFrame);
+        }
+        if (screenKind === "canopy") {
+            // Phantom: a closed sport canopy over the open cockpit.
+            const shell = new T.Mesh(new T.SphereGeometry(1, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), glassMat(0x9fb8c8, 0.9, 1));
+            shell.scale.set(0.62, 0.5, 1.1);
+            shell.position.set(ex, ey - 0.42, ez + 0.05);
+            shell.renderOrder = 2;
+            g.add(shell);
+            ctx.glass.push(shell.material);
+        }
         [-1, 1].forEach(s => {
             const gun = new T.Group();
             gun.position.set(ex + s * 0.17, ey - 0.26, ez - 1.05);
@@ -692,8 +851,9 @@
             base.height = 512;
             const b = base.getContext("2d");
             const grad = b.createLinearGradient(0, 0, 0, 512);
-            grad.addColorStop(0, "#3a3f45");
-            grad.addColorStop(1, "#24282c");
+            const pc = cp.style.panel || ["#3a3f45", "#24282c"];
+            grad.addColorStop(0, pc[0]);
+            grad.addColorStop(1, pc[1]);
             b.fillStyle = grad;
             b.fillRect(0, 0, 1024, 512);
             b.strokeStyle = "rgba(0,0,0,0.6)";
@@ -719,6 +879,11 @@
         warn(400, 140, "MSL", info.threat === "missile" && blink, "#ff3b2a");
         warn(400, 184, "LOW ALT", d.alt < 300, "#ffb000");
         warn(624, 184, "AB", !!plane.boosting, "#7dff9a");
+        (cp.dials || []).forEach(([x, y], i) => {
+            dialFace(c, x, y, 52, {ticks: 10, minor: 1, title: ["RPM", "EGT", "FUEL", "OIL", "HYD", "G", "VVI", "AOA"][i]});
+            const v = [plane.throttle, plane.throttle * 0.8 + 0.1, 0.7, 0.55, 0.6, Math.min(1, Math.abs(plane.g || 1) / 9), 0.5 + Math.max(-0.5, Math.min(0.5, (plane.vel ? plane.vel.y : 0) / 120)), 0.35][i] || 0;
+            needle(c, x, y, Math.PI * 0.75 + v * Math.PI * 1.5, 44, 3, "#fff");
+        });
         dialFace(c, 512, 300, 62, {face: "#0c0c0c", ticks: 0, minor: 1});
         attitude(c, 512, 300, 58, d.pitch, d.roll);
         dialFace(c, 440, 432, 40, {ticks: 8, minor: 2, title: "KTS", nums: null});
@@ -992,7 +1157,7 @@
             base.width = 1024;
             base.height = 512;
             const b = base.getContext("2d");
-            b.fillStyle = "#16171a";
+            b.fillStyle = cp.style.panel || "#16171a";
             b.fillRect(0, 0, 1024, 512);
             for (let i = 0; i < 9000; i++) {
                 b.fillStyle = Math.random() < 0.5 ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0.12)";
@@ -1050,8 +1215,9 @@
             base.height = H;
             const b = base.getContext("2d");
             const grad = b.createLinearGradient(0, 0, 0, H);
-            grad.addColorStop(0, "#7a4a24");
-            grad.addColorStop(1, "#5a3418");
+            const wc = WOOD[cp.style.wood] || WOOD.dark;
+            grad.addColorStop(0, wc[0]);
+            grad.addColorStop(1, wc[1]);
             b.fillStyle = grad;
             b.fillRect(0, 0, W, H);
             for (let i = 0; i < 70; i++) {
@@ -1117,7 +1283,19 @@
             wood: std(0x6a3e1c, 0.65, 0), leather: std(0x5a3518, 0.75, 0), gunmetal: std(0x2b2e31, 0.45, 0.8),
             tub: std(0x33383d, 0.85, 0.15), fabric: std(new T.Color(color).multiplyScalar(0.55).getHex(), 0.9, 0),
         };
-        const ctx = {g, ex, ey, ez, mats, color, glass: [], gaugeGlass: glassMat(0xbcd4e0, 0.9, 0.35)};
+        const S = STYLES[opts.planeId] || {};
+        if (S.panel && Array.isArray(S.panel)) {
+            const c = new T.Color(S.panel[1]).getHex();
+            mats.panel = std(c, 0.8, 0.2);
+            mats.console = std(c, 0.8, 0.2);
+        }
+        if (S.tub) mats.tub = std(S.tub, 0.85, 0.15);
+        if (S.interior) {
+            mats.interior = std(S.interior, 0.85, 0.05);
+            mats.interiorDark = std(new T.Color(S.interior).multiplyScalar(0.72).getHex(), 0.9, 0.05);
+        }
+        if (S.frame === "cabin") mats.fabric = std(S.interior, 0.9, 0);
+        const ctx = {g, ex, ey, ez, mats, color, S, glass: [], gaugeGlass: glassMat(0xbcd4e0, 0.9, 0.35)};
         ctx.glass.push(ctx.gaugeGlass);
         const kind = shape === "jet" || shape === "bomber" ? "jet" : shape === "prop" ? "prop" : "bi";
         const parts = kind === "jet" ? buildJet(ctx) : kind === "prop" ? buildProp(ctx) : buildBiplane(ctx);
@@ -1125,7 +1303,7 @@
         if (D.shadows) g.traverse(o => {
             if (o.isMesh && !(o.material && o.material.isShaderMaterial)) o.castShadow = o.receiveShadow = true;
         });
-        const cp = Object.assign({group: g, kind, eyeY: ey, frame: 0}, parts);
+        const cp = Object.assign({group: g, kind, eyeY: ey, frame: 0, style: S, dials: ctx.dials}, parts);
         cp.setSkin = skin => {
             if (skin && skin.pants) ctx.suitMat.color.set(skin.pants);
             if (skin && skin.gloves) ctx.gloveMat.color.set(skin.gloves);

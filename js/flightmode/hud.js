@@ -262,7 +262,7 @@
                     }
                     const friend = p.team && e.team === p.team;
                     const dist = e.pos.distanceTo(camera.position);
-                    if (friend && dist > 4000) {
+                    if (friend && dist > 6000) {
                         mk.style.display = "none";
                         continue;
                     }

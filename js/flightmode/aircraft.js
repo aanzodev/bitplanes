@@ -130,7 +130,7 @@
 
         cockpit() {
             if (!this._cockpit) {
-                this._cockpit = D.buildCockpit(this.shape, this.color, this.eyeLocal, {skin: this.skin});
+                this._cockpit = D.buildCockpit(this.shape, this.color, this.eyeLocal, {skin: this.skin, planeId: this.planeId});
                 this.mesh.add(this._cockpit.group);
             }
             return this._cockpit;
@@ -174,6 +174,9 @@
             this.flareReloadAt = 0;
             this.alive = true;
             this.burning = false;
+            this.stalling = false;
+            this.fallV = 0;
+            this.control = 1;
             this.mesh.visible = true;
             this.lastHitBy = null;
             this.damageBy = new Map();
@@ -194,7 +197,9 @@
         }
 
         get velocity() {
-            return this.forward.clone().multiplyScalar(this.speed);
+            const v = this.forward.clone().multiplyScalar(this.speed);
+            if (this.fallV) v.y -= this.fallV;
+            return v;
         }
 
         tipWorld(i, out) {
@@ -216,7 +221,10 @@
             if (this.boosting) this.boost = Math.max(0, this.boost - dt);
             else this.boost = Math.min(this.maxBoost, this.boost + dt * 0.35);
 
-            const a = this.agility * (this.pilotBonus || 1) * this.turnFactor();
+            // Controls fade in a stall and come back over about a second once flying again.
+            this.control = Math.min(1, (this.control === undefined ? 1 : this.control) + dt * (this.stalling ? -3 : 1.2));
+            this.control = Math.max(this.stalling ? 0.15 : 0, this.control);
+            const a = this.agility * (this.pilotBonus || 1) * this.turnFactor() * this.control;
             const pitchRate = k.pitch * a * i.pitch;
             this._e.set(pitchRate * dt, -0.42 * a * i.yaw * dt, -k.roll * Math.min(1.2, this.agility) * Math.max(0.45, this.turnFactor()) * i.roll * dt, "XYZ");
             this.quat.multiply(this._q.setFromEuler(this._e));
@@ -226,12 +234,16 @@
             const f = this.forward;
             const stallSpeed = this.flight ? this.flight.stall(this.pos.y, this.g) : this.minSpeed;
             this.stallSpeed = stallSpeed;
-            if (this.speed < stallSpeed) {
-                const drop = Math.min(1, (stallSpeed - this.speed) / stallSpeed);
-                this._q.setFromAxisAngle(this.right, -drop * 1.8 * dt * Math.sign(f.y + 0.2));
+            // Stall: the wing stops lifting. The plane coasts on its momentum, then falls and
+            // the nose drops into a dive. It recovers once the dive is fast enough again.
+            if (this.speed < stallSpeed || (this.stalling && this.speed < stallSpeed * 1.15)) {
+                const drop = Math.min(1, Math.max(0.25, (stallSpeed - this.speed) / stallSpeed + 0.3));
+                this._q.setFromAxisAngle(this.right, -drop * 2.2 * dt * Math.sign(f.y + 0.75));
                 this.quat.premultiply(this._q);
+                this.fallV = Math.min(80, (this.fallV || 0) + 9.8 * drop * dt);
                 this.stalling = true;
             } else this.stalling = false;
+            if (!this.stalling && this.fallV) this.fallV = Math.max(0, this.fallV - 25 * dt);
             if (this.pos.y > 7000) {
                 this._q.setFromAxisAngle(this.right, -0.6 * dt);
                 this.quat.premultiply(this._q);
@@ -248,8 +260,11 @@
                 this.speed -= Math.abs(i.pitch) * this.turnFactor() * 0.11 * this.speed * dt;
                 this.speed -= this.forward.y * 9.8 * 1.6 * dt;
             }
-            this.speed = Math.max(18, Math.min(this.topSpeed * 1.6, this.speed));
+            // The falling speed turns into airspeed as the nose points down.
+            if (this.fallV) this.speed += this.fallV * Math.max(0, -this.forward.y) * 1.5 * dt;
+            this.speed = Math.max(this.stalling ? 3 : 18, Math.min(this.topSpeed * 1.6, this.speed));
             this.pos.addScaledVector(this.forward, this.speed * dt);
+            if (this.fallV) this.pos.y -= this.fallV * dt;
             this.mesh.position.copy(this.pos);
             this.mesh.quaternion.copy(this.quat);
             const spin = dt * (25 + 45 * this.throttle);

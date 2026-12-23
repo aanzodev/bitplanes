@@ -1096,6 +1096,51 @@ async function run() {
         check(!p.errors.length, p.errors.join(" | "));
     });
 
+    await test("flightmode", "a mid-air collision is a kill and a death for both pilots, with their card and plane", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "team", size: 2, difficulty: "normal"}));
+        await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state(), me = g.player;
+            const foe = g.planes.find(x => x !== me && x.team !== me.team && x.alive);
+            const k0 = me.kills, fk0 = foe.kills, d0 = me.deaths, fd0 = foe.deaths;
+            me.pos.y += 600;
+            foe.pos.copy(me.pos);
+            D.advance(1 / 60);
+            const card = document.querySelector(".fm-killcam");
+            return {meKill: me.kills - k0, foeKill: foe.kills - fk0, meDeath: me.deaths - d0, foeDeath: foe.deaths - fd0,
+                text: card && !card.hidden ? card.textContent : "", plane: !!(card && card.querySelector("img.fm-kc-plane")), badge: !!(card && card.querySelector(".lvb")), name: foe.name, label: foe.label};
+        });
+        check(r.meKill === 1 && r.foeKill === 1 && r.meDeath === 1 && r.foeDeath === 1 && /Collided with/.test(r.text) && r.text.includes(r.name)
+            && r.text.includes(r.label) && r.plane && r.badge, JSON.stringify(r));
+    });
+
+    await test("flightmode", "a stall in a climb coasts up, falls with the nose down, then gives control back", async open => {
+        const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"}}});
+        await p.evaluate(() => BitFlightMode.start({map: "alpine", mode: "free", difficulty: "normal"}));
+        await p.waitForFunction(() => window.BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 120000});
+        const r = await p.evaluate(() => {
+            const D = BitFlightMode, g = D.state(), pl = g.player, T = g.THREE;
+            pl.pos.y = 3000;
+            // Point straight up at a slow speed.
+            pl.quat.setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2 * 0.98);
+            pl.speed = pl.stallSpeed ? pl.stallSpeed * 1.3 : 90;
+            pl.throttle = 0.3;
+            const y0 = pl.pos.y, out = {stalled: false, peak: y0, fell: false, noseDown: false, recovered: null};
+            for (let t = 0; t < 40 * 60; t++) {
+                D.advance(1 / 60);
+                out.peak = Math.max(out.peak, pl.pos.y);
+                if (pl.stalling) out.stalled = true;
+                if (out.stalled && pl.velocity.y < -15) out.fell = true;
+                if (out.stalled && pl.forward.y < -0.4) out.noseDown = true;
+                if (out.fell && !pl.stalling && pl.control > 0.95) { out.recovered = Math.round(t / 6) / 10; break; }
+            }
+            out.climbed = Math.round(out.peak - y0);
+            return out;
+        });
+        check(r.stalled && r.climbed > 30 && r.fell && r.noseDown && r.recovered !== null, JSON.stringify(r));
+    });
+
     await test("flightmode", "gun rate of fire is the same at 30, 60 and 144 frames per second", async open => {
         const p = await open({viewport: {width: 480, height: 270}, storage: {settings: {dfQuality: "low"},
             shop: {coins: 0, owned: ["classic", "f22"], selected: "f22", upgrades: {reload: 5, rapidfire: 3}, paint: {}, pattern: {}}}});
@@ -1105,7 +1150,7 @@ async function run() {
             const D = BitFlightMode, g = D.state(), pl = g.player;
             g.paused = true;
             const iv = D.gunInterval(pl), out = {rpm: Math.round(60 / iv)};
-            // Barrel cooling 5 and Gun mastery 100 on top: x1.25 and x2.
+            // Barrel cooling 5 and Gun mastery 100 on top: x1.2 and x1.6.
             const saved = Object.assign({}, pl.stats);
             Object.assign(pl.stats, {cooling: 5, gunmastery: 100});
             out.maxRpm = Math.round(60 / D.gunInterval(pl));
@@ -1125,7 +1170,7 @@ async function run() {
             return out;
         });
         // F-22 with Reload 5 and Rapid-fire 3: about 1,490 rounds per minute, whatever the frame rate.
-        check(Math.abs(r.maxRpm - 1486 * 2.5) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
+        check(Math.abs(r.maxRpm - 1486 * 1.2 * 1.6) < 10 && r.long === "gunmastery,plating", JSON.stringify(r));
         check(Math.abs(r.rpm - 1486) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
         check(!p.errors.length, p.errors.join(" | "));
     });
@@ -1314,6 +1359,67 @@ async function run() {
         await b.evaluate(() => BitFlightMode.stop());
         await a.waitForFunction(() => !BitFlightMode.state().planes.some(x => x.remote), null, {timeout: 5000});
         check(!a.errors.length && !b.errors.length, a.errors.concat(b.errors).join(" | "));
+    });
+
+    await test("online", "events: admin hosts a tournament, code to join, leaving kicks, winner gets the prize", async open => {
+        const storage = (name, extra) => Object.assign({nickname: name, progress: JSON.stringify({xp: 999999}), settings: JSON.stringify({dfQuality: "low"})}, extra || {});
+        const host = await open({query: q, storage: storage("Host", {adminCode: "test-admin-code"})});
+        const a = await open({query: q, storage: storage("Ana")}), b = await open({query: q, storage: storage("Bo")}), c = await open({query: q, storage: storage("Cy")});
+        // Only an admin sees the form; players only see the code box.
+        check(await a.evaluate(() => (document.querySelector(".open-events").click(), !document.querySelector(".events .ev-form") && !!document.querySelector(".events .ev-join"))), "player sees the host form");
+        const nav = await host.evaluate(() => [...document.querySelectorAll(".lobby-nav .nav-tab")].map(t => t.textContent.trim()));
+        check(nav.indexOf("Events") === nav.indexOf("Locker") + 1, "Events is not next to Locker: " + nav);
+        await host.evaluate(() => {
+            document.querySelector(".open-events").click();
+            const f = document.querySelector(".events .ev-form");
+            f.name.value = "Test Cup";
+            f.coins.value = "12345";
+            f.plane.value = "f16";
+            f.min.value = "2";
+            f.max.value = "3";
+            f.kills.value = "1";
+            f.minutes.value = "5";
+            f.querySelector("button[type=submit]").click();
+        });
+        await host.waitForFunction(() => document.querySelector(".events .ev-code b"), null, {timeout: 15000});
+        const code = await host.evaluate(() => document.querySelector(".events .ev-code b").textContent);
+        check(/^[A-Z0-9]{6}$/.test(code), "bad code " + code);
+        check(await host.evaluate(() => document.querySelector(".ev-start").disabled), "start allowed with nobody in it");
+        // A wrong code doesn't get in.
+        await a.evaluate(() => BitEvents.join("ZZZZZZ"));
+        await a.waitForFunction(() => /No event has that code/.test(document.querySelector(".events .ev-body").textContent), null, {timeout: 10000});
+        for (const p of [a, b, c]) await p.evaluate(code => {
+            document.querySelector(".open-events").click();
+            BitEvents.join(code);
+        }, code);
+        await host.waitForFunction(() => document.querySelectorAll(".events .ev-players li:not(.ev-empty)").length === 3, null, {timeout: 10000});
+        // Leaving the website takes Cy out of the lobby.
+        await c.context().close();
+        await host.waitForFunction(() => document.querySelectorAll(".events .ev-players li:not(.ev-empty)").length === 2, null, {timeout: 10000});
+        const coins0 = await a.evaluate(() => BitMarket.state().coins);
+        await host.evaluate(() => document.querySelector(".ev-start").click());
+        for (const p of [a, b]) await p.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().event && !document.querySelector(".fm-loading"), null, {timeout: 180000});
+        await a.waitForFunction(() => BitFlightMode.state().planes.some(x => x.remote && x.name === "Bo" && x.alive), null, {timeout: 20000});
+        check(await a.evaluate(() => /Test Cup/.test(document.querySelector(".fm-event").textContent) && !!document.querySelector(".fm-ping")), "no event bar or ping");
+        const aim = await a.evaluate(() => {
+            const p = BitFlightMode.state().player, t = p.pos.clone().addScaledVector(p.forward, 90);
+            return {t: [t.x, t.y, t.z], q: [p.quat.x, p.quat.y, p.quat.z, p.quat.w]};
+        });
+        await b.evaluate(({t, q}) => {
+            const p = BitFlightMode.state().player;
+            p.pos.set(...t);
+            p.quat.set(...q);
+            p.health = 15;
+        }, aim);
+        await a.waitForTimeout(1200);
+        await a.evaluate(() => BitFlightMode.state().held.add("fire"));
+        await host.waitForFunction(() => /Ana won/.test(document.querySelector(".events .ev-status").textContent), null, {timeout: 15000});
+        await a.evaluate(() => BitFlightMode.state().held.delete("fire"));
+        const won = await a.evaluate(() => ({coins: BitMarket.state().coins, owns: BitMarket.state().owned.includes("f16")}));
+        check(won.coins - coins0 === 12345 && won.owns, "prize not given: " + JSON.stringify(won) + " from " + coins0);
+        check(await b.evaluate(() => !BitMarket.state().owned.includes("f16")), "the loser got the prize");
+        const ping = await a.evaluate(url => BitFlightMode.pingServer(url), relay.url);
+        check(ping > 0 && ping < 2000, "ping " + ping);
     });
 }
 

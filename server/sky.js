@@ -4,6 +4,9 @@ const MAX_PILOTS = 10, MAX_SKIES = 300;
 const ID = /^[a-z0-9]{1,24}$/;
 const skies = new Map();
 let nextSky = 1, nextPilot = 1;
+// Tournament skies are private: only pilots the events module lets in can join, and it
+// hears about deaths and departures there to keep score.
+const hooks = {privateSky: () => null, dead: () => {}, left: () => {}};
 
 function clean(s, n) {
     return String(s || "").replace(/[^\w .\-#]/g, "").slice(0, n);
@@ -27,8 +30,22 @@ function leave(ws) {
     ws.sky = null;
     if (!sky) return;
     sky.pilots.delete(ws.pilot);
-    if (!sky.pilots.size) skies.delete(sky.id);
+    if (sky.event) hooks.left(sky, ws);
+    if (!sky.pilots.size && !sky.event) skies.delete(sky.id);
     else broadcast(sky, ws, JSON.stringify({op: "sky-left", id: ws.pilot}));
+}
+
+function openPrivate(event, map, weather, max) {
+    const sky = {id: "t" + nextSky++, map: ID.test(map || "") ? map : "alpine", weather: ID.test(weather || "") ? weather : "", pilots: new Map(), event, max};
+    skies.set(sky.id, sky);
+    return sky;
+}
+
+function closePrivate(sky) {
+    if (!sky) return;
+    skies.delete(sky.id);
+    for (const ws of sky.pilots.values()) ws.sky = null;
+    sky.pilots.clear();
 }
 
 function handle(ws, msg, send) {
@@ -38,8 +55,11 @@ function handle(ws, msg, send) {
         leave(ws);
         const map = ID.test(msg.map || "") ? msg.map : "alpine";
         let sky = null;
-        for (const s of skies.values()) {
-            if (s.pilots.size >= MAX_PILOTS) continue;
+        if (msg.event) {
+            sky = hooks.privateSky(ws, msg.event);
+            if (!sky || sky.pilots.size >= sky.max) return send(ws, {op: "sky-err", type: "event"}), true;
+        } else for (const s of skies.values()) {
+            if (s.event || s.pilots.size >= MAX_PILOTS) continue;
             if (!sky || s.pilots.size > sky.pilots.size) sky = s;
         }
         if (!sky) {
@@ -70,6 +90,7 @@ function handle(ws, msg, send) {
     } else if (op === "sky-ev") {
         const e = msg.e;
         if (!e || typeof e !== "object" || JSON.stringify(e).length > 300) return true;
+        if (sky.event && e.ev === "dead") hooks.dead(sky, ws, typeof e.by === "string" ? e.by : "");
         const out = JSON.stringify({op: "sky-ev", id: ws.pilot, e});
         if (typeof e.to === "string") {
             const t = sky.pilots.get(e.to);
@@ -85,8 +106,8 @@ function closed(ws) {
 
 function summary() {
     let n = 0;
-    for (const s of skies.values()) n += s.pilots.size;
+    for (const s of skies.values()) if (!s.event) n += s.pilots.size;
     return `3D skies: ${skies.size} (${n} pilots).`;
 }
 
-module.exports = {handle, closed, summary};
+module.exports = {handle, closed, summary, hooks, openPrivate, closePrivate};

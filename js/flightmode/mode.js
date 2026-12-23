@@ -124,19 +124,64 @@
     async function openOnline() {
         if (!D.skyConnect) return;
         joining = true;
-        status("Finding an online sky…");
-        const shop = window.BitMarket, sel = shop.selected(), S = window.BitCustomization;
+        status("Finding the closest online server…");
         const setup = D.pickSetup();
         let conn;
         try {
-            conn = await D.skyConnect({map: setup.map, weather: setup.sky, name: cleanName(), plane: sel.id, color: shop.colorOf(sel),
-                pattern: shop.patternOf(sel) || "", pilot: S ? S.selected().id : "", level: window.BitProgress ? window.BitProgress.levelInfo().badge : 1});
+            const region = D.pickSkyServer ? await D.pickSkyServer() : null;
+            status(`Finding an online sky${region && region.name !== "Main" ? ` (${region.name}${region.ping ? ` · ${region.ping} ms` : ""})` : ""}…`);
+            conn = await D.skyConnect(pilotInfo(setup), region ? {url: region.url, region} : {});
         } catch (e) {
             joining = false;
             return status(e.message);
         }
         joining = false;
         start(Object.assign(setup, {mode: "online", size: 0, map: conn.map || setup.map, sky: conn.weather || setup.sky, conn}));
+    }
+
+    function pilotInfo(setup) {
+        const shop = window.BitMarket, sel = shop.selected(), S = window.BitCustomization;
+        return {map: setup.map, weather: setup.sky, name: cleanName(), plane: sel.id, color: shop.colorOf(sel),
+            pattern: shop.patternOf(sel) || "", pilot: S ? S.selected().id : "", level: window.BitProgress ? window.BitProgress.levelInfo().badge : 1};
+    }
+
+    // Events: fly a tournament match in its private sky, over the events connection
+    // (ws). other(m) gets the event's own messages; left() runs when the pilot leaves.
+    async function startEvent(ev, ws, other, left) {
+        if (joining) return false;
+        if (fight) stop();
+        joining = true;
+        status(`Joining ${ev.name}…`);
+        const setup = D.pickSetup();
+        let conn;
+        try {
+            conn = await D.skyConnect(pilotInfo(setup), {ws, event: ev.id, other});
+        } catch (e) {
+            joining = false;
+            status(e.message);
+            return false;
+        }
+        joining = false;
+        await start(Object.assign(setup, {mode: "online", size: 0, map: conn.map || setup.map, sky: conn.weather || setup.sky, conn, event: ev, onLeave: left}));
+        return true;
+    }
+
+    // The tournament bar at the top of the screen: time left, the target and the leaders.
+    function eventUpdate(ev) {
+        const g = fight;
+        if (!g || !g.eventBar || !ev) return;
+        const mm = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+        const list = (ev.players || []).filter(p => !p.left), me = list.find(p => p.id === ev.you), lead = list[0];
+        g.eventBar.innerHTML = `<b>🏆 ${esc(ev.name)}</b><span>First to ${ev.kills} · ${ev.left != null ? mm(ev.left) + " left" : ""}</span>
+            <span>${lead ? `Leader: ${esc(lead.name)} ${lead.kills}` : ""}${me ? ` · You: ${me.kills}` : ""} · ${list.length} pilots</span>`;
+        if (ev.state === "done" && !g.eventDone) {
+            g.eventDone = true;
+            const won = ev.winner && ev.winner.id === ev.you;
+            g.hud.message(ev.winner
+                ? (won ? `<b>🏆 You won ${esc(ev.name)}!</b><br>Your prize is in your account.` : `<b>${esc(ev.winner.name)} won ${esc(ev.name)}</b><br>${ev.winner.kills} kills.`)
+                : `<b>${esc(ev.name)} is over</b><br>${ev.why === "cancelled" ? "The admin ended it." : "Nobody scored, so there's no winner."}`, 8000);
+            setTimeout(() => fight === g && stop(), 8000);
+        }
     }
 
     function netHooks() {
@@ -197,7 +242,12 @@
                 if (!g) return;
                 for (const p of g.planes.filter(x => x.remote)) this.remove(p);
                 g.net = null;
-                g.hud.message("<b>Lost the connection to the online sky.</b><br>You can keep flying here alone, or leave from the menu (Esc) and join again.", 8000);
+                if (g.onLeave) {
+                    g.onLeave();
+                    g.onLeave = null;
+                }
+                if (g.event) g.hud.message("<b>Lost the connection to the event.</b><br>You're out of this tournament. Leave from the menu (Esc).", 8000);
+                else g.hud.message("<b>Lost the connection to the online sky.</b><br>You can keep flying here alone, or leave from the menu (Esc) and join again.", 8000);
             },
         };
     }
@@ -328,6 +378,23 @@
             const conn = setup.conn;
             delete setup.conn;
             g.net = D.makeSkyLink(THREE, conn, netHooks());
+            g.onLeave = setup.onLeave || null;
+            if (setup.event) {
+                g.event = setup.event;
+                g.eventBar = document.createElement("div");
+                g.eventBar.className = "fm-event";
+                root.appendChild(g.eventBar);
+                eventUpdate(setup.event);
+            }
+            // Ping readout, so players can see their connection.
+            g.pingEl = document.createElement("div");
+            g.pingEl.className = "fm-ping";
+            root.appendChild(g.pingEl);
+            g.pingTimer = setInterval(() => {
+                const n = g.net, ms = n && Math.round(n.rtt || 0);
+                g.pingEl.textContent = n ? `${n.region && n.region.name !== "Main" ? n.region.name + " · " : ""}${ms ? ms + " ms" : "…"}` : "offline";
+                g.pingEl.className = "fm-ping" + (ms > 180 ? " bad" : ms > 100 ? " ok" : "");
+            }, 1000);
         }
 
         const st = stats();
@@ -356,7 +423,9 @@
         g.offSettings = window.BitSettings && window.BitSettings.onChange(applySettings);
         applySettings();
         loading.remove();
-        if (g.online) {
+        if (g.event) {
+            hud.message(`<b>🏆 ${esc(g.event.name)}</b><br>First to ${g.event.kills} kills wins, or the most kills in ${g.event.minutes} minutes.<br><small>Leaving the match or the website takes you out of the event.</small>`, 7000);
+        } else if (g.online) {
             const n = g.net.count();
             hud.message(`<b>Online Sky · ${world.theme.name}</b><br>${n ? `${n} other pilot${n > 1 ? "s are" : " is"} flying here.` : "You're the first pilot here. Others join as they come in."} Free-for-all, no time limit.<br><small>Esc opens the menu (the sky keeps going) · ${keyName("camera")} cockpit view</small>`, 7000);
         } else if (g.survival) {
@@ -613,7 +682,7 @@
             window.BitMarket && window.BitMarket.addCoins(pay);
             g.hud.kill();
             g.audio.killConfirm();
-            g.hud.ribbon(100, `Target down · ${plane.name}`, true);
+            g.hud.ribbon(100, `${how === "collision" ? "Collision kill" : "Target down"} · ${plane.name}`, true);
             if (st) {
                 st.killed++;
                 st.dfKills++;
@@ -647,8 +716,11 @@
             }
             g.killcam = killer ? {target: killer, until: g.time + 3.5} : null;
             const dist = killer ? Math.round(killer.pos.distanceTo(plane.pos)) : 0;
+            const hit = how === "collision";
+            // Their plane goes down too, so the card shows a picture of it instead of the follow camera.
+            const pic = hit && killer && window.bitPlaneImage ? `<img class="fm-kc-plane" src="${window.bitPlaneImage(killer.color, true, killer.shape, killer.pattern)}" alt="">` : "";
             g.hud.killcam(killer
-                ? `${window.BitBadge ? window.BitBadge.html(window.BitBadge.levelOf(killer), 64) : ""}<small>Shot down by</small><b class="fm-n ${killer.team || "red"}">${killer.name}</b>${window.BitBadge ? window.BitBadge.label(window.BitBadge.levelOf(killer)) : ""}<span>${killer.label} · ${dist} m · ${Math.max(0, Math.ceil(100 * killer.health / killer.maxHealth))}% health left</span><em class="fm-respawn"></em>`
+                ? `${window.BitBadge ? window.BitBadge.html(window.BitBadge.levelOf(killer), 64) : ""}${pic}<small>${hit ? "Collided with" : "Shot down by"}</small><b class="fm-n ${killer.team || "red"}">${killer.name}</b>${window.BitBadge ? window.BitBadge.label(window.BitBadge.levelOf(killer)) : ""}<span>${hit ? `${killer.label} · both planes went down` : `${killer.label} · ${dist} m · ${Math.max(0, Math.ceil(100 * killer.health / killer.maxHealth))}% health left`}</span><em class="fm-respawn"></em>`
                 : `<b>${how === "eject" ? "You ejected" : collidedWith ? `You collided with ${collidedWith.name}` : "You crashed"}</b><em class="fm-respawn"></em>`);
         }
         if (g.survival && plane === g.player) {
@@ -807,7 +879,7 @@
     // 25% slower, then Rapid-fire guns, Barrel cooling and Gun mastery make it faster.
     function gunInterval(plane) {
         const s = plane.stats;
-        const faster = (1 + 0.1 * (s.rapidfire || 0)) * (1 + 0.05 * (s.cooling || 0)) * (1 + 0.01 * (s.gunmastery || 0));
+        const faster = (1 + 0.1 * (s.rapidfire || 0)) * (1 + 0.04 * (s.cooling || 0)) * (1 + 0.006 * (s.gunmastery || 0));
         return 0.07 * Math.max(0.6, s.reload || 1) * (plane.heavyGun ? 1.25 : 1) / faster;
     }
 
@@ -1240,12 +1312,13 @@
             const A = g.planes[a], B = g.planes[b];
             if (g.online && A !== p && B !== p) continue;
             if (A.alive && B.alive && A.pos.distanceTo(B.pos) < (A.radius * A.scale + B.radius * B.scale) * 0.55) {
+                // A mid-air collision is a kill and a death for both pilots (enemies only, no team kills).
                 if (g.online) {
-                    destroy(p, null, "collision", A === p ? B : A);
+                    destroy(p, A === p ? B : A, "collision", A === p ? B : A);
                     continue;
                 }
-                destroy(A, null, "collision", B);
-                destroy(B, null, "collision", A);
+                destroy(A, B, "collision", B);
+                destroy(B, A, "collision", A);
             }
         }
         if (g.net) g.net.update(dt, p, p.alive && h("fire") && !p.reloadAt && p.ammo > 0);
@@ -1425,7 +1498,10 @@
         const g = fight;
         if (!g) return;
         cancelAnimationFrame(g.raf);
+        clearInterval(g.pingTimer);
         if (g.net) g.net.close();
+        if (g.onLeave) g.onLeave();
+        g.onLeave = null;
         if (g.online && window.BitProgress && g.player.score > 0) window.BitProgress.addXp(g.player.score);
         window.removeEventListener("keydown", g.onKey, true);
         window.removeEventListener("keyup", g.onKey, true);
@@ -1467,6 +1543,8 @@
     D.open = open;
     D.access = access;
     D.start = start;
+    D.startEvent = startEvent;
+    D.eventUpdate = eventUpdate;
     D.stop = stop;
     D.state = () => fight;
     D.aimbotDir = p => aimbotDir(p);

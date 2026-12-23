@@ -92,6 +92,69 @@ room after that takes up to a minute while it wakes up (the page says so).
 To try a server without changing `config.js`, add `?server=wss://...` to the
 page address. `?server=off` goes back to direct connections.
 
+## Events (tournaments)
+
+Admins host tournaments from the **Events** tab in the top row. It shows the host
+form only on a device that has the admin code (type `admin <code>` in the console
+first). The server checks the code against `ADMIN_CODE` again for every event it
+creates.
+
+- The admin sets the name, the prize (credits and/or a plane), the minimum and
+  maximum number of players (2 to 16), the kills needed to win, the time limit and
+  the map. The server gives a 6-letter **join code**; players can only join with it.
+- Players wait in the Events tab. **Leaving the website takes them out of the event**:
+  the server drops them as soon as their connection closes. Leaving the match does too.
+- The admin presses **Start** once enough players are in. Everyone flies into a
+  private 3D sky. A kill counts only when the plane that went down reports who shot
+  it, so a player can't add kills for themselves.
+- The first pilot to reach the kill target wins. If time runs out, the pilot with the
+  most kills wins, and on a tie the one who got there first. If everyone else leaves,
+  the last pilot wins. The prize goes to the winner the moment they win.
+- Events live in the server's memory, so a restart or redeploy ends any running event.
+
+## Better ping around the world
+
+Ping is mostly distance. Everyone connects to one server, and Render's free web
+services run in Oregon (US West) unless you pick another region. So players in
+Europe or Asia get about 150 to 300 ms. To fix that, run more copies of the same
+server in other regions:
+
+1. `render.yaml` already lists two extra servers: `bitplanes-relay-eu` (Frankfurt)
+   and `bitplanes-relay-asia` (Singapore). In Render, open **Blueprints**, pick the
+   `bitplanes` Blueprint and click **Manual sync** (or **Sync**). Render creates
+   both services. They need no settings: no `DATABASE_URL` or `ADMIN_CODE`, since they
+   only carry online skies. Wait until both say **Live**, then copy each address from
+   the top of its page. If a name was taken, Render adds letters to it, so use the
+   address it shows.
+2. In `js/online/config.js`, list every server in `window.BitSkyServers` (the main
+   one too):
+
+   ```js
+   window.BitSkyServers = [
+       {id: "us", name: "Americas", url: "wss://bitplanes-relay.onrender.com"},
+       {id: "eu", name: "Europe", url: "wss://bitplanes-relay-eu.onrender.com"},
+       {id: "asia", name: "Asia", url: "wss://bitplanes-relay-asia.onrender.com"},
+   ];
+   ```
+
+3. Commit. When a player joins **3D Flight Mode Online**, the page pings each server
+   and uses the fastest. Players can also pick one in **Settings → Online**. Accounts,
+   friends and events stay on the main server.
+
+Players only meet others on the same server, so add a region once enough people play
+from there. Free Render services sleep after 15 minutes without visitors and take
+about a minute to wake up. A paid instance stays awake, which also removes that
+first-join wait.
+
+The connection itself is also tuned for speed:
+- planes send their position 20 times a second (it was 12);
+- messages aren't compressed, and the server sends them straight away instead of
+  batching them;
+- other planes are drawn ahead by half your measured ping, so they appear where they
+  are now, not where they were;
+- online skies show your ping in the bottom right corner (green under 100 ms, yellow
+  under 180 ms, red above that).
+
 ## Run it on your own computer
 
 ```sh
