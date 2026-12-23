@@ -110,6 +110,28 @@ creates.
 - The first pilot to reach the kill target wins. If time runs out, the pilot with the
   most kills wins, and on a tie the one who got there first. If everyone else leaves,
   the last pilot wins. The prize goes to the winner the moment they win.
+- **Formats**, picked by the admin:
+  - *Free-for-all*: everyone against everyone (the rules above).
+  - *Random teams*: two teams, shuffled when the event starts.
+  - *Teams*: a player presses **Make a team** and gets a **team code**. Teammates
+    join with that code, which puts them in the event and on that team in one go.
+    Pilots without a team fill up the smaller team at the start. Up to half the
+    maximum players per team; both teams need at least one pilot.
+  - Team events: the first team to the kill target wins (team kills don't count, and
+    teammates can't hit each other). The prize goes to every pilot on the winning team.
+  - *Bracket*: 1v1 knockout duels, paired at random. The kills and time limit are per
+    duel; a draw at the end goes to sudden death (the next kill wins, up to 2 more
+    minutes, then a coin toss). An odd pilot out gets a bye. Leaving a duel hands it
+    to the other pilot. The next round starts by itself a few seconds after the last
+    duel ends; the last pilot left wins.
+- **Watching live**: the Events tab lists every event being flown under **Live now**,
+  and anyone can watch it without a code and without taking a player's place (up to
+  200 at a time). Spectators follow a pilot (← → to switch) or fly a free camera (F,
+  WASD, drag to look). Everyone in the event sees how many are watching, at the top
+  right. Spectators only receive; the server ignores anything they send to the sky.
+- **Deleting**: the admin can delete an event at any time, even mid-match. It stops
+  for everyone at once, there's no winner and nobody gets the prize. ("End it now"
+  instead ends it early and gives the prize to whoever is ahead.)
 - Events live in the server's memory, so a restart or redeploy ends any running event.
 
 ## Better ping around the world

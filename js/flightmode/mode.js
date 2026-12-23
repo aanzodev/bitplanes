@@ -145,43 +145,78 @@
             pattern: shop.patternOf(sel) || "", pilot: S ? S.selected().id : "", level: window.BitProgress ? window.BitProgress.levelInfo().badge : 1};
     }
 
-    // Events: fly a tournament match in its private sky, over the events connection
-    // (ws). other(m) gets the event's own messages; left() runs when the pilot leaves.
-    async function startEvent(ev, ws, other, left) {
+    // Events: fly a tournament match in its private sky, or watch one (opts.watch), over
+    // the events connection (ws). other(m) gets the event's own messages; left(why) runs
+    // when the flight ends ("stop" or "lost"). The connection stays open afterwards
+    // (opts.restore hands it back), because a tournament can have more matches.
+    async function startEvent(ev, ws, other, left, opts = {}) {
         if (joining) return false;
         if (fight) stop();
         joining = true;
-        status(`Joining ${ev.name}…`);
+        status(opts.watch ? `Watching ${ev.name}…` : `Joining ${ev.name}…`);
         const setup = D.pickSetup();
         let conn;
         try {
-            conn = await D.skyConnect(pilotInfo(setup), {ws, event: ev.id, other});
+            conn = await D.skyConnect(pilotInfo(setup), {ws, other, restore: opts.restore, match: opts.match,
+                event: opts.watch ? null : ev.id, watch: opts.watch ? ev.id : null});
         } catch (e) {
             joining = false;
             status(e.message);
             return false;
         }
         joining = false;
-        await start(Object.assign(setup, {mode: "online", size: 0, map: conn.map || setup.map, sky: conn.weather || setup.sky, conn, event: ev, onLeave: left}));
+        await start(Object.assign(setup, {mode: "online", size: 0, map: conn.map || setup.map, sky: conn.weather || setup.sky, conn, event: ev,
+            onLeave: left, spectate: !!opts.watch, team: opts.team || "", match: opts.match}));
         return true;
     }
 
-    // The tournament bar at the top of the screen: time left, the target and the leaders.
+    // The tournament bar at the top of the screen: time left, the target and the leaders
+    // (team scores in team events, the duel in brackets), and how many are watching.
     function eventUpdate(ev) {
         const g = fight;
         if (!g || !g.eventBar || !ev) return;
+        g.event = Object.assign({}, g.event, ev);
         const mm = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-        const list = (ev.players || []).filter(p => !p.left), me = list.find(p => p.id === ev.you), lead = list[0];
-        g.eventBar.innerHTML = `<b>🏆 ${esc(ev.name)}</b><span>First to ${ev.kills} · ${ev.left != null ? mm(ev.left) + " left" : ""}</span>
+        const list = (Array.isArray(ev.players) ? ev.players : []).filter(p => !p.left), me = list.find(p => p.id === ev.you), lead = list[0];
+        const teamOf = id => (ev.teams || []).find(t => t.id === id);
+        let html;
+        if (ev.format === "bracket") {
+            const m = (ev.matches || []).find(x => x.n === g.matchN) || {};
+            const side = x => x ? `<span class="fm-n ${x.id === ev.you ? "blue" : "red"}">${esc(x.name)}</span> ${x.score}` : "";
+            html = `<b>🏆 ${esc(ev.name)}</b><span>Round ${m.round || ev.round} · first to ${ev.kills}${m.sudden ? " · <em>sudden death</em>" : ""}${m.left != null ? " · " + mm(m.left) + " left" : ""}</span>
+                <span>${side(m.a)} – ${side(m.b)}</span>`;
+        } else if (Array.isArray(ev.teams) && ev.teams.length) {
+            const t = ev.teams.map(x => `<span class="fm-n ${x.id}">${esc(x.name)} ${x.kills}</span>`).join(" · ");
+            const mine = me && teamOf(me.team);
+            html = `<b>🏆 ${esc(ev.name)}</b><span>Team kills · first to ${ev.kills}${ev.left != null ? " · " + mm(ev.left) + " left" : ""}</span><span>${t}${mine ? ` · you: ${esc(mine.name)}` : ""}</span>`;
+        } else {
+            html = `<b>🏆 ${esc(ev.name)}</b><span>First to ${ev.kills} · ${ev.left != null ? mm(ev.left) + " left" : ""}</span>
             <span>${lead ? `Leader: ${esc(lead.name)} ${lead.kills}` : ""}${me ? ` · You: ${me.kills}` : ""} · ${list.length} pilots</span>`;
+        }
+        if (g.eventHtml !== html) g.eventBar.innerHTML = g.eventHtml = html;
+        if (g.viewersEl) {
+            g.viewersEl.hidden = !(ev.viewers > 0);
+            g.viewersEl.innerHTML = `👁 <b>${Number(ev.viewers) || 0}</b> watching live`;
+        }
         if (ev.state === "done" && !g.eventDone) {
             g.eventDone = true;
-            const won = ev.winner && ev.winner.id === ev.you;
+            const won = ev.winner && ((ev.winner.id && ev.winner.id === ev.you) || (ev.winner.team && me && me.team === ev.winner.team));
+            const what = ev.winner && ev.winner.team ? `Team ${esc(ev.winner.name)} won` : ev.winner ? `${esc(ev.winner.name)} won` : "";
             g.hud.message(ev.winner
-                ? (won ? `<b>🏆 You won ${esc(ev.name)}!</b><br>Your prize is in your account.` : `<b>${esc(ev.winner.name)} won ${esc(ev.name)}</b><br>${ev.winner.kills} kills.`)
+                ? (won ? `<b>🏆 You won ${esc(ev.name)}!</b><br>Your prize is in your account.` : `<b>${what} ${esc(ev.name)}</b><br>${ev.winner.kills} kills.`)
                 : `<b>${esc(ev.name)} is over</b><br>${ev.why === "cancelled" ? "The admin ended it." : "Nobody scored, so there's no winner."}`, 8000);
             setTimeout(() => fight === g && stop(), 8000);
         }
+    }
+
+    // A message from the events panel (a duel is over, the event was deleted...), and
+    // leaving the flight after a moment.
+    function eventNotice(html, ms) {
+        const g = fight;
+        if (!g || g.eventDone) return;
+        g.eventDone = true;
+        g.hud.message(html, ms || 5000);
+        setTimeout(() => fight === g && stop(), ms || 5000);
     }
 
     function netHooks() {
@@ -189,14 +224,14 @@
             add(id, info) {
                 const g = fight, shop = window.BitMarket;
                 const def = shop.planes.find(p => p.id === info.plane) || shop.planes[0];
-                const e = makePlane(g.scene, def, info.color || def.color, info.name || "Pilot", {pattern: info.pattern || ""});
+                const e = makePlane(g.scene, def, info.color || def.color, info.name || "Pilot", {pattern: info.pattern || "", team: info.team || null});
                 const S = window.BitCustomization, skin = S && S.list.find(x => x.id === info.pilot);
                 e.setPilot(skin || null);
                 e.pilotLevel = info.level || 1;
                 e.hide();
                 g.others.push(e);
                 g.planes.push(e);
-                g.hud.feed(`<span class="fm-n red">${esc(e.name)}</span> joined the sky`);
+                g.hud.feed(`<span class="fm-n ${e.team || "red"}">${esc(e.name)}</span> joined the sky`);
                 return e;
             },
             remove(p) {
@@ -243,7 +278,7 @@
                 for (const p of g.planes.filter(x => x.remote)) this.remove(p);
                 g.net = null;
                 if (g.onLeave) {
-                    g.onLeave();
+                    g.onLeave("lost");
                     g.onLeave = null;
                 }
                 if (g.event) g.hud.message("<b>Lost the connection to the event.</b><br>You're out of this tournament. Leave from the menu (Esc).", 8000);
@@ -312,7 +347,7 @@
         const extra = {boost: lvl("boost"), seeker: lvl("seeker"), radar: lvl("radar"), airframe: lvl("airframe"),
             rapidfire: lvl("rapidfire"), cooling: lvl("cooling"), gunmastery: lvl("gunmastery"), plating: lvl("plating"), rounds: lvl("rounds"), warhead: lvl("warhead"), guidance: lvl("guidance"), decoys: lvl("decoys"), gsuit: lvl("gsuit"), extinguisher: lvl("extinguisher")};
         const teams = setup.mode === "team";
-        const player = makePlane(scene, selected, shop.colorOf(selected), cleanName(), {isPlayer: true, team: teams ? "blue" : null, loadout: shop.loadout(), extra, pattern: shop.patternOf(selected)});
+        const player = makePlane(scene, selected, shop.colorOf(selected), cleanName(), {isPlayer: true, team: teams ? "blue" : setup.team || null, loadout: shop.loadout(), extra, pattern: shop.patternOf(selected)});
         player.setPilot(window.BitCustomization ? window.BitCustomization.selected() : null);
         // Bots never fly exclusive planes or planes with smart missiles (F-22, F-35).
         const pool = shop.planes.filter(p => !p.exclusive && !p.smartMissiles);
@@ -370,7 +405,8 @@
             g.raceEl.className = "fm-race";
             root.appendChild(g.raceEl);
         }
-        planes.forEach(p => spawn(p));
+        planes.forEach(p => (setup.spectate && p === player) || spawn(p));
+        if (setup.spectate) player.hide();
         if (setup.mode === "online" && setup.conn && D.makeSkyLink) {
             g.online = true;
             Object.assign(g.match, {goal: Infinity, timeLeft: Infinity});
@@ -381,9 +417,33 @@
             g.onLeave = setup.onLeave || null;
             if (setup.event) {
                 g.event = setup.event;
+                g.matchN = setup.match;
+                root.classList.add("fm-in-event");
                 g.eventBar = document.createElement("div");
                 g.eventBar.className = "fm-event";
                 root.appendChild(g.eventBar);
+                g.viewersEl = document.createElement("div");
+                g.viewersEl.className = "fm-viewers";
+                g.viewersEl.hidden = true;
+                root.appendChild(g.viewersEl);
+                if (setup.spectate) {
+                    // Spectating: no plane of our own, a camera that follows pilots or flies free.
+                    g.spectate = {free: false, target: null, keys: new Set(), yaw: 0, pitch: 0, zoom: 1, speed: 160,
+                        pos: new THREE.Vector3(0, 900, 1200), q: new THREE.Quaternion(), camInit: false, drag: null};
+                    root.classList.add("fm-spectate");
+                    g.specEl = document.createElement("div");
+                    g.specEl.className = "fm-spec";
+                    root.appendChild(g.specEl);
+                    g.specEl.addEventListener("click", ev => {
+                        const b = ev.target.closest("button");
+                        if (!b) return;
+                        if (b.dataset.do === "free") specFree(!g.spectate.free);
+                        else if (b.dataset.do === "next") specNext(1);
+                        else if (b.dataset.do === "prev") specNext(-1);
+                        else if (b.dataset.do === "leave") stop();
+                        else if (b.dataset.do === "delete" && window.BitEvents && window.BitEvents.deleteEvent) window.BitEvents.deleteEvent();
+                    });
+                }
                 eventUpdate(setup.event);
             }
             // Ping readout, so players can see their connection.
@@ -423,7 +483,9 @@
         g.offSettings = window.BitSettings && window.BitSettings.onChange(applySettings);
         applySettings();
         loading.remove();
-        if (g.event) {
+        if (g.spectate) {
+            hud.message(`<b>👁 Watching ${esc(g.event.name)} live</b><br>Follow a pilot or fly a free camera. Nobody can see or hit you.<br><small>← → change pilot · F free camera · Esc menu</small>`, 6000);
+        } else if (g.event) {
             hud.message(`<b>🏆 ${esc(g.event.name)}</b><br>First to ${g.event.kills} kills wins, or the most kills in ${g.event.minutes} minutes.<br><small>Leaving the match or the website takes you out of the event.</small>`, 7000);
         } else if (g.online) {
             const n = g.net.count();
@@ -514,6 +576,8 @@
                 if (down) ev.code === "Enter" ? savePhoto() : togglePhoto();
             } else if (ev.code === "Escape") {
                 if (down && !g.match.over) setPaused(!g.paused);
+            } else if (g.spectate) {
+                if (!g.paused) specKey(ev, down);
             } else {
                 const action = actionOf(ev.code);
                 if (!action) return;
@@ -527,6 +591,10 @@
         const canvas = g.renderer.domElement;
         g.onMouse = ev => {
             if (!fight || g.paused) return;
+            if (g.spectate) {
+                if (ev.target === canvas || ev.type === "mouseup") g.spectate.drag = ev.type === "mousedown" ? {x: ev.clientX, y: ev.clientY} : null;
+                return;
+            }
             if (g.photo) {
                 if (ev.target === canvas) g.photo.drag = ev.type === "mousedown" ? {x: ev.clientX, y: ev.clientY} : null;
                 return;
@@ -544,6 +612,13 @@
             ev.preventDefault();
         };
         g.onMove = ev => {
+            if (g.spectate && g.spectate.drag) {
+                const s = g.spectate;
+                s.yaw -= (ev.clientX - s.drag.x) * 0.005;
+                s.pitch = Math.max(-1.45, Math.min(1.45, s.pitch - (ev.clientY - s.drag.y) * 0.005));
+                s.drag = {x: ev.clientX, y: ev.clientY};
+                return;
+            }
             if (g.photo && g.photo.drag) {
                 g.photo.yaw -= (ev.clientX - g.photo.drag.x) * 0.006;
                 g.photo.pitch = Math.max(-0.4, Math.min(1.45, g.photo.pitch + (ev.clientY - g.photo.drag.y) * 0.005));
@@ -567,13 +642,19 @@
                 g.photo.dist = Math.max(12, Math.min(400, g.photo.dist * (ev.deltaY > 0 ? 1.12 : 0.89)));
                 return;
             }
+            if (g.spectate) {
+                const s = g.spectate, k = ev.deltaY > 0 ? 1.12 : 0.89;
+                if (s.free) s.speed = Math.max(30, Math.min(1500, s.speed / k));
+                else s.zoom = Math.max(0.4, Math.min(6, s.zoom * k));
+                return;
+            }
             g.player.throttle = Math.max(0, Math.min(1, g.player.throttle - Math.sign(ev.deltaY) * 0.08));
         };
         g.onMenu = ev => ev.preventDefault();
         g.onLockChange = () => {
             if (!fight || document.pointerLockElement === canvas) return;
             g.stick.x = g.stick.y = 0;
-            if (!g.unlocking && !g.paused && !g.match.over && !g.photo) setPaused(true);
+            if (!g.unlocking && !g.paused && !g.match.over && !g.photo && !g.spectate) setPaused(true);
             g.unlocking = false;
         };
         window.addEventListener("mousedown", g.onMouse, true);
@@ -599,7 +680,7 @@
         if (!target.alive || g.match.over) return;
         if (g.online && !fromNet) {
             // Online, every pilot counts their own hits on others and is told about hits on them.
-            if (by !== g.player || !target.remote) return;
+            if (by !== g.player || !target.remote || (by.team && by.team === target.team)) return;
             if (g.net) g.net.event({ev: "hit", to: target.netId, dmg: Math.round(dmg * 10) / 10, k: kind});
             g.hud.hit();
             g.audio.hitTick();
@@ -1321,7 +1402,7 @@
                 destroy(B, A, "collision", A);
             }
         }
-        if (g.net) g.net.update(dt, p, p.alive && h("fire") && !p.reloadAt && p.ammo > 0);
+        if (g.net) g.net.update(dt, g.spectate ? null : p, p.alive && h("fire") && !p.reloadAt && p.ammo > 0);
         g.combat.update(dt, g.planes, g.camera);
         updateChutes(dt);
         for (const [plane, t] of g.respawnAt) {
@@ -1351,10 +1432,124 @@
     }
 
 
+    // Spectating: the pilots in the sky, in a steady order.
+    function specTargets() {
+        return fight.planes.filter(x => x.remote).sort((a, b) => String(a.netId).localeCompare(String(b.netId), undefined, {numeric: true}));
+    }
+
+    function specNext(d) {
+        const g = fight, s = g.spectate, list = specTargets();
+        if (!list.length) return;
+        const live = list.filter(x => x.alive), pool = live.length ? live : list;
+        const i = pool.indexOf(s.target);
+        s.target = pool[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + pool.length) % pool.length];
+        s.camInit = false;
+        specFree(false);
+    }
+
+    function specFree(on) {
+        const g = fight, s = g.spectate, cam = g.camera;
+        if (on && !s.free) {
+            // Start the free camera where the camera is now, looking the same way.
+            s.pos.copy(cam.position);
+            const e = new g.THREE.Euler().setFromQuaternion(cam.quaternion, "YXZ");
+            [s.pitch, s.yaw] = [e.x, e.y];
+        } else if (!on && s.free) [s.pitch, s.yaw] = [0, 0];
+        s.free = on;
+    }
+
+    function specKey(ev, down) {
+        const s = fight.spectate;
+        if (down) s.keys.add(ev.code);
+        else s.keys.delete(ev.code);
+        if (!down || ev.repeat) return;
+        if (ev.code === "KeyF") specFree(!s.free);
+        else if (["ArrowRight", "KeyE", "Tab"].includes(ev.code) && !s.free) specNext(1);
+        else if (["ArrowLeft", "KeyQ"].includes(ev.code) && !s.free) specNext(-1);
+        else if (/^Digit[1-9]$/.test(ev.code)) {
+            const list = specTargets(), t = list[Number(ev.code.slice(5)) - 1];
+            if (t) {
+                s.target = t;
+                s.camInit = false;
+                specFree(false);
+            }
+        } else if (ev.code === "KeyR") [s.yaw, s.pitch, s.zoom] = [0, 0, 1];
+    }
+
+    // The spectator camera. Returns the plane the HUD should show (the pilot being
+    // followed, or our hidden plane parked at the free camera).
+    function specCam(dt) {
+        const g = fight, s = g.spectate, cam = g.camera, T = g.THREE, me = g.player;
+        const list = specTargets();
+        if (!s.free && (!s.target || !list.includes(s.target))) {
+            s.target = list.find(x => x.alive) || list[0] || null;
+            s.camInit = false;
+        }
+        const t = s.free ? null : s.target;
+        cam.fov = setting("dfFov") || 72;
+        if (s.free) {
+            const k = s.keys, fast = k.has("ShiftLeft") || k.has("ShiftRight") ? 4 : 1;
+            cam.quaternion.setFromEuler(new T.Euler(s.pitch, s.yaw, 0, "YXZ"));
+            const fwd = new T.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), right = new T.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+            const mv = new T.Vector3();
+            if (k.has("KeyW") || k.has("ArrowUp")) mv.add(fwd);
+            if (k.has("KeyS") || k.has("ArrowDown")) mv.sub(fwd);
+            if (k.has("KeyD") || k.has("ArrowRight")) mv.add(right);
+            if (k.has("KeyA") || k.has("ArrowLeft")) mv.sub(right);
+            if (k.has("Space")) mv.y += 1;
+            if (k.has("KeyC") || k.has("ControlLeft")) mv.y -= 1;
+            if (mv.lengthSq()) s.pos.addScaledVector(mv.normalize(), s.speed * fast * dt);
+            const floor = g.world.ground(s.pos.x, s.pos.z) + 4;
+            if (s.pos.y < floor) s.pos.y = floor;
+            cam.position.copy(s.pos);
+        } else if (t && t.alive) {
+            if (!s.camInit) {
+                s.q.copy(t.quat);
+                s.camInit = true;
+            } else s.q.slerp(t.quat, 1 - Math.exp(-dt * 5));
+            const q = s.q.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(s.pitch, s.yaw, 0, "YXZ")));
+            const dist = (24 + 10 * t.scale + t.speed * 0.03) * (t.shape === "bomber" ? 1.5 : 1) * s.zoom;
+            cam.position.copy(t.pos).add(new T.Vector3(0, 6 * t.scale + 2, dist).applyQuaternion(q));
+            cam.quaternion.copy(q);
+            cam.rotateX(-0.06);
+            s.last = t.pos.clone();
+        } else {
+            // The pilot went down (or nobody is flying yet): circle where they were.
+            const focus = s.last || new T.Vector3(0, g.world.ground(0, 0) + 600, 0), orbit = g.time * 0.25 + s.yaw;
+            cam.position.set(focus.x + Math.cos(orbit) * 70 * s.zoom, focus.y + 20 * s.zoom, focus.z + Math.sin(orbit) * 70 * s.zoom);
+            cam.lookAt(focus);
+        }
+        const floor = g.world.ground(cam.position.x, cam.position.z) + 3;
+        if (cam.position.y < floor) cam.position.y = floor;
+        specBar(t);
+        if (t && t.alive) return t;
+        me.pos.copy(cam.position);
+        me.quat.copy(cam.quaternion);
+        return me;
+    }
+
+    function specBar(t) {
+        const g = fight, s = g.spectate, ev = g.event || {};
+        g.root.classList.toggle("fm-spec-free", s.free || !(t && t.alive));
+        const list = specTargets(), n = t ? list.indexOf(t) + 1 : 0;
+        const who = s.free ? `<b>Free camera</b><span>WASD move · drag to look · Space / C up and down · Shift faster · scroll: speed</span>`
+            : t ? `<b>Following <span class="fm-n ${t.team || "red"}">${esc(t.name)}</span></b><span>${esc(t.label)} · ${t.kills} kill${t.kills === 1 ? "" : "s"}${t.alive ? "" : " · shot down"} · pilot ${n} of ${list.length}</span>`
+            : `<b>Waiting for pilots…</b><span></span>`;
+        const html = `<i>👁 Spectating</i>${who}<div>
+            ${s.free ? "" : `<button type="button" data-do="prev" title="Previous pilot (←)">◀</button><button type="button" data-do="next" title="Next pilot (→)">▶</button>`}
+            <button type="button" data-do="free">${s.free ? "Follow a pilot (F)" : "Free camera (F)"}</button>
+            ${ev.host ? `<button type="button" data-do="delete" class="danger">Delete event</button>` : ""}
+            <button type="button" data-do="leave">Stop watching</button></div>`;
+        if (g.specHtml !== html) g.specEl.innerHTML = g.specHtml = html;
+    }
+
     function render(dt) {
         const g = fight, p = g.player, cam = g.camera, T = g.THREE;
-        let deadView = false;
-        if (g.photo) {
+        let deadView = false, view = p;
+        if (g.spectate) {
+            view = specCam(dt);
+            deadView = true;
+        } else if (g.photo) {
             const ph = g.photo, focus = p.alive ? p.pos : g.lastDeathPos || p.pos;
             cam.position.set(focus.x + Math.sin(ph.yaw) * Math.cos(ph.pitch) * ph.dist, focus.y + Math.sin(ph.pitch) * ph.dist, focus.z + Math.cos(ph.yaw) * Math.cos(ph.pitch) * ph.dist);
             const floor = g.world.ground(cam.position.x, cam.position.z) + 3;
@@ -1394,7 +1589,7 @@
             cam.fov = 55;
         }
         if (p.alive) g.lastDeathPos = p.pos.clone();
-        if (g.shake > 0.001 && !g.photo && setting("dfShake") !== false) {
+        if (g.shake > 0.001 && !g.photo && !g.spectate && setting("dfShake") !== false) {
             const s = g.shake * 0.02;
             cam.rotateX((Math.random() - 0.5) * s);
             cam.rotateY((Math.random() - 0.5) * s);
@@ -1420,10 +1615,10 @@
         }
         const m = g.match;
         g.hud.update(dt, {
-            player: p, planes: g.planes, camera: cam, width: window.innerWidth, height: window.innerHeight,
+            player: view, planes: g.planes, camera: cam, width: window.innerWidth, height: window.innerHeight,
             lock: p.alive ? g.lock : null, time: g.time, cockpit: g.view === "cockpit" && p.alive, coins: g.coins, warning: g.warning, repair: g.repairText, lead, deadView,
             match: {teams: m.teams, blue: m.blue, red: m.red, goal: m.goal, timeLeft: m.timeLeft, leader: m.leader || 0, label: m.label || ""},
-            radarRange: 4000 * (1 + 0.2 * (p.stats.radar || 0)), area: g.area, missiles: g.combat.missiles(), blackout: g.blackout,
+            radarRange: g.spectate ? 6000 : 4000 * (1 + 0.2 * (p.stats.radar || 0)), area: g.area, missiles: g.combat.missiles(), blackout: g.blackout,
         });
         if (g.held.has("scores") || m.over) {
             if (!m.over) g.hud.scoreboard(true, scoreTeams());
@@ -1499,8 +1694,8 @@
         if (!g) return;
         cancelAnimationFrame(g.raf);
         clearInterval(g.pingTimer);
-        if (g.net) g.net.close();
-        if (g.onLeave) g.onLeave();
+        if (g.net) g.event ? g.net.detach() : g.net.close();
+        if (g.onLeave) g.onLeave("stop");
         g.onLeave = null;
         if (g.online && window.BitProgress && g.player.score > 0) window.BitProgress.addXp(g.player.score);
         window.removeEventListener("keydown", g.onKey, true);
@@ -1545,6 +1740,7 @@
     D.start = start;
     D.startEvent = startEvent;
     D.eventUpdate = eventUpdate;
+    D.eventNotice = eventNotice;
     D.stop = stop;
     D.state = () => fight;
     D.aimbotDir = p => aimbotDir(p);

@@ -175,13 +175,18 @@
             const fail = text => {
                 if (done) return;
                 done = true;
-                try {
+                clearTimeout(timer);
+                // A connection we were handed (events) stays open and goes back to its owner.
+                if (opts.ws) {
+                    if (opts.restore) opts.restore();
+                } else try {
                     ws.close();
                 } catch (e) {}
                 reject(new Error(text));
             };
             const timer = setTimeout(() => fail("The online server didn't answer. Try again in a moment."), 12000);
-            const join = () => ws.send(JSON.stringify(Object.assign({op: "sky-join"}, info, opts.event ? {event: opts.event} : {})));
+            const join = () => ws.send(JSON.stringify(Object.assign({op: "sky-join"}, info, opts.event ? {event: opts.event} : {},
+                opts.watch ? {watch: opts.watch, match: opts.match} : {})));
             ws.onerror = () => fail("Couldn't reach the online server.");
             ws.onclose = () => fail("The online server closed the connection.");
             if (opts.ws) join();
@@ -195,7 +200,7 @@
                     return;
                 }
                 if (done) return early.push(m);
-                if (m.op === "sky-err") fail(m.type === "event" ? "Couldn't join the event's sky." : "Every online sky is full right now. Try again soon.");
+                if (m.op === "sky-err") return fail(m.type === "watch" ? "That match isn't live any more." : m.type === "event" ? "Couldn't join the event's sky." : "Every online sky is full right now. Try again soon.");
                 if (m.op !== "sky-in") return opts.other && opts.other(m);
                 done = true;
                 clearTimeout(timer);
@@ -205,7 +210,8 @@
                         early.push(JSON.parse(e2.data));
                     } catch (e) {}
                 };
-                resolve({ws, id: m.id, sky: m.sky, map: m.map, weather: m.weather, peers: m.peers || [], early, other: opts.other, region: opts.region || null, event: opts.event || null});
+                resolve({ws, id: m.id, sky: m.sky, map: m.map, weather: m.weather, peers: m.peers || [], early, other: opts.other, region: opts.region || null,
+                    event: opts.event || opts.watch || null, watch: !!m.watch, restore: opts.restore || null});
             };
         });
     };
@@ -233,6 +239,14 @@
                 try {
                     ws.close();
                 } catch (e) {}
+            },
+            // Leave the sky but keep the connection, and hand it back (events: the
+            // tournament carries on over it).
+            detach() {
+                if (closed) return;
+                link.send({op: "sky-leave"});
+                closed = true;
+                if (conn.restore) conn.restore();
             },
         };
 
@@ -318,7 +332,7 @@
                 pingT = 2;
                 link.send({op: "ping", t: performance.now()});
             }
-            if (sendT <= 0) {
+            if (sendT <= 0 && me) {
                 sendT = 1 / SEND_HZ;
                 const q = me.quat, i = me.input;
                 link.send({op: "sky-s", s: [
