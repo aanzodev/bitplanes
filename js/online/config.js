@@ -20,7 +20,7 @@ window.BitRegions = [
     {id: "eu", name: "Europe", subs: [
         {id: "france", name: "France", lat: 48.86, lon: 2.35},
         {id: "uk", name: "United Kingdom", lat: 51.51, lon: -0.13},
-        {id: "germany", name: "Germany", lat: 50.11, lon: 8.68},
+        {id: "germany", name: "Germany", lat: 50.11, lon: 8.68, url: "wss://bitplanes-relay-eu.onrender.com"},
     ]},
     {id: "oc", name: "Oceania", subs: [
         {id: "sydney", name: "Sydney", lat: -33.87, lon: 151.21},
@@ -31,7 +31,7 @@ window.BitRegions = [
     {id: "asia", name: "Asia", subs: [
         {id: "tokyo", name: "Tokyo", lat: 35.68, lon: 139.69},
         // Render's Singapore region (bitplanes-relay-asia in render.yaml).
-        {id: "singapore", name: "Singapore", lat: 1.29, lon: 103.85},
+        {id: "singapore", name: "Singapore", lat: 1.29, lon: 103.85, url: "wss://bitplanes-relay-asia.onrender.com"},
     ]},
     {id: "me", name: "Middle East", subs: [
         {id: "israel", name: "Israel", lat: 32.09, lon: 34.78},
