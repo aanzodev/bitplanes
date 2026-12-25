@@ -1709,6 +1709,16 @@ async function run() {
     });
 
     await test("online", "events: a bracket of 1v1 duels with a bye, round 2 starts by itself, the knocked-out pilot watches the final", async open => {
+        let step = "start";
+        const at = s => (step = s);
+        try {
+            await bracketSteps(open, at);
+        } catch (e) {
+            throw new Error(`${step}: ${e.message}`);
+        }
+    });
+
+    async function bracketSteps(open, at) {
         const storage = (name, extra) => Object.assign({nickname: name, progress: JSON.stringify({xp: 999999}), settings: JSON.stringify({dfQuality: "low"})}, extra || {});
         const host = await open({query: q, storage: storage("Host", {adminCode: "test-admin-code"})});
         const P = [await open({query: q, storage: storage("P1")}), await open({query: q, storage: storage("P2")}), await open({query: q, storage: storage("P3")})];
@@ -1752,26 +1762,33 @@ async function run() {
             await shooter.waitForTimeout(1200);
             await shooter.evaluate(() => BitFlightMode.state().held.add("fire"));
         };
+        at("round 1 loading");
         for (const p of flying) await p.waitForFunction(() => BitFlightMode.state() && !document.querySelector(".fm-loading"), null, {timeout: 180000});
+        at("round 1 duel");
         await shootDown(x, y);
         await x.waitForFunction(() => /won the duel/.test(document.querySelector(".fm-msg").textContent), null, {timeout: 15000});
         await y.waitForFunction(() => /out of the bracket/.test(document.querySelector(".fm-msg").textContent), null, {timeout: 15000});
+        at("back to events");
         // Both go back to the Events tab, still in the event.
         for (const p of [x, y]) await p.waitForFunction(() => !BitFlightMode.state() && !document.querySelector(".events").hidden && document.querySelector(".ev-bracket"), null, {timeout: 15000});
         check(await y.evaluate(() => /you're out/.test(document.querySelector(".ev-status").textContent)), "loser's status");
+        at("round 2 loading");
         // Round 2: the duel winner against the pilot who had a bye, by itself.
         for (const p of [x, bye]) await p.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().event && !document.querySelector(".fm-loading"), null, {timeout: 180000});
         check(await bye.evaluate(() => /Round 2/.test(document.querySelector(".fm-event").textContent)), "round 2 bar");
+        at("watch button");
         await y.waitForFunction(() => document.querySelector(".ev-bracket .ev-duel.live .ev-watch"), null, {timeout: 10000});
         await y.evaluate(() => document.querySelector(".ev-bracket .ev-duel.live .ev-watch").click());
+        at("spectate loading");
         await y.waitForFunction(() => BitFlightMode.state() && BitFlightMode.state().spectate && !document.querySelector(".fm-loading"), null, {timeout: 180000});
         const coins0 = await bye.evaluate(() => BitMarket.state().coins);
+        at("final duel");
         await shootDown(bye, x);
         await host.waitForFunction(() => /won/.test(document.querySelector(".events .ev-status").textContent), null, {timeout: 15000});
         await y.waitForFunction(() => /won Duel Night/.test(document.querySelector(".fm-msg").textContent), null, {timeout: 10000});
         check(await bye.evaluate(c => BitMarket.state().coins - c === 777, coins0), "bracket winner's prize");
         check(await x.evaluate(() => !document.querySelector(".fm-msg") || !/You won Duel Night/.test(document.querySelector(".fm-msg").textContent)), "the finalist who lost was told they won");
-    });
+    }
 
     await test("online", "regions: detected from the time zone, region and subregion can be changed in Settings", async open => {
         const p = await open({query: q});
