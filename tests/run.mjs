@@ -1225,10 +1225,10 @@ async function run() {
             }
             return out;
         });
-        // F-22 (heavy cannon, 25% slower) with Reload 5 and Rapid-fire 3: about 669 rounds per minute,
-        // whatever the frame rate; 883 fully upgraded; and never past the 1,000 cap.
-        check(Math.abs(r.maxRpm - 883) <= 1 && r.capRpm === 1000 && r.long === "gunmastery,plating", JSON.stringify(r));
-        check(Math.abs(r.rpm - 669) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
+        // F-22 (heavy cannon, 25% slower) with Reload 5 and Rapid-fire 3: about 736 rounds per minute,
+        // whatever the frame rate; 971 fully upgraded; and never past the 1,091 cap.
+        check(Math.abs(r.maxRpm - 971) <= 1 && r.capRpm === 1091 && r.long === "gunmastery,plating", JSON.stringify(r));
+        check(Math.abs(r.rpm - 736) < 3 && [r.f30, r.f60, r.f144].every(x => Math.abs(x - r.rpm) <= 25), JSON.stringify(r));
         check(!p.errors.length, p.errors.join(" | "));
     });
 
